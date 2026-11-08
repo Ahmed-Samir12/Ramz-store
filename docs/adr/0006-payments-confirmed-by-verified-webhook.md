@@ -1,0 +1,8 @@
+# ADR-006: Payments confirmed only by a verified gateway webhook (Moyasar)
+
+- **Status:** Accepted, 2026-10-28. Amended 2026-10-29: gateway is Moyasar.
+- **Decision:** Moyasar's embedded payment form on our payment page (card data goes straight to Moyasar) behind a gateway adapter interface. The return page only displays status. Moyasar authenticates webhooks with a shared `secret_token` inside the request body rather than a cryptographic signature, so the handler compares the token in constant time and then **re-fetches the payment from the Moyasar API** with the secret key, trusting only that response. A ticket becomes paid only when the fetched payment is paid, belongs to that ticket, and its amount (halalas) and currency match the ticket's price snapshot. Payments are created with Moyasar's `given_id` set to our own payment id so a retry cannot create a second payment. The webhook endpoint must be HTTPS. A reconciliation job asks the gateway about payments stuck in pending.
+- **Pros:** the system never touches card data; forged redirects and forged webhooks are useless.
+- **Cons:** depends on the gateway and on webhook delivery; needs a public HTTPS URL for testing; the CSP must allow Moyasar's form script and connections (a deliberate, documented loosening); the shared webhook token is weaker than a signature, which is why every payment is re-fetched.
+- **What can go wrong:** a missed webhook leaves a paid client with an unpaid ticket. Mitigation: reconciliation job and an alert.
+- **Not yet verified:** exact event names and the form's CSP origins. Check Moyasar's current docs when building T3.1 to T3.3.

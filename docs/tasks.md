@@ -1,0 +1,97 @@
+# Implementation plan
+
+Detailed step-by-step instructions for every task: [build-guide.md](build-guide.md).
+
+Definition of done for every task: code reviewed, tests pass in CI, no secrets committed, the relevant ADR or doc updated, and any new endpoint has validation and an auth rule.
+
+Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7 follows M4. M8 is last.
+
+## M0: Foundation (done 2026-10-30)
+
+- [x] T0.1 Repository and tooling: Node 22.22.2+ or 24.15+ (`.nvmrc`, `engines`), ES modules, npm workspaces, scripts, nodemon for `npm run dev`. `npm run check` runs lint, format check, tests and the client build.
+- [x] T0.2 Simple structure (ADR-019): `server.js` starts, `app.js` builds the app, `env.js` and `config.js` hold the settings, `database/` holds Prisma and Redis, modules have routes, controller, service and repository.
+- [x] T0.3 Validated configuration: Zod-checked `config/env.js`, `.env.example`, fails fast, production rules, tested.
+- [x] T0.4 Local infrastructure: Docker Compose (Postgres 17, Redis 7, separate `ramz_test` database). `/livez` (process) and `/healthz` (Postgres and Redis, 200 or 503).
+- [x] T0.5 Lint rules: ESLint and Prettier (no import restrictions since ADR-019).
+- [x] T0.6 Test setup: Vitest and Supertest, in-memory stand-ins for unit tests, integration tests gated on `TEST_DATABASE_URL` and `TEST_REDIS_URL`, fake clock helper.
+- [x] T0.7 CI: lint, format, type check, tests with Postgres and Redis services, `npm audit` at high severity; Dependabot for npm and GitHub Actions.
+- [x] T0.8 Logging and errors: pino with request ids and redaction, typed errors, one error handler, Arabic HTML and JSON error responses.
+- [x] T0.9 Security middleware: Helmet with nonce CSP, Redis sessions, CSRF, rate limiter factory, body limits, trust proxy.
+- [x] T0.10 Documentation set: this folder, ADR per decision, PR template that asks whether a decision changed.
+- [x] T0.11 React client (ADR-018, 2026-11-03): `client/` workspace with Vite, React Router, an API wrapper with CSRF handling, RTL base styles, error boundary, lint and tests; the server became a JSON API that serves the built client.
+
+## M1: Data and identity
+
+- [ ] T1.1 Prisma schema and first migration (ADR-017) for the core models: categories, services, branches, employees, customers. Test database setup for integration tests.
+- [ ] T1.2 Workflow models: tickets, payments, refunds, ticket_events, webhook_events, email_outbox, with constraints and indexes: unique `tickets.public_code`, `payments.gateway_id`, `refunds.payment_id`; indexes on `tickets(status, due_at)`, `tickets(employee_id, status)`, `tickets(branch_id, status)`; CHECK constraints and partial indexes added by hand in the migration SQL.
+- [ ] T1.3 Seed script: 4 categories, 3 branches, sample services, first admin.
+- [ ] T1.4 Staff authentication: login and logout, argon2id, session regeneration, CSRF re-issue, throttling, generic error messages. Tests: wrong password, lockout, session fixation.
+- [ ] T1.5 Role middleware for employee and admin. Tests prove employees cannot reach admin routes.
+- [ ] T1.6 Admin employee management: create, edit, activate and deactivate, branch, capacity, forced password change on first login.
+
+## M2: Catalog and booking
+
+- [ ] T2.1 React pages for home, category and service, fed by `GET /api/catalog` and related endpoints.
+- [ ] T2.2 Admin CRUD for categories, services and branches, including the `form_schema` editor with validation.
+- [ ] T2.3 Dynamic booking form (a React component driven by the service form definition), validated on the server from the same schema. No credential fields, warning text, free-text length caps, required email.
+- [ ] T2.4 Branch selection step showing only active branches.
+- [ ] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row.
+- [ ] T2.6 Booking anti-abuse: rate limits, honeypot field, automatic cancellation of unpaid tickets after 30 minutes.
+- [ ] T2.7 Ticket tracking page by code plus phone, rate limited.
+
+## M3: Payments
+
+- [ ] T3.1 Moyasar adapter behind a gateway interface (createPayment with `given_id`, getPayment, verifyWebhook, refund) using Moyasar test keys.
+- [ ] T3.2 Payment page with the Moyasar embedded form (CSP updated for it) and a return page that only shows the status fetched from the Moyasar API.
+- [ ] T3.3 Webhook endpoint: constant-time `secret_token` check, re-fetch from the API, deduplication, amount, currency and ticket match, idempotent processing. Mounted before the JSON parser; CSRF-exempt under `/webhooks/`. Tests: wrong token, replayed event, body claiming paid while the API says otherwise.
+- [ ] T3.4 Payment success transaction: payment paid, ticket `paid_unassigned`, `paid_at` and `due_at` set, event written, then assignment triggered.
+- [ ] T3.5 Reconciliation job for payments stuck in pending.
+- [ ] T3.6 Failed or expired payment handling: ticket cancelled, client can start a new booking.
+
+## M4: Ticket workflow and availability
+
+- [ ] T4.1 Ticket state machine module with exhaustive tests of allowed and forbidden transitions.
+- [ ] T4.2 Presence: availability toggle, heartbeat endpoint, effective status calculation.
+- [ ] T4.3 Availability queries: open count per employee and a branch availability board.
+- [ ] T4.4 Assignment service with the branch advisory lock. Test: 20 simultaneous paid tickets never exceed capacity and balance load.
+- [ ] T4.5 Draining of the unassigned queue when an employee comes online, completes a ticket, and from the sweeper.
+- [ ] T4.6 Employee dashboard: assigned tickets, countdown, Start and Complete actions with ownership checks.
+- [ ] T4.7 Complete action: conditional update and event row; the ticket page then shows the WhatsApp notify button.
+- [ ] T4.8 Admin reassignment with reason, original `due_at` kept, audited.
+- [ ] T4.9 Deadline sweeper with `SKIP LOCKED`; timed-out note includes employee name and ID, or "unassigned".
+- [ ] T4.10 Refund worker per ADR-008 (fetch the payment first, skip if already refunded) and the `refund_failed` admin queue.
+- [ ] T4.11 Race test: completion and timeout at the same instant produce exactly one outcome.
+
+## M5: Notifications
+
+- [ ] T5.1 WhatsApp click-to-chat link builder: normalize Saudi numbers to international format and URL-encode the Arabic message. Tests: `05x`, `5x`, `+966`, invalid inputs.
+- [ ] T5.2 Notify button on the completed ticket page and a Mark as notified action recording `notified_at`, `notified_by` and a `client_notified` event.
+- [ ] T5.3 Reminders: completed-but-not-notified tickets highlighted on the employee dashboard, and an admin report of notification delay.
+- [ ] T5.4 Email outbox and worker: timeout, refund and booking notices queued in the same transaction as the state change, sent with retries and backoff. Test: a crash between state change and send still yields exactly one email.
+- [ ] T5.5 Resend adapter with the sending domain verified (SPF and DKIM) and a DMARC record, plus Arabic templates for booking confirmation, timed out and refunded. Bounce and complaint events flagged to admins.
+- [ ] T5.6 Booking form collects and validates an email address; bounced addresses are flagged.
+
+## M6: AI assistant
+
+- [ ] T6.1 Catalog retrieval: choose relevant services and branch info per question from the database.
+- [ ] T6.2 Assistant endpoint with an Arabic system prompt, answer-only-from-catalog rule, no write tools, service links.
+- [ ] T6.3 Guardrails: rate limits, input and output caps, cost alerts, fallback message pointing to a branch, logs without personal data.
+- [ ] T6.4 Chat widget in vanilla JS with accessible markup and service link buttons.
+- [ ] T6.5 Evaluation set of about 40 real client questions with expected facts, run before every prompt change.
+
+## M7: Statistics and dashboards
+
+- [ ] T7.1 Stats queries: completed, timed out, average completion time, open tickets, revenue, refunds.
+- [ ] T7.2 Employee overview page showing only that employee's own stats.
+- [ ] T7.3 Admin overview: totals by status, category, branch and period.
+- [ ] T7.4 Admin employee performance table and the live availability board.
+
+## M8: Hardening and release
+
+- [ ] T8.1 Security review against an OWASP ASVS checklist and fixes.
+- [ ] T8.2 Backups and a tested restore.
+- [ ] T8.3 Monitoring and alerts: `refund_failed`, unassigned over 15 minutes, webhook failures, job failures, error tracking.
+- [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
+- [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
+- [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.
+- [ ] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.

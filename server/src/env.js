@@ -1,0 +1,72 @@
+// Reads the settings from the environment (the .env file) and checks them.
+// If something is missing or wrong, the server refuses to start and says which setting to fix.
+import { z } from 'zod';
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    BASE_URL: z.url(),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must start with postgres://'),
+    DATABASE_SSL: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    REDIS_URL: z.string().regex(/^rediss?:\/\//, 'must start with redis://'),
+    SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    CLIENT_DIST_DIR: z.string().min(1).optional(), // folder of the built React app
+  })
+  .superRefine((env, ctx) => {
+    if (env.SESSION_SECRET === env.CSRF_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CSRF_SECRET'],
+        message: 'must be different from SESSION_SECRET',
+      });
+    }
+    if (env.NODE_ENV === 'production') {
+      if (!env.BASE_URL.startsWith('https://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BASE_URL'],
+          message: 'must use https in production',
+        });
+      }
+      for (const name of ['SESSION_SECRET', 'CSRF_SECRET']) {
+        if (env[name].includes('change-me')) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'still has the placeholder value',
+          });
+        }
+      }
+    }
+  });
+
+// Checks a set of settings. Throws an error that lists the problems (never the secret values).
+export function parseEnv(source) {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues.map(
+      (issue) => `  - ${issue.path.join('.')}: ${issue.message}`,
+    );
+    throw new Error(`Invalid configuration:\n${problems.join('\n')}`);
+  }
+  return result.data;
+}
+
+// The checked settings of this running process.
+let env;
+try {
+  env = parseEnv(process.env);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+export { env };

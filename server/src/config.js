@@ -1,0 +1,36 @@
+// The settings the rest of the code uses, built from the checked environment (env.js).
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { env, parseEnv } from './env.js';
+
+const serverFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function buildConfig(values) {
+  const isProduction = values.NODE_ENV === 'production';
+  return {
+    env: values.NODE_ENV,
+    isProduction,
+    isTest: values.NODE_ENV === 'test',
+    port: values.PORT,
+    baseUrl: values.BASE_URL,
+    logLevel: values.LOG_LEVEL,
+    trustProxy: values.TRUST_PROXY,
+    databaseUrl: values.DATABASE_URL,
+    databaseSsl: values.DATABASE_SSL,
+    redisUrl: values.REDIS_URL,
+    sessionSecret: values.SESSION_SECRET,
+    csrfSecret: values.CSRF_SECRET,
+    clientDistDir: values.CLIENT_DIST_DIR
+      ? path.resolve(values.CLIENT_DIST_DIR)
+      : path.resolve(serverFolder, '..', 'client', 'dist'),
+    // In production the cookie names start with __Host-, which makes browsers insist on Secure cookies.
+    cookies: {
+      secure: isProduction,
+      sessionName: isProduction ? '__Host-rz.sid' : 'rz.sid',
+      csrfName: isProduction ? '__Host-rz.csrf' : 'rz.csrf',
+    },
+  };
+}
+
+export { parseEnv };
+export const config = buildConfig(env);

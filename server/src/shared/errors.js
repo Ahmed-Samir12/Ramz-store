@@ -1,0 +1,56 @@
+// Errors that services can throw. The error handler turns them into JSON responses.
+// `expose: true` means the message and details are safe to send to the browser.
+export class AppError extends Error {
+  constructor(
+    message,
+    { status = 500, code = 'INTERNAL_ERROR', expose = false, cause, details } = {},
+  ) {
+    super(message, { cause });
+    this.name = new.target.name;
+    this.status = status;
+    this.code = code;
+    this.expose = expose;
+    this.details = details;
+  }
+}
+
+export class ValidationError extends AppError {
+  constructor(issues) {
+    super('Request validation failed', {
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      expose: true,
+      details: issues,
+    });
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Authentication required') {
+    super(message, { status: 401, code: 'UNAUTHORIZED', expose: true });
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'Forbidden', code = 'FORBIDDEN') {
+    super(message, { status: 403, code, expose: true });
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message = 'Not found') {
+    super(message, { status: 404, code: 'NOT_FOUND', expose: true });
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = 'Conflict', code = 'CONFLICT') {
+    super(message, { status: 409, code, expose: true });
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests') {
+    super(message, { status: 429, code: 'TOO_MANY_REQUESTS', expose: true });
+  }
+}

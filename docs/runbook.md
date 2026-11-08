@@ -1,0 +1,53 @@
+# Runbook (development)
+
+## First run
+
+```bash
+docker compose up -d                  # Postgres 17 and Redis 7, plus a separate ramz_test database
+cp server/.env.example server/.env    # then replace both secrets (see the comment in the file)
+npm ci                                # installs client and server; also runs `prisma generate`
+npm run dev                           # API on http://localhost:3000, React on http://localhost:5173
+```
+
+Open **http://localhost:5173**. In development the browser only talks to the Vite server, which forwards `/api`, `/livez` and `/healthz` to the API, so cookies and CSRF behave exactly as in production.
+
+Needs Node 22.22.2+ or 24.15+ (`.nvmrc` says 24): the server alone needs 22.18+, because the generated Prisma client is TypeScript and runs through Node's built-in type stripping. `nodemon` is a dev dependency of the server, so `npm run dev` uses the local copy even if you also have it installed globally.
+
+Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the second needs Postgres and Redis).
+
+## Everyday commands (run from the repository root)
+
+| Command                                             | What it does                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`                                       | API (nodemon, readable logs) and the React dev server together               |
+| `npm run dev -w server` / `npm run dev -w client`   | Only one of them                                                             |
+| `npm run check`                                     | Lint, format check, tests and the client build (run before every push)       |
+| `npm test`                                          | Unit tests of both packages (no Docker needed)                               |
+| `TEST_DATABASE_URL=... TEST_REDIS_URL=... npm test` | Also runs the server integration tests (values are in `server/.env.example`) |
+| `npm run build`                                     | Builds the React app into `client/dist`                                      |
+| `npm start`                                         | Starts the API; it serves `client/dist` too (production-style, port 3000)    |
+| `npm run format`                                    | Auto-format everything                                                       |
+| `npm run db:migrate -- --name x`                    | Create and apply a migration in development (`prisma migrate dev`)           |
+| `npm run db:deploy`                                 | Apply existing migrations (staging and production)                           |
+| `npm run db:generate`                               | Regenerate the Prisma client after editing the schema                        |
+| `npm run db:studio`                                 | Browse the data in Prisma Studio                                             |
+| `npm run audit:deps`                                | Dependency audit                                                             |
+
+## Troubleshooting
+
+- **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.
+- **Blank page or 404 on http://localhost:3000**: the client is not built. Use http://localhost:5173 in development, or run `npm run build` first.
+- **`/api` calls fail with a network error in development**: the API is not running or not on port 3000 (set `API_ORIGIN` for Vite if you changed `PORT`).
+- **403 `CSRF_INVALID` on every POST**: cookies are being blocked or you opened the API port directly instead of http://localhost:5173. The client retries once with a new token; a second failure means the cookie is not being sent.
+- **`Cannot find module .../generated/prisma/...`**: run `npm run db:generate`.
+- **`EBADENGINE ... Unsupported engine` during `npm install`**: your Node is older than the tools need (22.22.2+ or 24.15+). Run `node -v`, then install the latest 24.x LTS from nodejs.org (or `nvm install 24` with nvm-windows). Run npm commands in the repository root.
+- **`Unknown file extension ".ts"`**: your Node is older than 22.18. Run `node -v` and upgrade.
+- **Prisma CLI cannot download engines**: your network blocks `binaries.prisma.sh`. Allow it or use another network.
+- **Cannot connect to Postgres/Redis on Windows**: use `127.0.0.1` rather than `localhost` in the URLs (already the default in `server/.env.example`).
+- **No cookies in production**: `TRUST_PROXY` must be at least 1 behind a TLS-terminating proxy, otherwise `Secure` cookies are never set.
+- **429 responses during load tests**: the global limit is 600 requests per 15 minutes per IP.
+- **`npm install` fails with `Cannot read properties of null (reading 'edgesOut')`** (older npm): run `npm install --legacy-peer-deps` once to create `package-lock.json`, then use `npm ci` normally.
+
+## Production notes (completed in T8.6)
+
+Deployment, TLS, secrets handling, backups and alerts are defined in milestone M8. Do not deploy before T8.1 (security review) is done.

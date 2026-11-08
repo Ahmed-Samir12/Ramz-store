@@ -1,0 +1,72 @@
+import { RedisStore } from 'connect-redis';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import session from 'express-session';
+import { config } from './config.js';
+import { redis } from './database/redis.js';
+import { csrfRouter } from './modules/csrf/csrf.routes.js';
+import { healthRouter } from './modules/health/health.routes.js';
+import { NotFoundError } from './shared/errors.js';
+import { logger } from './shared/logger.js';
+import { clientFiles } from './shared/middleware/client-files.js';
+import { csrfProtection } from './shared/middleware/csrf.js';
+import { errorHandler, notFoundHandler } from './shared/middleware/error-handler.js';
+import { httpLogger } from './shared/middleware/http-logger.js';
+import { createLimiter } from './shared/middleware/rate-limit.js';
+import { requestId } from './shared/middleware/request-id.js';
+import { noStore, securityHeaders } from './shared/middleware/security-headers.js';
+import { SESSION_HOURS, sessionMiddleware } from './shared/middleware/session.js';
+
+// Builds the Express app (it does not start listening: server.js does that).
+// The ORDER of the lines below matters. Do not move them around without reading the notes.
+export function createApp({
+  clientDistDir = config.clientDistDir,
+  useRedis = !config.isTest,
+} = {}) {
+  const app = express();
+
+  app.set('trust proxy', config.trustProxy); // needed behind a proxy, or every visitor has the same IP
+  app.disable('x-powered-by');
+
+  // 1. Every request gets an id and a log line, and every answer gets the security headers.
+  app.use(requestId);
+  app.use(httpLogger);
+  app.use(securityHeaders(config));
+
+  // 2. Health checks come early: monitors must always get an answer, with no session or limits.
+  app.use(healthRouter);
+
+  // 3. The React app's files (only if it was built).
+  const client = clientFiles(clientDistDir);
+  if (client.found) {
+    app.use(client.assets);
+  } else if (config.isProduction) {
+    logger.warn({ clientDistDir }, 'client build not found: run `npm run build` first');
+  }
+
+  // 4. Everything below is dynamic: no caching, small JSON bodies only.
+  app.use(noStore);
+  app.use(express.json({ limit: '20kb' }));
+
+  // 5. Protection: rate limit, then session, then CSRF check (in this order).
+  app.use(createLimiter({ name: 'global', windowMs: 15 * 60 * 1000, limit: 600 }, useRedis));
+  app.use(cookieParser());
+  const sessionStore = useRedis
+    ? new RedisStore({ client: redis, prefix: 'rz:sess:', ttl: SESSION_HOURS * 60 * 60 })
+    : new session.MemoryStore();
+  app.use(sessionMiddleware(sessionStore));
+  app.use(csrfProtection);
+
+  // 6. The API. Add each new module's router here.
+  app.use('/api', csrfRouter);
+
+  // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
+  app.use('/api', (req, res, next) => next(new NotFoundError()));
+  if (client.found) app.use(client.fallback);
+
+  // 8. Anything left is a 404; errors always end up in the error handler.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

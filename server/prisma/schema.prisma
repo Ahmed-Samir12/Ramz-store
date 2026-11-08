@@ -1,0 +1,18 @@
+// Prisma schema. The data models are added in milestone M1 (tasks T1.1 and T1.2).
+// See docs/build-guide.md for the full model definitions and the hand-written SQL that Prisma
+// cannot express (CHECK constraints, partial indexes).
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  // The generated client is TypeScript. Node 22.18+ runs it directly (native type stripping),
+  // so imports inside it must point at the real .ts files.
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}

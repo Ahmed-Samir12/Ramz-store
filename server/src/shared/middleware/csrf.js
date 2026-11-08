@@ -1,0 +1,22 @@
+import { doubleCsrf } from 'csrf-csrf';
+import { config } from '../../config.js';
+
+// Webhooks come from other servers (the payment gateway) and cannot send a CSRF token.
+// They check themselves in another way (task T3.3). Keep this list very short.
+const skipPrefixes = ['/webhooks/'];
+
+// CSRF protection: every POST, PUT, PATCH and DELETE must send the token from GET /api/csrf
+// in the X-CSRF-Token header. The token is tied to the user's session.
+const csrf = doubleCsrf({
+  getSecret: () => config.csrfSecret,
+  getSessionIdentifier: (req) => req.session.id,
+  cookieName: config.cookies.csrfName,
+  cookieOptions: { sameSite: 'strict', secure: config.cookies.secure, httpOnly: true, path: '/' },
+  size: 32,
+  getCsrfTokenFromRequest: (req) => req.headers['x-csrf-token'] ?? req.body?._csrf,
+  skipCsrfProtection: (req) => skipPrefixes.some((prefix) => req.path.startsWith(prefix)),
+  errorConfig: { statusCode: 403, message: 'invalid csrf token', code: 'EBADCSRFTOKEN' },
+});
+
+export const csrfProtection = csrf.doubleCsrfProtection;
+export const generateCsrfToken = csrf.generateCsrfToken;

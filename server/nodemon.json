@@ -1,0 +1,8 @@
+{
+  "watch": ["src"],
+  "ext": "js,json",
+  "ignore": ["src/generated/**", "**/*.test.js"],
+  "exec": "node --env-file=.env src/server.js",
+  "signal": "SIGTERM",
+  "delay": 300
+}

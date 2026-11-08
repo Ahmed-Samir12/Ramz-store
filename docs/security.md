@@ -1,0 +1,47 @@
+# Security baseline
+
+Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md). Items marked **done** exist and are tested in M0.
+
+## Implemented in M0
+
+- **done** Configuration validated at startup; the process refuses to start on a missing or invalid variable; error messages never print values. Production rejects http URLs, placeholder secrets and identical session/CSRF secrets.
+- **done** Helmet with a strict Content Security Policy (own origin only, no `unsafe-inline`, no `unsafe-eval`, no nonce needed because the Vite build has no inline scripts), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production, `X-Powered-By` removed.
+- **done** Cookie sessions in Redis: `HttpOnly`, `SameSite`, `Secure` and `__Host-` prefix in production.
+- **done** CSRF protection on every state-changing request, bound to the session; webhook paths are the only exemption.
+- **done** Global rate limit in Redis; a factory for stricter per-route limits (login, booking, AI) in later milestones.
+- **done** Small request body limits (20 KB) and typed validation with Zod; validation errors never echo submitted values.
+- **done** One error handler: stack traces and internal messages go to logs, never to clients. Every response carries a request id.
+- **done** Logs redact cookies, authorization headers, phone numbers, emails, ID numbers, tokens and secrets. Query strings are not logged.
+- **done** React escapes output by default; ESLint forbids `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `localStorage` and `sessionStorage` in the client (shared office computers).
+- **done** The client gets its CSRF token from `GET /api/csrf`, keeps it in memory and sends it in `X-CSRF-Token`; one automatic retry on `CSRF_INVALID`.
+- **done** The API answers only JSON; unknown `/api` paths and missing files never return the HTML page.
+- **done** Database statement and idle-transaction timeouts; transactions roll back on any error and have explicit time limits.
+- **done** Prisma errors are logged by type, code, model and field only, because their messages can contain submitted data. Raw SQL is allowed only through the tagged-template API (parameterized); the `Unsafe` variants are forbidden.
+- **done** Dependabot, `npm audit` (high severity fails the build), exact dependency versions, lock file committed.
+
+## Required in later milestones
+
+- Staff login: argon2id, throttling, session regeneration after login, CSRF token re-issue (T1.4).
+- Ownership and branch checks in services, with tests that try to read other users' tickets (T1.5, T2.7, T4.6).
+- Payment webhook: constant-time `secret_token` check, re-fetch from the Moyasar API, amount and currency check, deduplication (T3.3).
+- File uploads, if any: type and size validation, private storage, malware scanning.
+- Audit log of staff views of client data (M7/M8).
+- Backups with a tested restore, alerts, PDPL retention and deletion (M8).
+
+## Threat list (short)
+
+| Threat                                      | Main defence                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text             |
+| Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services |
+| Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication          |
+| Prompt injection through chat               | AI has no write tools and answers only from catalog data                 |
+| Insider abuse                               | Roles, least privilege, audit log                                        |
+| XSS                                         | Pug escaping, test against raw output, nonce CSP                         |
+| CSRF                                        | Session-bound tokens on all state-changing requests                      |
+| Account takeover                            | argon2id, throttling, rotating sessions                                  |
+| PII in logs                                 | Redaction list, no query strings, no bodies                              |
+
+## Known advisories
+
+- **2026-10-30, moderate, dev tools only:** `minimatch` denial of service through glob patterns (GHSA-g3hv-75wg-m249), pulled in by ESLint and nodemon. Production dependencies have no known vulnerabilities (`npm audit --omit=dev`). The suggested `npm audit fix --force` would install a very old ESLint, so it is **not** applied. CI fails only on high severity. Re-check when ESLint or nodemon release a fix; Dependabot opens the pull requests.

@@ -1,0 +1,61 @@
+// Starts the server. Run with `npm run dev` (development) or `npm start` (production).
+import { createApp } from './app.js';
+import { config } from './config.js';
+import { prisma } from './database/prisma.js';
+import { redis } from './database/redis.js';
+import { logger } from './shared/logger.js';
+
+// Stop right away if the database or Redis cannot be reached.
+try {
+  await redis.connect();
+  await prisma.$queryRaw`SELECT 1`;
+} catch (err) {
+  logger.fatal({ err }, 'could not connect to the database or Redis');
+  process.exit(1);
+}
+
+if (config.isProduction && config.trustProxy === 0) {
+  logger.warn(
+    'TRUST_PROXY is 0 in production. Behind a proxy this breaks secure cookies and rate limits.',
+  );
+}
+
+const server = createApp().listen(config.port, () => {
+  logger.info({ port: config.port, env: config.env }, 'server listening');
+});
+server.headersTimeout = 15_000; // protects against very slow clients
+server.requestTimeout = 30_000;
+
+// Stops cleanly: finish running requests, close the connections, then exit.
+let stopping = false;
+async function shutdown(reason, exitCode) {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ reason }, 'shutting down');
+
+  setTimeout(() => process.exit(1), 10_000).unref(); // give up after 10 seconds
+
+  server.close(async () => {
+    let code = exitCode;
+    try {
+      await prisma.$disconnect();
+      await redis.close();
+    } catch (err) {
+      logger.error({ err }, 'error while closing connections');
+      code = 1;
+    }
+    process.exit(code);
+  });
+  server.closeIdleConnections();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM', 0));
+process.on('SIGINT', () => shutdown('SIGINT', 0));
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ err: reason }, 'unhandled promise rejection');
+  shutdown('unhandledRejection', 1);
+});
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'uncaught exception');
+  shutdown('uncaughtException', 1);
+});
