@@ -1,18 +1,50 @@
-// Prisma schema. The data models are added in milestone M1 (tasks T1.1 and T1.2).
-// See docs/build-guide.md for the full model definitions and the hand-written SQL that Prisma
-// cannot express (CHECK constraints, partial indexes).
-
 generator client {
   provider               = "prisma-client"
   output                 = "../src/generated/prisma"
   runtime                = "nodejs"
   moduleFormat           = "esm"
-  // The generated client is TypeScript. Node 22.18+ runs it directly (native type stripping),
-  // so imports inside it must point at the real .ts files.
   generatedFileExtension = "ts"
   importFileExtension    = "ts"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum EmployeeRole {
+  EMPLOYEE
+  ADMIN
+}
+
+enum AvailabilityPref {
+  AVAILABLE
+  AWAY
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  slug      String    @unique
+  nameAr    String    @map("name_ar")
+  sortOrder Int       @default(0) @map("sort_order")
+  active    Boolean   @default(true)
+  services  Service[]
+
+  @@map("categories")
+}
+
+model Service {
+  id             Int      @id @default(autoincrement())
+  categoryId     Int      @map("category_id")
+  category       Category @relation(fields: [categoryId], references: [id])
+  slug           String   @unique
+  nameAr         String   @map("name_ar")
+  descriptionAr  String   @map("description_ar")
+  priceHalalas   Int      @map("price_halalas")
+  requiredDocsAr String[] @map("required_docs_ar")
+  formSchema     Json     @map("form_schema")
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0) @map("sort_order")
+
+  @@index([categoryId, active])
+  @@map("services")
 }
