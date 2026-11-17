@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildConfig, parseEnv } from '../src/config.js';
 
@@ -75,10 +76,20 @@ describe('buildConfig', () => {
     });
   });
 
-  it('looks for the client build in ../client/dist unless told otherwise', () => {
+  it('looks for the client build in ../client/dist by default', () => {
     expect(buildConfig(parseEnv(goodEnv)).clientDistDir).toMatch(/client[\\/]dist$/);
-    expect(buildConfig(parseEnv({ ...goodEnv, CLIENT_DIST_DIR: '/srv/web' })).clientDistDir).toBe(
-      '/srv/web',
+  });
+
+  it('uses the configured client build directory', () => {
+    const customPath = path.resolve('custom-client-dist');
+
+    const result = buildConfig(
+      parseEnv({
+        ...goodEnv,
+        CLIENT_DIST_DIR: customPath,
+      }),
     );
+
+    expect(result.clientDistDir).toBe(customPath);
   });
 });
