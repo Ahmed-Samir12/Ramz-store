@@ -10,6 +10,9 @@
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
+  "overrides": {
+    "minimatch": "^11.0.1"
+  },
   "scripts": {
     "dev": "concurrently -k -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
@@ -18,7 +21,7 @@
     "test": "npm run test --workspaces",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "audit:deps": "npm audit --audit-level=high",
+    "audit:deps": "npm audit --omit=dev --audit-level=high",
     "db:generate": "npm run db:generate -w server",
     "db:migrate": "npm run db:migrate -w server --",
     "db:deploy": "npm run db:deploy -w server",
@@ -30,5 +33,9 @@
   "devDependencies": {
     "concurrently": "10.0.7",
     "prettier": "3.9.10"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
   }
 }

@@ -21,6 +21,46 @@ enum AvailabilityPref {
   AWAY
 }
 
+
+enum TicketStatus {
+  UNPAID
+  PAID_UNASSIGNED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  TIMED_OUT
+  REFUND_PENDING
+  REFUNDED
+  REFUND_FAILED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum EmailKind {
+  BOOKING_CONFIRMED
+  TICKET_TIMED_OUT
+  TICKET_REFUNDED
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+
 model Category {
   id        Int       @id @default(autoincrement())
   slug      String    @unique
@@ -44,6 +84,7 @@ model Service {
   formSchema     Json     @map("form_schema")
   active         Boolean  @default(true)
   sortOrder      Int      @default(0) @map("sort_order")
+  tickets Ticket[]
 
   @@index([categoryId, active])
   @@map("services")
@@ -59,6 +100,7 @@ model Branch {
   longitude    Float?
   active       Boolean    @default(true)
   employees    Employee[]
+  tickets Ticket[]
 
   @@map("branches")
 }
@@ -81,8 +123,135 @@ model Employee {
   lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz(3)
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tickets         Ticket[] @relation("AssignedTickets")
+  notifiedTickets Ticket[] @relation("NotifiedBy")
 
   @@index([branchId, active])
   @@map("employees")
 }
 
+
+model Ticket {
+  id                  Int          @id @default(autoincrement())
+  publicCode          String       @unique @map("public_code")
+
+  serviceId           Int          @map("service_id")
+  service             Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  serviceNameSnapshot String       @map("service_name_snapshot")
+  priceHalalas        Int          @map("price_halalas")
+
+  branchId            Int          @map("branch_id")
+  branch              Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  // Customer data snapshots. No Customer table in v1.
+  customerName        String       @map("customer_name")
+  customerPhone       String       @map("customer_phone")
+  customerEmail       String       @map("customer_email")
+
+  employeeId          Int?         @map("employee_id")
+  employee            Employee?    @relation("AssignedTickets", fields: [employeeId], references: [id], onDelete: Restrict)
+
+  status              TicketStatus @default(UNPAID)
+  details             Json
+
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt              DateTime?    @map("paid_at") @db.Timestamptz(3)
+  dueAt               DateTime?    @map("due_at") @db.Timestamptz(3)
+  assignedAt          DateTime?    @map("assigned_at") @db.Timestamptz(3)
+  startedAt           DateTime?    @map("started_at") @db.Timestamptz(3)
+  completedAt         DateTime?    @map("completed_at") @db.Timestamptz(3)
+  timedOutAt          DateTime?    @map("timed_out_at") @db.Timestamptz(3)
+
+  notifiedAt          DateTime?    @map("notified_at") @db.Timestamptz(3)
+  notifiedById        Int?         @map("notified_by_id")
+  notifiedBy          Employee?    @relation("NotifiedBy", fields: [notifiedById], references: [id], onDelete: Restrict)
+
+  payments            Payment[]
+  events              TicketEvent[]
+
+  @@index([status, dueAt])
+  @@index([employeeId, status])
+  @@index([branchId, status])
+  @@map("tickets")
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+
+  ticketId      Int           @map("ticket_id")
+  ticket        Ticket        @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  gatewayId     String?       @unique @map("gateway_id")
+  amountHalalas Int           @map("amount_halalas")
+  currency      String        @default("SAR")
+  status        PaymentStatus @default(PENDING)
+
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt        DateTime?     @map("paid_at") @db.Timestamptz(3)
+
+  refund        Refund?
+
+  @@index([ticketId])
+  @@map("payments")
+}
+
+model Refund {
+  id              Int          @id @default(autoincrement())
+
+  paymentId       String       @unique @map("payment_id") @db.Uuid
+  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  status          RefundStatus @default(PENDING)
+  gatewayRefundId String?      @map("gateway_refund_id")
+  attempts        Int          @default(0)
+  nextAttemptAt   DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastErrorCode   String?      @map("last_error_code")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@map("refunds")
+}
+
+model TicketEvent {
+  id        BigInt   @id @default(autoincrement())
+
+  ticketId  Int      @map("ticket_id")
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  type      String
+  actorType String   @map("actor_type")
+  actorId   Int?     @map("actor_id")
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_events")
+}
+
+model WebhookEvent {
+  id         Int      @id @default(autoincrement())
+  provider   String
+  eventId    String   @map("event_id")
+  type       String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+model EmailOutbox {
+  id            Int         @id @default(autoincrement())
+  kind          EmailKind
+  toEmail       String      @map("to_email")
+  ticketId      Int?        @map("ticket_id")
+  templateData  Json        @map("template_data")
+  status        EmailStatus @default(PENDING)
+  attempts      Int         @default(0)
+  nextAttemptAt DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt        DateTime?   @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode String?     @map("last_error_code")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@map("email_outbox")
+}

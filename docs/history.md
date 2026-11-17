@@ -11,3 +11,10 @@
 - **2026-11-08** Code simplified at your request (ADR-019): removed `composition-root.js`, `types.d.ts`, `tsc` type checking, JSDoc annotations and the Prisma import lint rule. Modules are now plain files with routes, controller, service, repository and schemas. New layout: `src/env.js`, `src/config.js`, `src/database/`, `src/shared/middleware/`, `src/modules/`. Tests rewritten in the same simple style (46 server tests, 15 client tests). Added `docs/code-tour.md`. Found while testing: Vitest sets `BASE_URL=/` on its own, so the test setup forces `BASE_URL`.
 
 - **2026-11-16 (T1.1 database design):** Added Category, Service, Branch and Employee core models. Kept customer information as ticket-level snapshots; no Customer model in v1. Added database CHECK constraints for non-negative service prices, employee capacity, employee branch requirements and branch coordinates. Added isolated PostgreSQL integration-test setup and guarded database reset.
+
+- **2026-11-17 (T1.2):** Added workflow models for tickets,
+  payments, refunds, ticket events, webhook events and email
+  outbox. Customer information is stored as ticket snapshots,
+  with no reusable Customer table. Added PostgreSQL CHECK
+  constraints, partial indexes and integration tests for
+  financial integrity, ticket assignment and idempotency.
