@@ -35,7 +35,7 @@ model Category {
 model Service {
   id             Int      @id @default(autoincrement())
   categoryId     Int      @map("category_id")
-  category       Category @relation(fields: [categoryId], references: [id])
+  category       Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   slug           String   @unique
   nameAr         String   @map("name_ar")
   descriptionAr  String   @map("description_ar")
@@ -48,3 +48,41 @@ model Service {
   @@index([categoryId, active])
   @@map("services")
 }
+
+model Branch {
+  id           Int        @id @default(autoincrement())
+  nameAr       String     @map("name_ar")
+  addressAr    String     @map("address_ar")
+  workingHours String     @map("working_hours")
+  phone        String?
+  latitude     Float?
+  longitude    Float?
+  active       Boolean    @default(true)
+  employees    Employee[]
+
+  @@map("branches")
+}
+
+model Employee {
+  id                 Int              @id @default(autoincrement())
+  branchId           Int?             @map("branch_id")
+  branch             Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  email              String           @unique
+  fullName           String           @map("full_name")
+  passwordHash       String           @map("password_hash")
+  role               EmployeeRole     @default(EMPLOYEE)
+  active             Boolean          @default(true)
+  mustChangePassword Boolean          @default(true) @map("must_change_password")
+  availabilityPref   AvailabilityPref @default(AVAILABLE) @map("availability_pref")
+  lastSeenAt         DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  maxOpenTickets     Int              @default(3) @map("max_open_tickets")
+  lastAssignedAt     DateTime?        @map("last_assigned_at") @db.Timestamptz(3)
+  failedLoginCount   Int              @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([branchId, active])
+  @@map("employees")
+}
+
