@@ -23,6 +23,12 @@ export async function resetDb() {
 
   await prisma.$executeRaw`
     TRUNCATE TABLE
+      "tickets",
+      "payments",
+      "refunds",
+      "ticket_events",
+      "webhook_events",
+      "email_outbox",
       "employees",
       "services",
       "categories",

@@ -289,16 +289,6 @@ model Employee {
   @@map("employees")
 }
 
-model Customer {
-  id        Int      @id @default(autoincrement())
-  fullName  String   @map("full_name")
-  phone     String
-  email     String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  @@unique([phone, email])
-  @@map("customers")
-}
 ```
 
 2. Create the first migration: `npm run db:migrate -- --name init_core`. Prisma creates `prisma/migrations/<timestamp>_init_core/migration.sql`, applies it to your dev database and regenerates the client.
@@ -403,8 +393,9 @@ model Ticket {
   priceHalalas        Int           @map("price_halalas")
   branchId            Int           @map("branch_id")
   branch              Branch        @relation(fields: [branchId], references: [id])
-  customerId          Int           @map("customer_id")
-  customer            Customer      @relation(fields: [customerId], references: [id])
+  customerName        String        @map("customer_name")
+  customerPhone       String        @map("customer_phone")
+  customerEmail       String        @map("customer_email")
   employeeId          Int?          @map("employee_id")
   employee            Employee?     @relation("AssignedTickets", fields: [employeeId], references: [id])
   status              TicketStatus  @default(UNPAID)
@@ -506,7 +497,6 @@ model EmailOutbox {
    - in `model Service`: `tickets Ticket[]`
    - in `model Branch`: `tickets Ticket[]`
    - in `model Employee`: `tickets Ticket[] @relation("AssignedTickets")` and `notifiedTickets Ticket[] @relation("NotifiedBy")`
-   - in `model Customer`: `tickets Ticket[]`
 3. Run `npm run db:migrate -- --name workflow_models`.
 4. Create the constraints migration: `npm run db:migrate -- --create-only --name workflow_constraints`, then paste:
 
