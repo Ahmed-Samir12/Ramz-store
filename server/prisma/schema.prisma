@@ -21,7 +21,6 @@ enum AvailabilityPref {
   AWAY
 }
 
-
 enum TicketStatus {
   UNPAID
   PAID_UNASSIGNED
@@ -60,47 +59,77 @@ enum EmailStatus {
   FAILED
 }
 
+enum ServicePricingModel {
+  FIXED
+  PER_UNIT
+  MONTHLY
+}
+
+enum MonthlyPackageAgreementStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  RENEWAL_DUE
+  EXPIRED
+  CANCELLED
+}
 
 model Category {
-  id        Int       @id @default(autoincrement())
-  slug      String    @unique
-  nameAr    String    @map("name_ar")
-  sortOrder Int       @default(0) @map("sort_order")
-  active    Boolean   @default(true)
-  services  Service[]
+  id            Int            @id @default(autoincrement())
+  slug          String         @unique
+  nameAr        String         @map("name_ar")
+  sortOrder     Int            @default(0) @map("sort_order")
+  active        Boolean        @default(true)
+  serviceGroups ServiceGroup[]
 
   @@map("categories")
 }
 
 model Service {
-  id             Int      @id @default(autoincrement())
-  categoryId     Int      @map("category_id")
-  category       Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  slug           String   @unique
-  nameAr         String   @map("name_ar")
-  descriptionAr  String   @map("description_ar")
-  priceHalalas   Int      @map("price_halalas")
-  requiredDocsAr String[] @map("required_docs_ar")
-  formSchema     Json     @map("form_schema")
-  active         Boolean  @default(true)
-  sortOrder      Int      @default(0) @map("sort_order")
-  tickets Ticket[]
+  id                       Int                 @id @default(autoincrement())
+  serviceGroupId           Int                 @map("service_group_id")
+  serviceGroup             ServiceGroup        @relation(fields: [serviceGroupId], references: [id], onDelete: Restrict)
+  slug                     String              @unique
+  nameAr                   String              @map("name_ar")
+  descriptionAr            String              @map("description_ar")
+  pricingModel             ServicePricingModel @default(FIXED) @map("pricing_model")
+  priceHalalas             Int?                @map("price_halalas")
+  priceUnitLabel           String?             @map("price_unit_label")
+  requiredDocsAr           String[]            @map("required_docs_ar")
+  formSchema               Json                @map("form_schema")
+  active                   Boolean             @default(true)
+  sortOrder                Int                 @default(0) @map("sort_order")
+  tickets                  Ticket[]
+  monthlyPackageAgreements MonthlyAgreement[]
 
-  @@index([categoryId, active])
+  @@index([serviceGroupId, active, sortOrder])
   @@map("services")
 }
 
+model ServiceGroup {
+  id         Int       @id @default(autoincrement())
+  categoryId Int       @map("category_id")
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slug       String    @unique
+  nameAr     String    @map("name_ar")
+  sortOrder  Int       @default(0) @map("sort_order")
+  active     Boolean   @default(true)
+  services   Service[]
+
+  @@index([categoryId, active, sortOrder])
+  @@map("service_groups")
+}
+
 model Branch {
-  id           Int        @id @default(autoincrement())
-  nameAr       String     @map("name_ar")
-  addressAr    String     @map("address_ar")
-  workingHours String     @map("working_hours")
-  phone        String?
-  latitude     Float?
-  longitude    Float?
-  active       Boolean    @default(true)
-  employees    Employee[]
-  tickets Ticket[]
+  id                       Int                @id @default(autoincrement())
+  nameAr                   String             @map("name_ar")
+  slug                     String             @unique
+  addressAr                String             @map("address_ar")
+  workingHours             String             @map("working_hours")
+  phone                    String?
+  active                   Boolean            @default(true)
+  employees                Employee[]
+  tickets                  Ticket[]
+  monthlyPackageAgreements MonthlyAgreement[]
 
   @@map("branches")
 }
@@ -123,83 +152,94 @@ model Employee {
   lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz(3)
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tickets         Ticket[] @relation("AssignedTickets")
-  notifiedTickets Ticket[] @relation("NotifiedBy")
+  tickets            Ticket[]         @relation("AssignedTickets")
+  notifiedTickets    Ticket[]         @relation("NotifiedBy")
 
   @@index([branchId, active])
   @@map("employees")
 }
 
-
 model Ticket {
-  id                  Int          @id @default(autoincrement())
-  publicCode          String       @unique @map("public_code")
+  id         Int    @id @default(autoincrement())
+  publicCode String @unique @map("public_code")
 
-  serviceId           Int          @map("service_id")
-  service             Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  serviceNameSnapshot String       @map("service_name_snapshot")
-  priceHalalas        Int          @map("price_halalas")
+  serviceId           Int     @map("service_id")
+  service             Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  serviceNameSnapshot String  @map("service_name_snapshot")
+  priceHalalas        Int     @map("price_halalas")
 
-  branchId            Int          @map("branch_id")
-  branch              Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branchId Int    @map("branch_id")
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   // Customer data snapshots. No Customer table in v1.
-  customerName        String       @map("customer_name")
-  customerPhone       String       @map("customer_phone")
-  customerEmail       String       @map("customer_email")
+  customerName  String @map("customer_name")
+  customerPhone String @map("customer_phone")
+  customerEmail String @map("customer_email")
 
-  employeeId          Int?         @map("employee_id")
-  employee            Employee?    @relation("AssignedTickets", fields: [employeeId], references: [id], onDelete: Restrict)
+  employeeId Int?      @map("employee_id")
+  employee   Employee? @relation("AssignedTickets", fields: [employeeId], references: [id], onDelete: Restrict)
 
-  status              TicketStatus @default(UNPAID)
-  details             Json
+  status  TicketStatus @default(UNPAID)
+  details Json
 
-  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  paidAt              DateTime?    @map("paid_at") @db.Timestamptz(3)
-  dueAt               DateTime?    @map("due_at") @db.Timestamptz(3)
-  assignedAt          DateTime?    @map("assigned_at") @db.Timestamptz(3)
-  startedAt           DateTime?    @map("started_at") @db.Timestamptz(3)
-  completedAt         DateTime?    @map("completed_at") @db.Timestamptz(3)
-  timedOutAt          DateTime?    @map("timed_out_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz(3)
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(3)
+  assignedAt  DateTime? @map("assigned_at") @db.Timestamptz(3)
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  timedOutAt  DateTime? @map("timed_out_at") @db.Timestamptz(3)
 
-  notifiedAt          DateTime?    @map("notified_at") @db.Timestamptz(3)
-  notifiedById        Int?         @map("notified_by_id")
-  notifiedBy          Employee?    @relation("NotifiedBy", fields: [notifiedById], references: [id], onDelete: Restrict)
+  notifiedAt   DateTime? @map("notified_at") @db.Timestamptz(3)
+  notifiedById Int?      @map("notified_by_id")
+  notifiedBy   Employee? @relation("NotifiedBy", fields: [notifiedById], references: [id], onDelete: Restrict)
 
-  payments            Payment[]
-  events              TicketEvent[]
+  monthlyAgreementId String?           @map("monthly_package_agreement_id") @db.Uuid
+  MonthlyAgreement   MonthlyAgreement? @relation(fields: [monthlyAgreementId], references: [id], onDelete: Restrict)
+
+  pricingModelSnapshot   ServicePricingModel @map("pricing_model_snapshot")
+  unitPriceHalalas       Int                 @map("unit_price_halalas")
+  quantity               Int                 @default(1)
+  priceUnitLabelSnapshot String?             @map("price_unit_label_snapshot")
+
+  periodStartAt DateTime? @map("period_start_at") @db.Timestamptz(3)
+  periodEndAt   DateTime? @map("period_end_at") @db.Timestamptz(3)
+
+  payments Payment[]
+  events   TicketEvent[]
 
   @@index([status, dueAt])
   @@index([employeeId, status])
   @@index([branchId, status])
+  @@index([monthlyAgreementId])
   @@map("tickets")
 }
 
 model Payment {
-  id            String        @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  ticketId      Int           @map("ticket_id")
-  ticket        Ticket        @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  ticketId Int    @map("ticket_id")
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   gatewayId     String?       @unique @map("gateway_id")
   amountHalalas Int           @map("amount_halalas")
   currency      String        @default("SAR")
   status        PaymentStatus @default(PENDING)
 
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  paidAt        DateTime?     @map("paid_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt    DateTime? @map("paid_at") @db.Timestamptz(3)
 
-  refund        Refund?
+  refund Refund?
 
   @@index([ticketId])
   @@map("payments")
 }
 
 model Refund {
-  id              Int          @id @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  paymentId       String       @unique @map("payment_id") @db.Uuid
-  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  paymentId String  @unique @map("payment_id") @db.Uuid
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   status          RefundStatus @default(PENDING)
   gatewayRefundId String?      @map("gateway_refund_id")
@@ -213,10 +253,10 @@ model Refund {
 }
 
 model TicketEvent {
-  id        BigInt   @id @default(autoincrement())
+  id BigInt @id @default(autoincrement())
 
-  ticketId  Int      @map("ticket_id")
-  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  ticketId Int    @map("ticket_id")
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   type      String
   actorType String   @map("actor_type")
@@ -254,4 +294,32 @@ model EmailOutbox {
 
   @@index([status, nextAttemptAt])
   @@map("email_outbox")
+}
+
+model MonthlyAgreement {
+  id         String @id @default(uuid()) @db.Uuid
+  publicCode String @unique @map("public_code")
+
+  serviceId Int     @map("service_id")
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  branchId Int    @map("branch_id")
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  customerName  String @map("customer_name")
+  customerPhone String @map("customer_phone")
+  customerEmail String @map("customer_email")
+
+  status MonthlyPackageAgreementStatus @default(PENDING_PAYMENT)
+
+  currentPeriodStartAt DateTime? @map("current_period_start_at") @db.Timestamptz(3)
+  currentPeriodEndAt   DateTime? @map("current_period_end_at") @db.Timestamptz(3)
+
+  tickets Ticket[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, currentPeriodEndAt])
+  @@map("monthly_package_agreements")
 }

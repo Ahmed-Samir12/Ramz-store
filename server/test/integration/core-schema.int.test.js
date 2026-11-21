@@ -17,13 +17,22 @@ integrationDescribe('core database constraints', () => {
       },
     });
 
+    const serviceGroup = await prisma.serviceGroup.create({
+      data: {
+        categoryId: category.id,
+        slug: 'student-test-group',
+        nameAr: 'مجموعة اختبار',
+      },
+    });
+
     await expect(
       prisma.service.create({
         data: {
-          categoryId: category.id,
+          serviceGroupId: serviceGroup.id,
           slug: 'invalid-price-service',
           nameAr: 'خدمة اختبار',
           descriptionAr: 'خدمة للاختبار',
+          pricingModel: 'FIXED',
           priceHalalas: -100,
           requiredDocsAr: [],
           formSchema: { fields: [] },
@@ -36,6 +45,7 @@ integrationDescribe('core database constraints', () => {
     const branch = await prisma.branch.create({
       data: {
         nameAr: 'فرع الاختبار',
+        slug: 'capacity-test-branch',
         addressAr: 'عنوان الاختبار',
         workingHours: 'يحدد لاحقًا',
       },
@@ -79,20 +89,6 @@ integrationDescribe('core database constraints', () => {
 
     expect(admin.branchId).toBeNull();
     expect(admin.role).toBe('ADMIN');
-  });
-
-  it('rejects invalid branch coordinates', async () => {
-    await expect(
-      prisma.branch.create({
-        data: {
-          nameAr: 'فرع بإحداثيات خاطئة',
-          addressAr: 'عنوان الاختبار',
-          workingHours: 'يحدد لاحقًا',
-          latitude: 91,
-          longitude: 30,
-        },
-      }),
-    ).rejects.toThrow();
   });
 
   it('rejects duplicate employee emails', async () => {

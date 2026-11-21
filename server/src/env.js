@@ -1,5 +1,6 @@
 // Reads the settings from the environment (the .env file) and checks them.
 // If something is missing or wrong, the server refuses to start and says which setting to fix.
+process.loadEnvFile();
 import { z } from 'zod';
 
 const schema = z

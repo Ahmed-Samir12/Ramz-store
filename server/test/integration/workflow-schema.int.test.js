@@ -12,12 +12,21 @@ async function createFixture() {
     },
   });
 
-  const service = await prisma.service.create({
+  const serviceGroup = await prisma.serviceGroup.create({
     data: {
       categoryId: category.id,
+      slug: 'student-test-group',
+      nameAr: 'مجموعة اختبار',
+    },
+  });
+
+  const service = await prisma.service.create({
+    data: {
+      serviceGroupId: serviceGroup.id,
       slug: 'test-service',
       nameAr: 'خدمة اختبار',
       descriptionAr: 'خدمة للاختبار',
+      pricingModel: 'FIXED',
       priceHalalas: 10000,
       requiredDocsAr: [],
       formSchema: { fields: [] },
@@ -27,6 +36,7 @@ async function createFixture() {
   const branch = await prisma.branch.create({
     data: {
       nameAr: 'فرع الاختبار',
+      slug: 'test-branch',
       addressAr: 'عنوان الاختبار',
       workingHours: '09:00 - 17:00',
     },
@@ -35,8 +45,8 @@ async function createFixture() {
   return { service, branch };
 }
 
-async function createTicket(overrides = {}) {
-  const { service, branch } = await createFixture();
+async function createTicket(overrides = {}, fixture = null) {
+  const { service, branch } = fixture ?? (await createFixture());
 
   return prisma.ticket.create({
     data: {
@@ -44,6 +54,9 @@ async function createTicket(overrides = {}) {
       serviceId: service.id,
       serviceNameSnapshot: service.nameAr,
       priceHalalas: service.priceHalalas,
+      pricingModelSnapshot: service.pricingModel,
+      unitPriceHalalas: service.priceHalalas,
+      quantity: 1,
       branchId: branch.id,
       customerName: 'Test Customer',
       customerPhone: '+966500000000',
@@ -97,9 +110,11 @@ integrationDescribe('workflow database constraints', () => {
   });
 
   it('enforces unique ticket public codes', async () => {
-    await createTicket();
+    const fixture = await createFixture();
 
-    await expect(createTicket()).rejects.toThrow();
+    await createTicket({}, fixture);
+
+    await expect(createTicket({}, fixture)).rejects.toThrow();
   });
 
   it('rejects payments with non-positive amounts', async () => {

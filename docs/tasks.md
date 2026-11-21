@@ -24,7 +24,8 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 - [x] T1.1 Prisma schema and first migration (ADR-017) for categories, services, branches and employees. Customer details are stored as ticket snapshots in T1.2; no reusable Customer model in v1. Test database setup and integration tests.
 - [x] T1.2 Workflow models: tickets, payments, refunds, ticket_events, webhook_events, email_outbox, with constraints and indexes: unique `tickets.public_code`, `payments.gateway_id`, `refunds.payment_id`; indexes on `tickets(status, due_at)`, `tickets(employee_id, status)`, `tickets(branch_id, status)`; CHECK constraints and partial indexes added by hand in the migration SQL.
-- [ ] T1.3 Seed script: 4 categories, 3 branches, sample services, first admin.
+- [ ] T1.3 Seed script: 3 categories, 3 branches, sample services. Idempotent seeding. First admin is created separately in T1.4.
+
 - [ ] T1.4 Staff authentication: login and logout, argon2id, session regeneration, CSRF re-issue, throttling, generic error messages. Tests: wrong password, lockout, session fixation.
 - [ ] T1.5 Role middleware for employee and admin. Tests prove employees cannot reach admin routes.
 - [ ] T1.6 Admin employee management: create, edit, activate and deactivate, branch, capacity, forced password change on first login.
