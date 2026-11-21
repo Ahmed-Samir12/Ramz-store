@@ -18,3 +18,10 @@
   with no reusable Customer table. Added PostgreSQL CHECK
   constraints, partial indexes and integration tests for
   financial integrity, ticket assignment and idempotency.
+
+- **2026-11-21 (schema review + T1.3):** Added `20261121120000_integrity_constraints`: CHECK constraints tying
+  `pricing_model` to price fields, ticket total = unit price × quantity, status/timestamp consistency,
+  `UNIQUE(email_outbox.ticket_id, kind)` plus a foreign key, lowercase staff emails, an index for expiring
+  unpaid tickets, and `ticket_events.id` changed from BigInt to Int (BigInt breaks `res.json()`).
+  Renamed the Prisma relation `Ticket.MonthlyAgreement` to `monthlyAgreement`. Seed script (T1.3) rewritten
+  for service groups and pricing models; sample data only until OD-13 is answered.

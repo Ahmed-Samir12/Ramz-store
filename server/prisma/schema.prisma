@@ -125,7 +125,6 @@ model Branch {
   slug                     String             @unique
   addressAr                String             @map("address_ar")
   workingHours             String             @map("working_hours")
-  phone                    String?
   active                   Boolean            @default(true)
   employees                Employee[]
   tickets                  Ticket[]
@@ -195,7 +194,7 @@ model Ticket {
   notifiedBy   Employee? @relation("NotifiedBy", fields: [notifiedById], references: [id], onDelete: Restrict)
 
   monthlyAgreementId String?           @map("monthly_package_agreement_id") @db.Uuid
-  MonthlyAgreement   MonthlyAgreement? @relation(fields: [monthlyAgreementId], references: [id], onDelete: Restrict)
+  monthlyAgreement   MonthlyAgreement? @relation(fields: [monthlyAgreementId], references: [id], onDelete: Restrict)
 
   pricingModelSnapshot   ServicePricingModel @map("pricing_model_snapshot")
   unitPriceHalalas       Int                 @map("unit_price_halalas")
@@ -205,8 +204,9 @@ model Ticket {
   periodStartAt DateTime? @map("period_start_at") @db.Timestamptz(3)
   periodEndAt   DateTime? @map("period_end_at") @db.Timestamptz(3)
 
-  payments Payment[]
-  events   TicketEvent[]
+  payments    Payment[]
+  events      TicketEvent[]
+  emailOutbox EmailOutbox[]
 
   @@index([status, dueAt])
   @@index([employeeId, status])
@@ -253,7 +253,7 @@ model Refund {
 }
 
 model TicketEvent {
-  id BigInt @id @default(autoincrement())
+  id Int @id @default(autoincrement())
 
   ticketId Int    @map("ticket_id")
   ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
@@ -284,6 +284,7 @@ model EmailOutbox {
   kind          EmailKind
   toEmail       String      @map("to_email")
   ticketId      Int?        @map("ticket_id")
+  ticket        Ticket?     @relation(fields: [ticketId], references: [id], onDelete: Restrict)
   templateData  Json        @map("template_data")
   status        EmailStatus @default(PENDING)
   attempts      Int         @default(0)
@@ -292,6 +293,7 @@ model EmailOutbox {
   lastErrorCode String?     @map("last_error_code")
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  @@unique([ticketId, kind])
   @@index([status, nextAttemptAt])
   @@map("email_outbox")
 }

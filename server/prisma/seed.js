@@ -1,116 +1,78 @@
-import { prisma } from '../src/database/prisma.js';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+// Development seed (T1.3). Run with `npm run db:seed`. Safe to run any number of times.
+//
+// - Every row is keyed by its unique `slug` and written with upsert, so a second run changes nothing.
+// - A re-run RESETS seeded rows to the values in seed-data.js (it overwrites admin edits made to them).
+//   Rows removed from seed-data.js are NOT deleted; use `prisma migrate reset` for a clean dev database.
+// - It never creates employees or admins: the first admin comes from `npm run admin:create` (T1.4),
+//   so no default password ever exists.
+import { prisma, runInTransaction } from '../src/database/prisma.js';
+import { branches, categories, serviceGroups, services } from './seed-data.js';
 
-const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-
-async function main() {
-  const catalogPath = path.join(currentDirectory, 'catalog.seed.json');
-
-  const catalogContent = await readFile(catalogPath, 'utf8');
-  const catalog = JSON.parse(catalogContent);
-  const categoryIds = new Map();
-
-  // 1. Seed categories
-  for (const category of catalog.categories) {
-    const saved = await prisma.category.upsert({
-      where: { slug: category.slug },
-      update: {
-        nameAr: category.nameAr,
-        sortOrder: category.sortOrder,
-        active: category.active,
-      },
-      create: category,
-      select: { id: true, slug: true },
-    });
-
-    categoryIds.set(saved.slug, saved.id);
+export async function seedDatabase() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Database seeding is disabled in production.');
   }
 
-  // 2. Seed branches
-  for (const branch of catalog.branches) {
-    await prisma.branch.upsert({
-      where: { slug: branch.slug },
-      update: {
-        nameAr: branch.nameAr,
-        addressAr: branch.addressAr,
-        workingHours: branch.workingHours,
-        phone: branch.phone,
-        active: branch.active,
-      },
-      create: branch,
-    });
-  }
-
-  // 3. Seed service groups and their services
-  let groupCount = 0;
-  let serviceCount = 0;
-
-  for (const group of catalog.groups) {
-    const categoryId = categoryIds.get(group.category);
-
-    if (!categoryId) {
-      throw new Error(`Unknown category "${group.category}" in group "${group.slug}"`);
-    }
-
-    const savedGroup = await prisma.serviceGroup.upsert({
-      where: { slug: group.slug },
-      update: {
-        categoryId,
-        nameAr: group.nameAr,
-        sortOrder: group.sortOrder,
-        active: true,
-      },
-      create: {
-        slug: group.slug,
-        nameAr: group.nameAr,
-        sortOrder: group.sortOrder,
-        active: true,
-        categoryId,
-      },
-      select: { id: true },
-    });
-
-    groupCount++;
-
-    for (const service of group.services) {
-      await prisma.service.upsert({
-        where: { slug: service.slug },
-        update: {
-          serviceGroupId: savedGroup.id,
-          nameAr: service.nameAr,
-          descriptionAr: service.descriptionAr,
-          pricingModel: service.pricingModel,
-          priceHalalas: service.priceHalalas,
-          priceUnitLabel: service.priceUnitLabel,
-          requiredDocsAr: service.requiredDocsAr,
-          formSchema: service.formSchema,
-          active: service.active,
-          sortOrder: service.sortOrder,
-        },
-        create: {
-          ...service,
-          serviceGroupId: savedGroup.id,
-        },
+  return runInTransaction(async (tx) => {
+    const categoryIds = new Map();
+    for (const category of categories) {
+      const row = await tx.category.upsert({
+        where: { slug: category.slug },
+        update: { ...category, active: true },
+        create: { ...category, active: true },
+        select: { id: true, slug: true },
       });
-
-      serviceCount++;
+      categoryIds.set(row.slug, row.id);
     }
-  }
 
-  console.info(
-    `Seed complete: ${catalog.categories.length} categories, ` +
-      `${groupCount} groups, ${serviceCount} services, ` +
-      `${catalog.branches.length} branches.`,
-  );
+    for (const branch of branches) {
+      await tx.branch.upsert({
+        where: { slug: branch.slug },
+        update: branch,
+        create: branch,
+      });
+    }
+
+    const groupIds = new Map();
+    for (const { categorySlug, ...group } of serviceGroups) {
+      const data = { ...group, categoryId: categoryIds.get(categorySlug), active: true };
+      const row = await tx.serviceGroup.upsert({
+        where: { slug: group.slug },
+        update: data,
+        create: data,
+        select: { id: true, slug: true },
+      });
+      groupIds.set(row.slug, row.id);
+    }
+
+    for (const { groupSlug, ...service } of services) {
+      const data = { ...service, serviceGroupId: groupIds.get(groupSlug), active: true };
+      await tx.service.upsert({
+        where: { slug: service.slug },
+        update: data,
+        create: data,
+      });
+    }
+
+    return {
+      categories: categories.length,
+      branches: branches.length,
+      serviceGroups: serviceGroups.length,
+      services: services.length,
+    };
+  });
 }
 
-main()
-  .catch((error) => {
-    console.error('Seed failed:', error);
+// Run only when started from the command line, not when a test imports seedDatabase().
+if (process.argv[1] === import.meta.filename) {
+  try {
+    const counts = await seedDatabase();
+    console.info('Database seed completed:', counts);
+  } catch (error) {
+    // Print only the error name and message: Prisma errors can repeat the submitted data.
+    console.error('Database seeding failed:', error?.name, error?.message?.split('\n').at(-1));
     process.exitCode = 1;
-  })
-  .finally(async () => {
+  } finally {
     await prisma.$disconnect();
-  });
+  }
+}

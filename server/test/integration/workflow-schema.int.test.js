@@ -160,6 +160,7 @@ integrationDescribe('workflow database constraints', () => {
         ticketId: ticket.id,
         amountHalalas: 10000,
         status: 'PAID',
+        paidAt: new Date(),
         gatewayId: 'gateway-payment-002',
       },
     });
@@ -170,6 +171,7 @@ integrationDescribe('workflow database constraints', () => {
           ticketId: ticket.id,
           amountHalalas: 10000,
           status: 'PAID',
+          paidAt: new Date(),
           gatewayId: 'gateway-payment-003',
         },
       }),
