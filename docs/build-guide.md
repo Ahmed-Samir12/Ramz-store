@@ -756,7 +756,6 @@ export function riyalsToHalalas(input) {
 4. **Credential guard.** Reject any field whose label or name matches a deny-list such as `/كلمة\s*(المرور|السر)|رمز\s*التحقق|password|otp|pin|نفاذ|أبشر|قوى/i`. The platform must never collect government credentials (ADR-013). Explain the rule in the error message.
 5. Show a live preview below the editor by rendering the same `<DynamicForm>` component used in T2.3.
 6. Write an `audit_log` row for every change.
-7. Branch fields: name, address, working hours, phone, latitude and longitude (optional, validated ranges), active.
 
 **Security:** validate on the server even though the form is admin-only; limit JSON size (`z.string().max(8000)`) before parsing; `JSON.parse` inside `try/catch` and report a friendly error.
 **Tests:** schema validation (duplicate names, bad types, credential-like labels); price conversion for `25`, `25.5`, `25.50`, `0.05` and rejects `25.555`, `-1`, `1e3`; employees cannot reach these routes (the T1.5 test covers it if you register the paths).

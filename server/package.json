@@ -16,6 +16,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
+    "db:seed": "node --env-file=.env prisma/seed.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
