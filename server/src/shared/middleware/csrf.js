@@ -5,13 +5,21 @@ import { config } from '../../config.js';
 // They check themselves in another way (task T3.3). Keep this list very short.
 const skipPrefixes = ['/webhooks/'];
 
+// Exported so logout can clear the CSRF cookie with the same attributes.
+export const csrfCookieOptions = {
+  sameSite: 'strict',
+  secure: config.cookies.secure,
+  httpOnly: true,
+  path: '/',
+};
+
 // CSRF protection: every POST, PUT, PATCH and DELETE must send the token from GET /api/csrf
 // in the X-CSRF-Token header. The token is tied to the user's session.
 const csrf = doubleCsrf({
   getSecret: () => config.csrfSecret,
   getSessionIdentifier: (req) => req.session.id,
   cookieName: config.cookies.csrfName,
-  cookieOptions: { sameSite: 'strict', secure: config.cookies.secure, httpOnly: true, path: '/' },
+  cookieOptions: csrfCookieOptions,
   size: 32,
   getCsrfTokenFromRequest: (req) => req.headers['x-csrf-token'] ?? req.body?._csrf,
   skipCsrfProtection: (req) => skipPrefixes.some((prefix) => req.path.startsWith(prefix)),
