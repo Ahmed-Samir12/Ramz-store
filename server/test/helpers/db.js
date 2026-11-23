@@ -30,6 +30,7 @@ export async function resetDb() {
       "webhook_events",
       "email_outbox",
       "employees",
+      "audit_log",
       "services",
       "categories",
       "branches"

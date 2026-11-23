@@ -143,6 +143,7 @@ model Employee {
   role               EmployeeRole     @default(EMPLOYEE)
   active             Boolean          @default(true)
   mustChangePassword Boolean          @default(true) @map("must_change_password")
+  passwordChangedAt  DateTime?        @map("password_changed_at") @db.Timestamptz(3)
   availabilityPref   AvailabilityPref @default(AVAILABLE) @map("availability_pref")
   lastSeenAt         DateTime?        @map("last_seen_at") @db.Timestamptz(3)
   maxOpenTickets     Int              @default(3) @map("max_open_tickets")
@@ -324,4 +325,17 @@ model MonthlyAgreement {
 
   @@index([status, currentPeriodEndAt])
   @@map("monthly_package_agreements")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    Int      @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_log")
 }

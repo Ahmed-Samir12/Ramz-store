@@ -29,6 +29,12 @@ export function buildConfig(values) {
       sessionName: isProduction ? '__Host-rz.sid' : 'rz.sid',
       csrfName: isProduction ? '__Host-rz.csrf' : 'rz.csrf',
     },
+    loginThrottle: {
+      maxPerAccountAndIp: 5,
+      maxPerAccount: 15,
+      maxPerIp: 30,
+      windowMs: 15 * 60 * 1000,
+    },
   };
 }
 

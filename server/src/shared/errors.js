@@ -31,6 +31,14 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+// Used by staff login for EVERY failure (unknown account, wrong password, deactivated account).
+// One class, one status, one code: the client can never tell the cases apart.
+export class InvalidCredentialsError extends AppError {
+  constructor() {
+    super('Invalid credentials', { status: 401, code: 'INVALID_CREDENTIALS', expose: true });
+  }
+}
+
 export class ForbiddenError extends AppError {
   constructor(message = 'Forbidden', code = 'FORBIDDEN') {
     super(message, { status: 403, code, expose: true });
