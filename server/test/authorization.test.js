@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const employees = new Map();
 
+vi.mock('../src/database/prisma.js', () => ({ prisma: {}, runInTransaction: (work) => work({}) }));
+
 vi.mock('../src/modules/auth/auth.repository.js', () => ({
   findStaffForSession: vi.fn(async (id) => employees.get(id) ?? null),
-  findStaffByEmail: vi.fn(),
+  findStaffForLogin: vi.fn(),
 }));
 
 const { requireAdmin, requireEmployee, requireStaff } =

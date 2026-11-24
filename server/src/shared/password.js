@@ -17,6 +17,11 @@ export const ARGON2_OPTIONS = Object.freeze({
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 200;
 
+// A random one-time password for a new or reset account: 16 URL-safe characters (96 bits).
+export function generateTemporaryPassword() {
+  return randomBytes(12).toString('base64url');
+}
+
 export function hashPassword(plain) {
   return argon2.hash(plain, ARGON2_OPTIONS);
 }
