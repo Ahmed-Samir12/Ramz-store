@@ -43,14 +43,24 @@ export async function requireStaff(req, res, next) {
     return next(new UnauthorizedError());
   }
 
+  // A password change or reset kills every session that was created before it.
+  const changedAt = staff.passwordChangedAt?.getTime();
+  if (changedAt && req.session.authenticatedAt < changedAt) {
+    await destroySession(req).catch(() => {});
+    return next(new UnauthorizedError());
+  }
+
   req.staff = staff;
   next();
 }
 
+// A staff member who still has a temporary password may do almost nothing: only change the password,
+// read their own profile and log out. Put this AFTER requireStaff on every other staff route.
+// It is fail-closed: anything other than an explicit `false` counts as "must change".
 export function requirePasswordChanged(req, res, next) {
-  if (req.staff.mustChangePassword) {
+  if (!req.staff) return next(new UnauthorizedError());
+  if (req.staff.mustChangePassword !== false) {
     return next(new ForbiddenError('Password change required', 'PASSWORD_CHANGE_REQUIRED'));
   }
-
-  next();
+  return next();
 }

@@ -1,14 +1,25 @@
-import { getDummyHash, isArgon2idHash, verifyPassword } from '../../shared/password.js';
-import { InvalidCredentialsError } from '../../shared/errors.js';
-import * as authRepository from './auth.repository.js';
+import { runInTransaction } from '../../database/prisma.js';
+import { recordAudit } from '../../shared/audit.js';
+import {
+  InvalidCredentialsError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../shared/errors.js';
 import { logger } from '../../shared/logger.js';
+import {
+  getDummyHash,
+  hashPassword,
+  isArgon2idHash,
+  verifyPassword,
+} from '../../shared/password.js';
+import * as authRepository from './auth.repository.js';
 
 export async function authenticateStaff({ email, password }) {
   const employee = await authRepository.findStaffForLogin(email);
 
   const hasUsableHash = employee !== null && isArgon2idHash(employee.passwordHash);
   const hash = hasUsableHash ? employee.passwordHash : await getDummyHash();
-  const passwordMatches = await verifyPassword(hash, password);
+  const passwordMatches = await verifyPassword(hash, password); // ALWAYS runs, so every failure takes the same time
 
   let reason = null;
   if (!employee) reason = 'unknown_account';
@@ -34,8 +45,40 @@ export async function authenticateStaff({ email, password }) {
 }
 
 // The staff member for a logged-in session, or null if the account is gone or deactivated.
-// Called on every protected request, so deactivation takes effect immediately.
 export async function getActiveStaff(id) {
   const employee = await authRepository.findStaffForSession(id);
-  return employee && employee.active ? employee : null;
+  return employee?.active ? employee : null;
+}
+
+// A wrong value in a field is a 400 the form can show next to that field (error.details[].path).
+function fieldError(path, code) {
+  return new ValidationError([{ location: 'body', path, code, message: code }]);
+}
+
+// "Change my password". Used for the forced change on first login and any later change.
+export async function changeOwnPassword(staffId, { currentPassword, newPassword }) {
+  const employee = await authRepository.findStaffForPasswordChange(staffId);
+  if (!employee?.active) throw new UnauthorizedError();
+
+  if (!(await verifyPassword(employee.passwordHash, currentPassword))) {
+    logger.warn(
+      { event: 'staff_password_change_failed', employeeId: staffId },
+      'wrong current password',
+    );
+    throw fieldError('currentPassword', 'incorrect');
+  }
+  // Without this check the temporary password could simply be typed again and nothing would change.
+  if (await verifyPassword(employee.passwordHash, newPassword)) {
+    throw fieldError('newPassword', 'same_as_current');
+  }
+
+  const passwordHash = await hashPassword(newPassword); // slow, so done before the transaction starts
+  await runInTransaction(async (tx) => {
+    await authRepository.updateOwnPassword(staffId, passwordHash, tx);
+    await recordAudit(tx, {
+      actorId: staffId,
+      action: 'staff.change_password',
+      targetId: staffId,
+    });
+  });
 }

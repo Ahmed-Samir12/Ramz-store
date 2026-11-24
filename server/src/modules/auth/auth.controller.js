@@ -31,6 +31,16 @@ export async function login(req, res) {
   res.json({ staff: publicStaff(staff), csrfToken: generateCsrfToken(req, res) });
 }
 
+// POST /api/staff/change-password   body: { currentPassword, newPassword }   (behind requireStaff)
+// The password change itself also kills every older session (passwordChangedAt). This session gets a
+// new id and a new CSRF token, exactly like a login, so this browser stays logged in.
+export async function changePassword(req, res) {
+  await authService.changeOwnPassword(req.staff.id, req.validated.body);
+  await startStaffSession(req, req.staff.id);
+  delete req.cookies?.[config.cookies.csrfName];
+  res.json({ csrfToken: generateCsrfToken(req, res) });
+}
+
 // GET /api/staff/me   (behind requireStaff)
 export function me(req, res) {
   res.json({ staff: publicStaff(req.staff) });
@@ -39,10 +49,9 @@ export function me(req, res) {
 // POST /api/staff/logout   (CSRF is checked in app.js, like every POST)
 // Always safe to call again: with no session it just answers 204.
 export async function logout(req, res) {
-  // Clearing the browser cookies is NOT the logout: it is a convenience. The real logout is
-  // destroying the session in the store, which kills the session id for good.
-  const { maxAge: _maxAge, ...sessionCookie } = sessionCookieOptions();
   if (req.session) await destroySession(req); // if the store fails: 500, not a fake "logged out"
+
+  const { maxAge: _maxAge, ...sessionCookie } = sessionCookieOptions();
   res.clearCookie(config.cookies.sessionName, sessionCookie);
   res.clearCookie(config.cookies.csrfName, csrfCookieOptions);
   res.status(204).end();

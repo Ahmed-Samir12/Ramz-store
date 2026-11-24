@@ -45,26 +45,31 @@ async function askPassword() {
 try {
   const fullName = await ask('Full name: ');
   const email = (await ask('Email: ')).toLowerCase();
-  const branchInput = await ask('Branch ID: ');
+  // after the Full name / Email questions:
+  const roleInput = (await ask('Role (employee/admin) [employee]: ')).toLowerCase() || 'employee';
+  if (!['employee', 'admin'].includes(roleInput))
+    throw new Error('Role must be employee or admin.');
+  const role = roleInput.toUpperCase();
+
+  const branchInput = await ask(
+    role === 'ADMIN' ? 'Branch ID (leave empty for none): ' : 'Branch ID: ',
+  );
+
   const password = await askPassword();
 
   if (password.length < PASSWORD_MIN_LENGTH || password.length > 200) {
     throw new Error('Password must be between 12 and 200 characters.');
   }
 
-  const branchId = Number(branchInput);
+  const branchId = branchInput === '' && role === 'ADMIN' ? null : Number(branchInput);
 
-  if (!Number.isInteger(branchId) || branchId <= 0) {
-    throw new Error('Invalid branch ID.');
+  if (branchId !== null) {
+    if (!Number.isInteger(branchId) || branchId <= 0) throw new Error('Invalid branch ID.');
+    const branch = await prisma.branch.findUnique({ where: { id: branchId } });
+    if (!branch || !branch.active) throw new Error('Branch does not exist or is inactive.');
   }
 
-  const branch = await prisma.branch.findUnique({
-    where: { id: branchId },
-  });
-
-  if (!branch || !branch.active) {
-    throw new Error('Branch does not exist or is inactive.');
-  }
+  if (role === 'EMPLOYEE' && branchId === null) throw new Error('An employee needs a branch.');
 
   const passwordHash = await hashPassword(password);
 
@@ -74,7 +79,7 @@ try {
       email,
       passwordHash,
       branchId,
-      role: 'EMPLOYEE',
+      role,
       active: true,
       mustChangePassword: true,
     },

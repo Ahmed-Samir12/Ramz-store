@@ -17,6 +17,7 @@ import { requestId } from './shared/middleware/request-id.js';
 import { noStore, securityHeaders } from './shared/middleware/security-headers.js';
 import { SESSION_HOURS, sessionMiddleware } from './shared/middleware/session.js';
 import { staffRouter } from './modules/auth/auth.routes.js';
+import { employeesAdminRouter } from './modules/employees/employees.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -62,6 +63,7 @@ export function createApp({
   app.use('/api', csrfRouter);
 
   app.use('/api', staffRouter(useRedis));
+  app.use('/api/admin', employeesAdminRouter);
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

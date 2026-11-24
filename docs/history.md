@@ -25,3 +25,5 @@
   unpaid tickets, and `ticket_events.id` changed from BigInt to Int (BigInt breaks `res.json()`).
   Renamed the Prisma relation `Ticket.MonthlyAgreement` to `monthlyAgreement`. Seed script (T1.3) rewritten
   for service groups and pricing models; sample data only until OD-13 is answered.
+
+- **2026-11-22 (T1.6 – admin employee management):** Added `/api/admin/employees` (list, read, create, edit, activate, deactivate, reset password), guarded by `requireStaff`, `requirePasswordChanged`, `requireAdmin`. Server-generated one-time passwords (differs from the build guide, which had the admin type it); admin accounts CLI-only (ADR-022). Added `POST /api/staff/change-password`, `requirePasswordChanged`, `Employee.passwordChangedAt` (a change or reset invalidates older sessions) and the `audit_log` table. Split the auth repository into `findStaffForLogin` (returns the hash) and `findStaffForSession` (never does). Deactivation and branch changes are refused while the employee has open tickets.
