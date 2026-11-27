@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './ApiError.js';
-import { api, forgetCsrfToken } from './http.js';
+import { api, clearCsrfToken, forgetCsrfToken, setCsrfToken } from './http.js';
 
 // A fake server answer in JSON.
 function jsonResponse(body, status = 200) {
@@ -30,19 +30,22 @@ describe('api client', () => {
     await expect(api.get('/catalog')).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/catalog');
+    expect(url).toBe('/api/v1/catalog');
     expect(options.credentials).toBe('same-origin');
     expect(options.headers['X-CSRF-Token']).toBeUndefined();
   });
 
   it('fetches a CSRF token before the first POST and sends it as a header', async () => {
     const fetchMock = fakeFetch((url) =>
-      url === '/api/csrf'
+      url === '/api/v1/csrf'
         ? jsonResponse({ csrfToken: 'tok-1' })
         : jsonResponse({ created: true }, 201),
     );
     await expect(api.post('/tickets', { a: 1 })).resolves.toEqual({ created: true });
-    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(['/api/csrf', '/api/tickets']);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/v1/csrf',
+      '/api/v1/tickets',
+    ]);
     const options = fetchMock.mock.calls[1][1];
     expect(options.headers['X-CSRF-Token']).toBe('tok-1');
     expect(options.headers['Content-Type']).toBe('application/json');
@@ -51,17 +54,17 @@ describe('api client', () => {
 
   it('asks for the token only once, even for parallel requests', async () => {
     const fetchMock = fakeFetch((url) =>
-      url === '/api/csrf' ? jsonResponse({ csrfToken: 'tok-1' }) : jsonResponse({ ok: true }),
+      url === '/api/v1/csrf' ? jsonResponse({ csrfToken: 'tok-1' }) : jsonResponse({ ok: true }),
     );
     await Promise.all([api.post('/a'), api.post('/b'), api.post('/c')]);
-    expect(fetchMock.mock.calls.filter((call) => call[0] === '/api/csrf')).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter((call) => call[0] === '/api/v1/csrf')).toHaveLength(1);
   });
 
   it('gets a new token and tries once more when the server rejects the token', async () => {
     let tokens = 0;
     let posts = 0;
     const fetchMock = fakeFetch((url) => {
-      if (url === '/api/csrf') return jsonResponse({ csrfToken: `tok-${++tokens}` });
+      if (url === '/api/v1/csrf') return jsonResponse({ csrfToken: `tok-${++tokens}` });
       posts += 1;
       return posts === 1 ? csrfRejected() : jsonResponse({ ok: true });
     });
@@ -72,10 +75,10 @@ describe('api client', () => {
 
   it('gives up after one retry', async () => {
     const fetchMock = fakeFetch((url) =>
-      url === '/api/csrf' ? jsonResponse({ csrfToken: 't' }) : csrfRejected(),
+      url === '/api/v1/csrf' ? jsonResponse({ csrfToken: 't' }) : csrfRejected(),
     );
     await expect(api.post('/tickets')).rejects.toMatchObject({ status: 403, code: 'CSRF_INVALID' });
-    expect(fetchMock.mock.calls.filter((call) => call[0] === '/api/tickets')).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter((call) => call[0] === '/api/v1/tickets')).toHaveLength(2);
   });
 
   it('turns server errors into an ApiError with the Arabic message, code, request id and details', async () => {
@@ -118,5 +121,25 @@ describe('api client', () => {
     const error = await api.get('/x').catch((e) => e);
     expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
     expect(error.message).toContain('تعذّر الاتصال');
+  });
+});
+
+describe('setCsrfToken', () => {
+  it('uses the token handed over by login without asking /csrf', async () => {
+    const fetchMock = fakeFetch(() => jsonResponse({ ok: true }));
+    setCsrfToken('from-login');
+    await api.post('/x', {});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].headers['X-CSRF-Token']).toBe('from-login');
+  });
+
+  it('asks for a new token after clearCsrfToken (logout)', async () => {
+    const fetchMock = fakeFetch((url) =>
+      url === '/api/v1/csrf' ? jsonResponse({ csrfToken: 'fresh' }) : jsonResponse({ ok: true }),
+    );
+    setCsrfToken('old');
+    clearCsrfToken();
+    await api.post('/x', {});
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/csrf');
   });
 });

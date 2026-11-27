@@ -27,3 +27,10 @@
   for service groups and pricing models; sample data only until OD-13 is answered.
 
 - **2026-11-22 (T1.6 – admin employee management):** Added `/api/admin/employees` (list, read, create, edit, activate, deactivate, reset password), guarded by `requireStaff`, `requirePasswordChanged`, `requireAdmin`. Server-generated one-time passwords (differs from the build guide, which had the admin type it); admin accounts CLI-only (ADR-022). Added `POST /api/staff/change-password`, `requirePasswordChanged`, `Employee.passwordChangedAt` (a change or reset invalidates older sessions) and the `audit_log` table. Split the auth repository into `findStaffForLogin` (returns the hash) and `findStaffForSession` (never does). Deactivation and branch changes are refused while the employee has open tickets.
+
+## 2026-11-26: M2 T2.1 and T2.2
+
+- Mounted the public catalog router; added admin CRUD with a formSchema validator and the no-credentials guard.
+- Client: public pages, staff login and change-password, admin screens, form preview.
+- Fixed: employee ids above int4 returned 500, now 400.
+- Decisions: ADR-0023. Verified: 231 server tests (real Postgres and Redis), 35 client tests.

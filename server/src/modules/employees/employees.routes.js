@@ -4,7 +4,7 @@ import { requireAdmin, requirePasswordChanged, requireStaff } from '../auth/auth
 import * as controller from './employees.controller.js';
 import { createEmployeeBody, employeeIdParams, updateEmployeeBody } from './employees.schemas.js';
 
-// Mounted at /api/admin in app.js. The guards run for EVERY route below, in this order:
+// Mounted at /api/v1/admin in app.js. The guards run for EVERY route below, in this order:
 //   1. requireStaff            who are you?        (401)
 //   2. requirePasswordChanged  is it a real password, not a temporary one?   (403 PASSWORD_CHANGE_REQUIRED)
 //   3. requireAdmin            are you an admin?   (403)

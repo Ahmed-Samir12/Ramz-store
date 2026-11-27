@@ -20,7 +20,7 @@ async function send(method, path, body, extraHeaders = {}) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`/api/v1${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -82,6 +82,16 @@ export const api = {
   patch: (path, body = {}) => request('PATCH', path, body),
   delete: (path) => request('DELETE', path),
 };
+
+// Login and change-password answer with a NEW token (the session id changed, so the old one is dead).
+export function setCsrfToken(token) {
+  csrfToken = token ?? null;
+}
+
+// After logout: the next POST fetches a token for the new, anonymous session.
+export function clearCsrfToken() {
+  csrfToken = null;
+}
 
 // For tests: forget the saved token.
 export function forgetCsrfToken() {

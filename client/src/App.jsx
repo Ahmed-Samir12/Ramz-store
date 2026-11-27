@@ -1,17 +1,47 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
+import { RequireAdmin } from './auth/RequireAdmin.jsx';
+import { StaffArea } from './auth/StaffArea.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { Layout } from './components/Layout.jsx';
+import { AdminLayout } from './pages/admin/AdminLayout.jsx';
+import { BranchesPage } from './pages/admin/BranchesPage.jsx';
+import { CategoriesPage } from './pages/admin/CategoriesPage.jsx';
+import { ServiceEditor } from './pages/admin/ServiceEditor.jsx';
+import { ServicesPage } from './pages/admin/ServicesPage.jsx';
+import { Category } from './pages/Category.jsx';
 import { Home } from './pages/Home.jsx';
 import { NotFound } from './pages/NotFound.jsx';
+import { Service } from './pages/Service.jsx';
+import { ChangePassword } from './pages/staff/ChangePassword.jsx';
+import { Login } from './pages/staff/Login.jsx';
 
 // The pages of the site. Add each new page here.
-// Staff and admin pages will be guarded, but remember: the server always decides who may do what.
+// Staff and admin pages are guarded in the browser for convenience, but the server always decides who may do what.
 export function App() {
   return (
     <ErrorBoundary>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="c/:slug" element={<Category />} />
+          <Route path="s/:slug" element={<Service />} />
+
+          {/* Only these routes ask the server "who am I?" */}
+          <Route element={<StaffArea />}>
+            <Route path="staff/login" element={<Login />} />
+            <Route path="staff/change-password" element={<ChangePassword />} />
+            <Route path="admin" element={<RequireAdmin />}>
+              <Route element={<AdminLayout />}>
+                <Route index element={<Navigate to="services" replace />} />
+                <Route path="categories" element={<CategoriesPage />} />
+                <Route path="services" element={<ServicesPage />} />
+                <Route path="services/new" element={<ServiceEditor />} />
+                <Route path="services/:id" element={<ServiceEditor />} />
+                <Route path="branches" element={<BranchesPage />} />
+              </Route>
+            </Route>
+          </Route>
+
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

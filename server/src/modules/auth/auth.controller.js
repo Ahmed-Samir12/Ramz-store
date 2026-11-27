@@ -15,7 +15,7 @@ function publicStaff(staff) {
   };
 }
 
-// POST /api/staff/login   body: { email, password }
+// POST /api/v1/staff/login   body: { email, password }
 // By the time this runs: the CSRF token was checked (app.js), the body was validated and the attempt
 // was counted by the throttle (identity.routes.js).
 export async function login(req, res) {
@@ -31,7 +31,7 @@ export async function login(req, res) {
   res.json({ staff: publicStaff(staff), csrfToken: generateCsrfToken(req, res) });
 }
 
-// POST /api/staff/change-password   body: { currentPassword, newPassword }   (behind requireStaff)
+// POST /api/v1/staff/change-password   body: { currentPassword, newPassword }   (behind requireStaff)
 // The password change itself also kills every older session (passwordChangedAt). This session gets a
 // new id and a new CSRF token, exactly like a login, so this browser stays logged in.
 export async function changePassword(req, res) {
@@ -41,12 +41,12 @@ export async function changePassword(req, res) {
   res.json({ csrfToken: generateCsrfToken(req, res) });
 }
 
-// GET /api/staff/me   (behind requireStaff)
+// GET /api/v1/staff/me   (behind requireStaff)
 export function me(req, res) {
   res.json({ staff: publicStaff(req.staff) });
 }
 
-// POST /api/staff/logout   (CSRF is checked in app.js, like every POST)
+// POST /api/v1/staff/logout   (CSRF is checked in app.js, like every POST)
 // Always safe to call again: with no session it just answers 204.
 export async function logout(req, res) {
   if (req.session) await destroySession(req); // if the store fails: 500, not a fake "logged out"

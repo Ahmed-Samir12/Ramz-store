@@ -1,17 +1,17 @@
+import { Link } from 'react-router';
 import { Icon } from '../components/Icon.jsx';
+import { QueryBoundary } from '../components/QueryBoundary.jsx';
+import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
+import { categoryStyle } from '../lib/categoryStyle.js';
 
-// Placeholder categories that match the approved mockup.
-// Task T2.1 replaces them with data from GET /api/catalog.
-const CATEGORIES = [
-  { slug: 'student', title: 'الخدمات الطلابية', icon: 'cap', color: '#4b3fa8' },
-  { slug: 'individual', title: 'خدمات الأفراد', icon: 'user', color: '#1f6b4a' },
-  { slug: 'institution', title: 'خدمات المؤسسات', icon: 'building', color: '#1d2a6b' },
-  { slug: 'company', title: 'خدمات الشركات', icon: 'briefcase', color: '#a8741a' },
-];
+const countServices = (category) =>
+  category.serviceGroups.reduce((total, group) => total + group.services.length, 0);
 
 export function Home() {
   usePageTitle('');
+  const query = useApi('/catalog');
+
   return (
     <div className="wrap">
       <section className="hero">
@@ -21,22 +21,40 @@ export function Home() {
           واستلمها من أقرب فرع
         </h1>
         <p>جميع خدماتك في مكان واحد، بدون انتظار وبدون تنقّل.</p>
-        <button type="button" className="btn btn--gold" disabled>
-          ابدأ الحجز (قريباً)
-        </button>
+        <a className="btn btn--gold" href="#categories">
+          ابدأ الحجز
+        </a>
       </section>
 
-      <h2 className="section-title">اختر الفئة</h2>
-      <ul className="grid" aria-label="فئات الخدمات">
-        {CATEGORIES.map((category) => (
-          <li key={category.slug} className="card">
-            <span className="card__icon" style={{ background: category.color }}>
-              <Icon name={category.icon} />
-            </span>
-            <h3>{category.title}</h3>
-          </li>
-        ))}
-      </ul>
+      <h2 id="categories" className="section-title">
+        اختر الفئة
+      </h2>
+      <QueryBoundary query={query}>
+        {({ categories }) =>
+          categories.length === 0 ? (
+            <p className="state">لا توجد خدمات متاحة حالياً.</p>
+          ) : (
+            <ul className="grid" aria-label="فئات الخدمات">
+              {categories.map((category) => {
+                const style = categoryStyle(category.slug);
+                return (
+                  <li key={category.slug} className="card card--link">
+                    <span className="card__icon" style={{ background: style.color }}>
+                      <Icon name={style.icon} />
+                    </span>
+                    <h3>
+                      <Link to={`/c/${category.slug}`} className="card__link">
+                        {category.nameAr}
+                      </Link>
+                    </h3>
+                    <p className="muted">{countServices(category)} خدمة</p>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+      </QueryBoundary>
     </div>
   );
 }

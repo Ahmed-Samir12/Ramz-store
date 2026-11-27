@@ -18,6 +18,8 @@ import { noStore, securityHeaders } from './shared/middleware/security-headers.j
 import { SESSION_HOURS, sessionMiddleware } from './shared/middleware/session.js';
 import { staffRouter } from './modules/auth/auth.routes.js';
 import { employeesAdminRouter } from './modules/employees/employees.routes.js';
+import { catalogAdminRouter } from './modules/catalog/catalog.admin.routes.js';
+import { catalogRouter } from './modules/catalog/catalog.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -60,10 +62,15 @@ export function createApp({
   app.use(csrfProtection);
 
   // 6. The API. Add each new module's router here.
-  app.use('/api', csrfRouter);
+  app.use('/api/v1', csrfRouter);
+  app.use('/api/v1', staffRouter(useRedis));
 
-  app.use('/api', staffRouter(useRedis));
-  app.use('/api/admin', employeesAdminRouter);
+  // Admin routes
+  app.use('/api/v1/admin', employeesAdminRouter);
+  app.use('/api/v1/admin', catalogAdminRouter);
+
+  // Public catalog routes
+  app.use('/api/v1', catalogRouter);
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

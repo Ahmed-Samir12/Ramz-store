@@ -62,7 +62,7 @@ beforeEach(async () => {
 
 const change = (session, body) =>
   session.agent
-    .post('/api/staff/change-password')
+    .post('/api/v1/staff/change-password')
     .set('X-CSRF-Token', session.csrfToken)
     .send(body);
 
@@ -71,7 +71,7 @@ describe('forced password change on first login', () => {
     const session = await loginAs(app, 'new@ramz.test', TEMP);
     expect(session.res.body.staff.mustChangePassword).toBe(true);
 
-    expect((await session.agent.get('/api/staff/me')).status).toBe(200);
+    expect((await session.agent.get('/api/v1/staff/me')).status).toBe(200);
     const res = await change(session, { currentPassword: TEMP, newPassword: NEW });
     expect(res.status).toBe(200);
     expect(res.body.csrfToken.length).toBeGreaterThan(20);
@@ -88,13 +88,13 @@ describe('forced password change on first login', () => {
     const res = await change(session, { currentPassword: TEMP, newPassword: NEW });
     expect(res.status).toBe(200);
 
-    const me = await session.agent.get('/api/staff/me');
+    const me = await session.agent.get('/api/v1/staff/me');
     expect(me.status).toBe(200);
     expect(me.body.staff.mustChangePassword).toBe(false);
 
     // The NEW csrf token works for the next POST (the old one died with the old session id).
     const again = await session.agent
-      .post('/api/staff/change-password')
+      .post('/api/v1/staff/change-password')
       .set('X-CSRF-Token', res.body.csrfToken)
       .send({ currentPassword: NEW, newPassword: 'yet another password 789' });
     expect(again.status).toBe(200);
@@ -103,13 +103,13 @@ describe('forced password change on first login', () => {
   it('kills every OTHER session of the same account (for example a thief with the temporary password)', async () => {
     const mine = await loginAs(app, 'new@ramz.test', TEMP);
     const thief = await loginAs(app, 'new@ramz.test', TEMP);
-    expect((await thief.agent.get('/api/staff/me')).status).toBe(200);
+    expect((await thief.agent.get('/api/v1/staff/me')).status).toBe(200);
 
     await sleep(10);
     expect((await change(mine, { currentPassword: TEMP, newPassword: NEW })).status).toBe(200);
 
-    expect((await thief.agent.get('/api/staff/me')).status).toBe(401);
-    expect((await mine.agent.get('/api/staff/me')).status).toBe(200);
+    expect((await thief.agent.get('/api/v1/staff/me')).status).toBe(401);
+    expect((await mine.agent.get('/api/v1/staff/me')).status).toBe(200);
   });
 
   it('the old password stops working and the new one logs in', async () => {
@@ -159,15 +159,15 @@ describe('rejections', () => {
   it('requires a login (401) and a CSRF token (403)', async () => {
     const session = await loginAs(app, 'new@ramz.test', TEMP);
     const noToken = await session.agent
-      .post('/api/staff/change-password')
+      .post('/api/v1/staff/change-password')
       .send({ currentPassword: TEMP, newPassword: NEW });
     expect(noToken.status).toBe(403);
 
     const { default: request } = await import('supertest');
     const anonymous = request.agent(app);
-    const { body } = await anonymous.get('/api/csrf');
+    const { body } = await anonymous.get('/api/v1/csrf');
     const res = await anonymous
-      .post('/api/staff/change-password')
+      .post('/api/v1/staff/change-password')
       .set('X-CSRF-Token', body.csrfToken)
       .send({ currentPassword: TEMP, newPassword: NEW });
     expect(res.status).toBe(401);

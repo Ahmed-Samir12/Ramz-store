@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { pgId, pgIdParam } from '../../shared/schemas.js';
 
 const email = z.string().max(320).trim().toLowerCase().pipe(z.email().max(254));
 const fullName = z.string().trim().min(2).max(100);
-const branchId = z.number().int().positive();
+const branchId = pgId;
 const maxOpenTickets = z.number().int().min(1).max(20); // the database CHECK uses the same range
 
 // `.strict()` everywhere: a body with a `role`, `active` or `passwordHash` field is rejected, not ignored.
@@ -22,4 +23,4 @@ export const updateEmployeeBody = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: 'at least one field is required' });
 
-export const employeeIdParams = z.object({ id: z.coerce.number().int().positive() });
+export const employeeIdParams = z.object({ id: pgIdParam });

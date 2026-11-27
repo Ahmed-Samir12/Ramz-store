@@ -1,0 +1,59 @@
+// Turns the server's validation answer into Arabic sentences for the admin forms.
+// The server sends `details: [{ path, code, message }]` with field names and rule codes, never your values.
+// A built-in Zod problem has a `code` (too_small ...); our own rules use a stable `message` key.
+
+const ISSUE_MESSAGES = {
+  too_small: 'القيمة أقصر من المسموح أو فارغة',
+  too_big: 'القيمة أطول من المسموح',
+  invalid_format: 'الصيغة غير صحيحة',
+  invalid_type: 'القيمة غير صحيحة',
+  invalid_value: 'القيمة غير مسموحة',
+  unrecognized_keys: 'حقل غير مسموح',
+  control_characters: 'النص يحتوي على رموز غير مسموحة',
+  invalid_price: 'السعر غير صحيح. اكتبه بالريال، مثل 25 أو 25.50',
+  unit_label_required: 'اكتب وحدة السعر (مثل: للنسخة أو شهرياً)',
+  unit_label_not_allowed: 'السعر الثابت لا يحتاج وحدة',
+  pricing_fields_together: 'نموذج السعر والسعر يُرسلان معاً',
+  invalid_category: 'التصنيف غير موجود',
+  invalid_group: 'المجموعة غير موجودة',
+  duplicate_name: 'اسم الحقل مكرر',
+  duplicate_option: 'خيار مكرر',
+  min_above_max: 'الحد الأدنى أكبر من الأقصى',
+  form_too_large: 'النموذج كبير جداً، قلّل عدد الحقول أو الخيارات',
+  credential_field_not_allowed:
+    'لا يُسمح بحقول تطلب كلمات مرور أو رموز تحقق أو بيانات دخول (أبشر، نفاذ، قوى). المنصة لا تجمع هذه البيانات أبداً.',
+};
+
+// Errors that are not about one field (409 and similar). The `code` comes from the server.
+const CODE_MESSAGES = {
+  SLUG_TAKEN: 'هذا المعرّف مستخدم من قبل. اختر معرّفاً آخر.',
+  BRANCH_HAS_ACTIVE_EMPLOYEES: 'لا يمكن إيقاف الفرع وفيه موظفون نشطون. انقلهم أو أوقفهم أولاً.',
+  BRANCH_HAS_OPEN_TICKETS: 'لا يمكن إيقاف الفرع وفيه طلبات مدفوعة لم تكتمل بعد.',
+  VALIDATION_ERROR: 'تحقق من الحقول المُشار إليها ثم حاول مرة أخرى.',
+};
+
+export function describeIssue(issue) {
+  return ISSUE_MESSAGES[issue.message] ?? ISSUE_MESSAGES[issue.code] ?? 'قيمة غير صحيحة';
+}
+
+// All problems the server reported, with a readable message each.
+export function issuesOf(error) {
+  return Array.isArray(error?.details)
+    ? error.details.map((issue) => ({ path: String(issue.path ?? ''), text: describeIssue(issue) }))
+    : [];
+}
+
+// { price: '...', nameAr: '...' }: the first problem of each field, keyed by the first part of its path.
+export function fieldErrors(error) {
+  const result = {};
+  for (const { path, text } of issuesOf(error)) {
+    const field = path.split('.')[0];
+    result[field] ??= text;
+  }
+  return result;
+}
+
+export function formMessage(error) {
+  if (!error) return '';
+  return CODE_MESSAGES[error.code] ?? error.message;
+}
