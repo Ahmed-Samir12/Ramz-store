@@ -2,45 +2,95 @@ import { prisma } from '../../database/prisma.js';
 import { OPEN_TICKET_STATUSES } from '../employees/employees.repository.js';
 
 // Admin reads and writes for the catalog (T2.2). Unlike the public repository, these queries return
-// inactive rows too, and include `id`. Every query lists its fields with `select`.
+// inactive rows too, and include `id`. Every query lists its fields explicitly: `select` for what comes
+// out, and a hand-written `data` object for what goes in (so an extra property can never reach the table).
+// Each function takes an optional `db`: pass the `tx` of a transaction, or leave it to use `prisma`.
 
 const ORDER = [{ sortOrder: 'asc' }, { id: 'asc' }];
 
-// The same four operations for every table: only the model name and the selected fields change.
-function crud(model, { select, listSelect = select, orderBy = ORDER }) {
-  return {
-    list: (db = prisma) => db[model].findMany({ select: listSelect, orderBy }),
-    find: (id, db = prisma) => db[model].findUnique({ where: { id }, select }),
-    create: (data, db = prisma) => db[model].create({ data, select }),
-    update: (id, data, db = prisma) => db[model].update({ where: { id }, data, select }),
-  };
+// ---- categories ----------------------------------------------------------------------------------
+
+const categorySelect = {
+  id: true,
+  slug: true,
+  nameAr: true,
+  sortOrder: true,
+  active: true,
+  _count: { select: { serviceGroups: true } },
+};
+
+export function listCategories(db = prisma) {
+  return db.category.findMany({ select: categorySelect, orderBy: ORDER });
 }
 
-export const categories = crud('category', {
-  select: {
-    id: true,
-    slug: true,
-    nameAr: true,
-    sortOrder: true,
-    active: true,
-    _count: { select: { serviceGroups: true } },
-  },
-});
+export function findCategory(id, db = prisma) {
+  return db.category.findUnique({ where: { id }, select: categorySelect });
+}
 
-export const groups = crud('serviceGroup', {
-  select: {
-    id: true,
-    slug: true,
-    nameAr: true,
-    sortOrder: true,
-    active: true,
-    categoryId: true,
-    category: { select: { nameAr: true } },
-    _count: { select: { services: true } },
-  },
-  orderBy: [{ categoryId: 'asc' }, ...ORDER],
-});
+export function createCategory(data, db = prisma) {
+  return db.category.create({
+    data: { slug: data.slug, nameAr: data.nameAr, sortOrder: data.sortOrder },
+    select: categorySelect,
+  });
+}
 
+// No slug here: slugs are set on create only.
+export function updateCategory(id, data, db = prisma) {
+  return db.category.update({
+    where: { id },
+    data: { nameAr: data.nameAr, sortOrder: data.sortOrder, active: data.active },
+    select: categorySelect,
+  });
+}
+
+// ---- service groups ------------------------------------------------------------------------------
+
+const groupSelect = {
+  id: true,
+  slug: true,
+  nameAr: true,
+  sortOrder: true,
+  active: true,
+  categoryId: true,
+  category: { select: { nameAr: true } },
+  _count: { select: { services: true } },
+};
+
+export function listGroups(db = prisma) {
+  return db.serviceGroup.findMany({
+    select: groupSelect,
+    orderBy: [{ categoryId: 'asc' }, ...ORDER],
+  });
+}
+
+export function findGroup(id, db = prisma) {
+  return db.serviceGroup.findUnique({ where: { id }, select: groupSelect });
+}
+
+export function createGroup(data, db = prisma) {
+  return db.serviceGroup.create({
+    data: {
+      categoryId: data.categoryId,
+      slug: data.slug,
+      nameAr: data.nameAr,
+      sortOrder: data.sortOrder,
+    },
+    select: groupSelect,
+  });
+}
+
+// A group never moves to another category, so `categoryId` is not accepted here.
+export function updateGroup(id, data, db = prisma) {
+  return db.serviceGroup.update({
+    where: { id },
+    data: { nameAr: data.nameAr, sortOrder: data.sortOrder, active: data.active },
+    select: groupSelect,
+  });
+}
+
+// ---- services ------------------------------------------------------------------------------------
+
+// The list does not need the (large) description and form; the editor does.
 const serviceListSelect = {
   id: true,
   slug: true,
@@ -53,23 +103,111 @@ const serviceListSelect = {
   serviceGroupId: true,
   serviceGroup: { select: { nameAr: true, category: { select: { nameAr: true } } } },
 };
+const serviceSelect = {
+  ...serviceListSelect,
+  descriptionAr: true,
+  requiredDocsAr: true,
+  formSchema: true,
+};
 
-export const services = crud('service', {
-  // The editor needs everything; the list does not need the (large) description and form.
-  select: { ...serviceListSelect, descriptionAr: true, requiredDocsAr: true, formSchema: true },
-  listSelect: serviceListSelect,
-  orderBy: [{ serviceGroupId: 'asc' }, ...ORDER],
-});
+export function listServices(db = prisma) {
+  return db.service.findMany({
+    select: serviceListSelect,
+    orderBy: [{ serviceGroupId: 'asc' }, ...ORDER],
+  });
+}
 
-export const branches = crud('branch', {
-  select: { id: true, slug: true, nameAr: true, addressAr: true, workingHours: true, active: true },
-  orderBy: [{ id: 'asc' }],
-});
+export function findService(id, db = prisma) {
+  return db.service.findUnique({ where: { id }, select: serviceSelect });
+}
+
+export function createService(data, db = prisma) {
+  return db.service.create({
+    data: {
+      serviceGroupId: data.serviceGroupId,
+      slug: data.slug,
+      nameAr: data.nameAr,
+      descriptionAr: data.descriptionAr,
+      pricingModel: data.pricingModel,
+      priceHalalas: data.priceHalalas,
+      priceUnitLabel: data.priceUnitLabel,
+      requiredDocsAr: data.requiredDocsAr,
+      formSchema: data.formSchema,
+      sortOrder: data.sortOrder,
+    },
+    select: serviceSelect,
+  });
+}
+
+// `undefined` means "leave as it is" (Prisma skips it); `null` for priceUnitLabel means "clear it".
+export function updateService(id, data, db = prisma) {
+  return db.service.update({
+    where: { id },
+    data: {
+      serviceGroupId: data.serviceGroupId,
+      nameAr: data.nameAr,
+      descriptionAr: data.descriptionAr,
+      pricingModel: data.pricingModel,
+      priceHalalas: data.priceHalalas,
+      priceUnitLabel: data.priceUnitLabel,
+      requiredDocsAr: data.requiredDocsAr,
+      formSchema: data.formSchema,
+      sortOrder: data.sortOrder,
+      active: data.active,
+    },
+    select: serviceSelect,
+  });
+}
+
+// ---- branches ------------------------------------------------------------------------------------
+
+const branchSelect = {
+  id: true,
+  slug: true,
+  nameAr: true,
+  addressAr: true,
+  workingHours: true,
+  active: true,
+};
+
+export function listBranches(db = prisma) {
+  return db.branch.findMany({ select: branchSelect, orderBy: [{ id: 'asc' }] });
+}
+
+export function findBranch(id, db = prisma) {
+  return db.branch.findUnique({ where: { id }, select: branchSelect });
+}
+
+export function createBranch(data, db = prisma) {
+  return db.branch.create({
+    data: {
+      slug: data.slug,
+      nameAr: data.nameAr,
+      addressAr: data.addressAr,
+      workingHours: data.workingHours,
+    },
+    select: branchSelect,
+  });
+}
+
+export function updateBranch(id, data, db = prisma) {
+  return db.branch.update({
+    where: { id },
+    data: {
+      nameAr: data.nameAr,
+      addressAr: data.addressAr,
+      workingHours: data.workingHours,
+      active: data.active,
+    },
+    select: branchSelect,
+  });
+}
 
 // ---- checks used before a branch is switched off -------------------------------------------------
 
 // Takes a row lock on the branch until the transaction ends. Code that puts an employee or a ticket INTO
 // a branch must take `FOR SHARE` on the same row, so "deactivate" and "assign" can never interleave.
+// (Kept on purpose until M3/M4 exist: see the TODO in ADR-023.)
 export function lockBranch(id, db = prisma) {
   return db.$queryRaw`SELECT id FROM branches WHERE id = ${id} FOR UPDATE`;
 }

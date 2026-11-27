@@ -1,114 +1,185 @@
 // Admin catalog management (T2.2). Business rules live here; the controller only handles HTTP.
 // Every change and its audit row are written in ONE transaction: both are saved or neither is.
 // There is no hard delete anywhere: tickets point at services and branches, so "remove" means active = false.
+// Four tables, four near-identical groups of functions. The repetition is deliberate: each table can be read
+// (and later changed) on its own.
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import * as repo from './catalog-admin.repository.js';
 
-// Prisma's "unique constraint failed" code. On these tables the only unique field an admin can type is the slug.
-const isUniqueViolation = (err) => err?.code === 'P2002';
-
 const invalid = (path, code) =>
   new ValidationError([{ location: 'body', path, code, message: code }]);
 
-// One implementation of "list, get, create, update" for all four tables.
-// `beforeCreate(tx, data)` and `beforeUpdate(tx, current, data)` are the per-table rules.
-function crudService({ kind, repository, beforeCreate, beforeUpdate }) {
-  const audit = (tx, actorId, action, targetId) =>
-    recordAudit(tx, { actorId, action: `${kind}.${action}`, targetType: kind, targetId });
+// ---- small helpers shared by the four tables -----------------------------------------------------
 
-  return {
-    list: () => repository.list(),
+// Prisma's "unique constraint failed" code. On these tables the only unique field an admin can type is the
+// slug. We never check first and insert after: the unique index decides, so two requests cannot both win.
+function slugTaken(err) {
+  if (err?.code === 'P2002') return new ConflictError('The slug is already used', 'SLUG_TAKEN');
+  return err;
+}
 
-    async get(id) {
-      const row = await repository.find(id);
-      if (!row) throw new NotFoundError();
+function auditCreate(tx, actorId, kind, row) {
+  return recordAudit(tx, { actorId, action: `${kind}.create`, targetType: kind, targetId: row.id });
+}
+
+// One audit row per fact: a content change, and/or an on/off switch. `data` is the validated body.
+async function auditUpdate(tx, actorId, kind, current, data) {
+  const { active, ...content } = data;
+  const base = { actorId, targetType: kind, targetId: current.id };
+  if (Object.keys(content).length > 0) await recordAudit(tx, { ...base, action: `${kind}.update` });
+  if (active !== undefined && active !== current.active) {
+    await recordAudit(tx, { ...base, action: `${kind}.${active ? 'activate' : 'deactivate'}` });
+  }
+}
+
+function orNotFound(row) {
+  if (!row) throw new NotFoundError();
+  return row;
+}
+
+// ---- categories ----------------------------------------------------------------------------------
+
+export const listCategories = () => repo.listCategories();
+
+export async function getCategory(id) {
+  return orNotFound(await repo.findCategory(id));
+}
+
+export async function createCategory(actorId, data) {
+  try {
+    return await runInTransaction(async (tx) => {
+      const row = await repo.createCategory(data, tx);
+      await auditCreate(tx, actorId, 'category', row);
       return row;
-    },
+    });
+  } catch (err) {
+    throw slugTaken(err);
+  }
+}
 
-    async create(actorId, data) {
-      try {
-        return await runInTransaction(async (tx) => {
-          await beforeCreate?.(tx, data);
-          const row = await repository.create(data, tx);
-          await audit(tx, actorId, 'create', row.id);
-          return row;
-        });
-      } catch (err) {
-        if (isUniqueViolation(err))
-          throw new ConflictError('The slug is already used', 'SLUG_TAKEN');
-        throw err;
+export function updateCategory(actorId, id, data) {
+  return runInTransaction(async (tx) => {
+    const current = orNotFound(await repo.findCategory(id, tx));
+    const row = await repo.updateCategory(id, data, tx);
+    await auditUpdate(tx, actorId, 'category', current, data);
+    return row;
+  });
+}
+
+// ---- service groups ------------------------------------------------------------------------------
+
+export const listGroups = () => repo.listGroups();
+
+export async function getGroup(id) {
+  return orNotFound(await repo.findGroup(id));
+}
+
+export async function createGroup(actorId, data) {
+  try {
+    return await runInTransaction(async (tx) => {
+      if (!(await repo.findCategory(data.categoryId, tx))) {
+        throw invalid('categoryId', 'invalid_category');
       }
-    },
-
-    update(actorId, id, data) {
-      return runInTransaction(async (tx) => {
-        const current = await repository.find(id, tx);
-        if (!current) throw new NotFoundError();
-        await beforeUpdate?.(tx, current, data);
-
-        const row = await repository.update(id, data, tx);
-
-        // One audit row per fact: a content change, and/or an on/off switch.
-        const { active, ...content } = data;
-        if (Object.keys(content).length > 0) await audit(tx, actorId, 'update', id);
-        if (active !== undefined && active !== current.active) {
-          await audit(tx, actorId, active ? 'activate' : 'deactivate', id);
-        }
-        return row;
-      });
-    },
-  };
+      const row = await repo.createGroup(data, tx);
+      await auditCreate(tx, actorId, 'service_group', row);
+      return row;
+    });
+  } catch (err) {
+    throw slugTaken(err);
+  }
 }
 
-async function requireCategory(tx, { categoryId }) {
-  if (!(await repo.categories.find(categoryId, tx)))
-    throw invalid('categoryId', 'invalid_category');
+export function updateGroup(actorId, id, data) {
+  return runInTransaction(async (tx) => {
+    const current = orNotFound(await repo.findGroup(id, tx));
+    const row = await repo.updateGroup(id, data, tx);
+    await auditUpdate(tx, actorId, 'service_group', current, data);
+    return row;
+  });
 }
 
-async function requireGroup(tx, { serviceGroupId }) {
-  if (serviceGroupId === undefined) return; // an update that does not move the service
-  if (!(await repo.groups.find(serviceGroupId, tx)))
-    throw invalid('serviceGroupId', 'invalid_group');
+// ---- services ------------------------------------------------------------------------------------
+
+export const listServices = () => repo.listServices();
+
+export async function getService(id) {
+  return orNotFound(await repo.findService(id));
+}
+
+export async function createService(actorId, data) {
+  try {
+    return await runInTransaction(async (tx) => {
+      if (!(await repo.findGroup(data.serviceGroupId, tx))) {
+        throw invalid('serviceGroupId', 'invalid_group');
+      }
+      const row = await repo.createService(data, tx);
+      await auditCreate(tx, actorId, 'service', row);
+      return row;
+    });
+  } catch (err) {
+    throw slugTaken(err);
+  }
+}
+
+export function updateService(actorId, id, data) {
+  return runInTransaction(async (tx) => {
+    const current = orNotFound(await repo.findService(id, tx));
+    // Only when the request moves the service to another group.
+    if (data.serviceGroupId !== undefined && !(await repo.findGroup(data.serviceGroupId, tx))) {
+      throw invalid('serviceGroupId', 'invalid_group');
+    }
+    const row = await repo.updateService(id, data, tx);
+    await auditUpdate(tx, actorId, 'service', current, data);
+    return row;
+  });
+}
+
+// ---- branches ------------------------------------------------------------------------------------
+
+export const listBranches = () => repo.listBranches();
+
+export async function getBranch(id) {
+  return orNotFound(await repo.findBranch(id));
+}
+
+export async function createBranch(actorId, data) {
+  try {
+    return await runInTransaction(async (tx) => {
+      const row = await repo.createBranch(data, tx);
+      await auditCreate(tx, actorId, 'branch', row);
+      return row;
+    });
+  } catch (err) {
+    throw slugTaken(err);
+  }
+}
+
+export function updateBranch(actorId, id, data) {
+  return runInTransaction(async (tx) => {
+    const current = orNotFound(await repo.findBranch(id, tx));
+    if (data.active === false && current.active) await assertBranchIsEmpty(tx, id);
+    const row = await repo.updateBranch(id, data, tx);
+    await auditUpdate(tx, actorId, 'branch', current, data);
+    return row;
+  });
 }
 
 // A branch cannot be switched off while people or paid tickets depend on it. The lock makes the two counts
 // and the update one atomic step with respect to code that adds employees or tickets to the branch.
-async function guardBranchDeactivation(tx, current, data) {
-  if (data.active !== false || !current.active) return;
-  await repo.lockBranch(current.id, tx);
-  if ((await repo.countActiveEmployees(current.id, tx)) > 0) {
+async function assertBranchIsEmpty(tx, branchId) {
+  await repo.lockBranch(branchId, tx);
+  if ((await repo.countActiveEmployees(branchId, tx)) > 0) {
     throw new ConflictError(
       'The branch has active employees: move or deactivate them first',
       'BRANCH_HAS_ACTIVE_EMPLOYEES',
     );
   }
-  if ((await repo.countUnfinishedTickets(current.id, tx)) > 0) {
+  if ((await repo.countUnfinishedTickets(branchId, tx)) > 0) {
     throw new ConflictError(
       'The branch has unfinished tickets: finish or reassign them first',
       'BRANCH_HAS_OPEN_TICKETS',
     );
   }
 }
-
-export const categories = crudService({ kind: 'category', repository: repo.categories });
-
-export const groups = crudService({
-  kind: 'service_group',
-  repository: repo.groups,
-  beforeCreate: requireCategory,
-});
-
-export const services = crudService({
-  kind: 'service',
-  repository: repo.services,
-  beforeCreate: requireGroup,
-  beforeUpdate: (tx, _current, data) => requireGroup(tx, data),
-});
-
-export const branches = crudService({
-  kind: 'branch',
-  repository: repo.branches,
-  beforeUpdate: guardBranchDeactivation,
-});

@@ -15,18 +15,18 @@ const form = {
 };
 
 async function createTree() {
-  const category = await admin.categories.create(ACTOR, {
+  const category = await admin.createCategory(ACTOR, {
     slug: 'student',
     nameAr: 'طلاب',
     sortOrder: 1,
   });
-  const group = await admin.groups.create(ACTOR, {
+  const group = await admin.createGroup(ACTOR, {
     categoryId: category.id,
     slug: 'exams',
     nameAr: 'اختبارات',
     sortOrder: 1,
   });
-  const service = await admin.services.create(ACTOR, {
+  const service = await admin.createService(ACTOR, {
     serviceGroupId: group.id,
     slug: 'copy',
     nameAr: 'تصوير',
@@ -64,9 +64,9 @@ integrationDescribe('admin catalog on a real database', () => {
   });
 
   it('answers a duplicate slug with SLUG_TAKEN and leaves no audit row behind', async () => {
-    await admin.categories.create(ACTOR, { slug: 'student', nameAr: 'طلاب', sortOrder: 0 });
+    await admin.createCategory(ACTOR, { slug: 'student', nameAr: 'طلاب', sortOrder: 0 });
     await expect(
-      admin.categories.create(ACTOR, { slug: 'student', nameAr: 'غير', sortOrder: 0 }),
+      admin.createCategory(ACTOR, { slug: 'student', nameAr: 'غير', sortOrder: 0 }),
     ).rejects.toMatchObject({
       status: 409,
       code: 'SLUG_TAKEN',
@@ -77,18 +77,18 @@ integrationDescribe('admin catalog on a real database', () => {
   it('hides a deactivated service, group or category from the public API, with the same 404', async () => {
     const { category, group, service } = await createTree();
 
-    await admin.services.update(ACTOR, service.id, { active: false });
+    await admin.updateService(ACTOR, service.id, { active: false });
     await expect(publicCatalog.getService('copy')).rejects.toMatchObject({ status: 404 });
     expect((await publicCatalog.getCatalog()).categories[0].serviceGroups).toEqual([]); // empty group is hidden
 
-    await admin.services.update(ACTOR, service.id, { active: true });
+    await admin.updateService(ACTOR, service.id, { active: true });
     await expect(publicCatalog.getService('copy')).resolves.toBeTruthy();
 
-    await admin.groups.update(ACTOR, group.id, { active: false });
+    await admin.updateGroup(ACTOR, group.id, { active: false });
     await expect(publicCatalog.getService('copy')).rejects.toMatchObject({ status: 404 });
-    await admin.groups.update(ACTOR, group.id, { active: true });
+    await admin.updateGroup(ACTOR, group.id, { active: true });
 
-    await admin.categories.update(ACTOR, category.id, { active: false });
+    await admin.updateCategory(ACTOR, category.id, { active: false });
     await expect(publicCatalog.getService('copy')).rejects.toMatchObject({ status: 404 });
     await expect(publicCatalog.getCategory('student')).rejects.toMatchObject({ status: 404 });
     expect((await publicCatalog.getCatalog()).categories).toEqual([]);
@@ -96,7 +96,7 @@ integrationDescribe('admin catalog on a real database', () => {
 
   it('keeps the price of an existing ticket when the service price changes', async () => {
     const { service } = await createTree();
-    const branch = await admin.branches.create(ACTOR, {
+    const branch = await admin.createBranch(ACTOR, {
       slug: 'b1',
       nameAr: 'فرع',
       addressAr: 'عنوان',
@@ -119,7 +119,7 @@ integrationDescribe('admin catalog on a real database', () => {
         status: 'UNPAID',
       },
     });
-    await admin.services.update(ACTOR, service.id, {
+    await admin.updateService(ACTOR, service.id, {
       pricingModel: 'PER_UNIT',
       priceHalalas: 999,
       priceUnitLabel: 'للنسخة',
@@ -130,7 +130,7 @@ integrationDescribe('admin catalog on a real database', () => {
   it('refuses to move a service to a group that does not exist', async () => {
     const { service } = await createTree();
     await expect(
-      admin.services.update(ACTOR, service.id, { serviceGroupId: 999_999 }),
+      admin.updateService(ACTOR, service.id, { serviceGroupId: 999_999 }),
     ).rejects.toMatchObject({
       status: 400,
       code: 'VALIDATION_ERROR',
@@ -149,7 +149,7 @@ integrationDescribe('admin catalog on a real database', () => {
     };
     // The Zod layer prevents this; here we check that the database itself is the last line of defence.
     await expect(
-      admin.services.create(ACTOR, {
+      admin.createService(ACTOR, {
         ...base,
         slug: 'bad-fixed',
         pricingModel: 'FIXED',
@@ -158,7 +158,7 @@ integrationDescribe('admin catalog on a real database', () => {
       }),
     ).rejects.toBeTruthy();
     await expect(
-      admin.services.create(ACTOR, {
+      admin.createService(ACTOR, {
         ...base,
         slug: 'bad-price',
         pricingModel: 'FIXED',
@@ -174,7 +174,7 @@ integrationDescribe('admin catalog on a real database', () => {
   describe('switching a branch off', () => {
     let branch;
     beforeEach(async () => {
-      branch = await admin.branches.create(ACTOR, {
+      branch = await admin.createBranch(ACTOR, {
         slug: 'b1',
         nameAr: 'فرع',
         addressAr: 'عنوان',
@@ -192,15 +192,13 @@ integrationDescribe('admin catalog on a real database', () => {
           branchId: branch.id,
         },
       });
-      await expect(
-        admin.branches.update(ACTOR, branch.id, { active: false }),
-      ).rejects.toMatchObject({
+      await expect(admin.updateBranch(ACTOR, branch.id, { active: false })).rejects.toMatchObject({
         code: 'BRANCH_HAS_ACTIVE_EMPLOYEES',
       });
       await prisma.employee.update({ where: { id: employee.id }, data: { active: false } });
-      await expect(
-        admin.branches.update(ACTOR, branch.id, { active: false }),
-      ).resolves.toMatchObject({ active: false });
+      await expect(admin.updateBranch(ACTOR, branch.id, { active: false })).resolves.toMatchObject({
+        active: false,
+      });
     });
 
     it('is refused while a paid ticket waits for an employee in that branch', async () => {
@@ -225,9 +223,7 @@ integrationDescribe('admin catalog on a real database', () => {
           dueAt: new Date(paid.getTime() + 24 * 3600 * 1000),
         },
       });
-      await expect(
-        admin.branches.update(ACTOR, branch.id, { active: false }),
-      ).rejects.toMatchObject({
+      await expect(admin.updateBranch(ACTOR, branch.id, { active: false })).rejects.toMatchObject({
         code: 'BRANCH_HAS_OPEN_TICKETS',
       });
       expect((await prisma.branch.findUnique({ where: { id: branch.id } })).active).toBe(true);

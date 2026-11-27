@@ -4,23 +4,32 @@ import { loginAs } from './helpers/staff-login.js';
 
 // The REAL app, the REAL login, the REAL guards and the REAL validation. Only the database layer is replaced,
 // so these tests need no Postgres and no Redis.
-const mocks = vi.hoisted(() => {
-  const table = () => ({ list: vi.fn(), find: vi.fn(), create: vi.fn(), update: vi.fn() });
-  return {
-    staff: new Map(),
-    auth: { findStaffForLogin: vi.fn(), findStaffForSession: vi.fn() },
-    repo: {
-      categories: table(),
-      groups: table(),
-      services: table(),
-      branches: table(),
-      lockBranch: vi.fn(),
-      countActiveEmployees: vi.fn(),
-      countUnfinishedTickets: vi.fn(),
-    },
-    recordAudit: vi.fn(),
-  };
-});
+const mocks = vi.hoisted(() => ({
+  staff: new Map(),
+  auth: { findStaffForLogin: vi.fn(), findStaffForSession: vi.fn() },
+  repo: {
+    listCategories: vi.fn(),
+    listGroups: vi.fn(),
+    listServices: vi.fn(),
+    listBranches: vi.fn(),
+    findCategory: vi.fn(),
+    createCategory: vi.fn(),
+    updateCategory: vi.fn(),
+    findGroup: vi.fn(),
+    createGroup: vi.fn(),
+    updateGroup: vi.fn(),
+    findService: vi.fn(),
+    createService: vi.fn(),
+    updateService: vi.fn(),
+    findBranch: vi.fn(),
+    createBranch: vi.fn(),
+    updateBranch: vi.fn(),
+    lockBranch: vi.fn(),
+    countActiveEmployees: vi.fn(),
+    countUnfinishedTickets: vi.fn(),
+  },
+  recordAudit: vi.fn(),
+}));
 
 vi.mock('../src/database/prisma.js', () => ({ prisma: {}, runInTransaction: (work) => work({}) }));
 vi.mock('../src/modules/auth/auth.repository.js', () => mocks.auth);
@@ -79,13 +88,13 @@ beforeEach(async () => {
     return safe;
   });
 
-  mocks.repo.categories.find.mockResolvedValue({ id: 1, active: true });
-  mocks.repo.groups.find.mockResolvedValue({ id: 1, active: true });
-  mocks.repo.services.find.mockResolvedValue({ id: 5, active: true });
-  mocks.repo.services.create.mockResolvedValue({ id: 5, slug: 'copy-service' });
-  mocks.repo.services.update.mockResolvedValue({ id: 5 });
-  mocks.repo.branches.find.mockResolvedValue({ id: 3, active: true });
-  mocks.repo.branches.update.mockResolvedValue({ id: 3 });
+  mocks.repo.findCategory.mockResolvedValue({ id: 1, active: true });
+  mocks.repo.findGroup.mockResolvedValue({ id: 1, active: true });
+  mocks.repo.findService.mockResolvedValue({ id: 5, active: true });
+  mocks.repo.createService.mockResolvedValue({ id: 5, slug: 'copy-service' });
+  mocks.repo.updateService.mockResolvedValue({ id: 5 });
+  mocks.repo.findBranch.mockResolvedValue({ id: 3, active: true });
+  mocks.repo.updateBranch.mockResolvedValue({ id: 3 });
   mocks.repo.countActiveEmployees.mockResolvedValue(0);
   mocks.repo.countUnfinishedTickets.mockResolvedValue(0);
 
@@ -116,7 +125,7 @@ describe('who may reach the catalog admin routes', () => {
         .send({});
       expect(res.status).toBe(403);
     }
-    expect(mocks.repo.services.create).not.toHaveBeenCalled();
+    expect(mocks.repo.createService).not.toHaveBeenCalled();
   });
 
   it('has no DELETE route: nothing is ever hard-deleted', async () => {
@@ -129,7 +138,7 @@ describe('creating a service', () => {
   it('turns riyals into halalas, stores a null unit label for FIXED, and writes one audit row', async () => {
     const res = await asAdmin('post', '/api/v1/admin/services').send(newService);
     expect(res.status).toBe(201);
-    const [data] = mocks.repo.services.create.mock.calls[0];
+    const [data] = mocks.repo.createService.mock.calls[0];
     expect(data.priceHalalas).toBe(2550);
     expect(data.price).toBeUndefined();
     expect(data.priceUnitLabel).toBeNull();
@@ -148,7 +157,7 @@ describe('creating a service', () => {
       const res = await asAdmin('post', '/api/v1/admin/services').send({ ...newService, price });
       expect(res.status).toBe(400);
       expect(res.body.error.details.some((d) => d.path === 'price')).toBe(true);
-      expect(mocks.repo.services.create).not.toHaveBeenCalled();
+      expect(mocks.repo.createService).not.toHaveBeenCalled();
     },
   );
 
@@ -194,9 +203,10 @@ describe('creating a service', () => {
 
   it('rejects unknown fields, a missing group and an id too large for Postgres', async () => {
     expect(
-      (await asAdmin('post', '/api/v1/admin/services').send({ ...newService, active: false })).status,
+      (await asAdmin('post', '/api/v1/admin/services').send({ ...newService, active: false }))
+        .status,
     ).toBe(400);
-    mocks.repo.groups.find.mockResolvedValue(null);
+    mocks.repo.findGroup.mockResolvedValue(null);
     const noGroup = await asAdmin('post', '/api/v1/admin/services').send(newService);
     expect(noGroup.status).toBe(400);
     expect(noGroup.body.error.details[0].message).toBe('invalid_group');
@@ -208,7 +218,7 @@ describe('creating a service', () => {
   });
 
   it('answers 409 SLUG_TAKEN when the slug exists', async () => {
-    mocks.repo.services.create.mockRejectedValue(Object.assign(new Error('x'), { code: 'P2002' }));
+    mocks.repo.createService.mockRejectedValue(Object.assign(new Error('x'), { code: 'P2002' }));
     const res = await asAdmin('post', '/api/v1/admin/services').send(newService);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('SLUG_TAKEN');
@@ -225,7 +235,7 @@ describe('updating', () => {
   });
 
   it('writes an update row, and an activate row when both change', async () => {
-    mocks.repo.services.find.mockResolvedValue({ id: 5, active: false });
+    mocks.repo.findService.mockResolvedValue({ id: 5, active: false });
     await asAdmin('patch', '/api/v1/admin/services/5').send({ nameAr: 'اسم جديد', active: true });
     expect(mocks.recordAudit.mock.calls.map((c) => c[1].action)).toEqual([
       'service.update',
@@ -247,17 +257,17 @@ describe('updating', () => {
       priceUnitLabel: 'شهرياً',
     });
     expect(ok.status).toBe(200);
-    expect(mocks.repo.services.update.mock.calls[0][1]).toMatchObject({
+    expect(mocks.repo.updateService.mock.calls[0][1]).toMatchObject({
       priceHalalas: 9900,
       priceUnitLabel: 'شهرياً',
     });
   });
 
   it('answers 404 for an unknown id and 400 for an id Postgres cannot hold (never 500)', async () => {
-    mocks.repo.services.find.mockResolvedValue(null);
-    expect((await asAdmin('patch', '/api/v1/admin/services/99').send({ active: false })).status).toBe(
-      404,
-    );
+    mocks.repo.findService.mockResolvedValue(null);
+    expect(
+      (await asAdmin('patch', '/api/v1/admin/services/99').send({ active: false })).status,
+    ).toBe(404);
     expect((await asAdmin('get', '/api/v1/admin/services/99999999999')).status).toBe(400);
     expect((await asAdmin('get', '/api/v1/admin/services/0x10')).status).toBe(400);
   });
@@ -265,7 +275,7 @@ describe('updating', () => {
 
 describe('groups and categories', () => {
   it('refuses a group in a category that does not exist', async () => {
-    mocks.repo.categories.find.mockResolvedValue(null);
+    mocks.repo.findCategory.mockResolvedValue(null);
     const res = await asAdmin('post', '/api/v1/admin/service-groups').send({
       categoryId: 9,
       slug: 'new-group',
@@ -289,7 +299,7 @@ describe('switching a branch off', () => {
     const res = await asAdmin('patch', '/api/v1/admin/branches/3').send({ active: false });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('BRANCH_HAS_ACTIVE_EMPLOYEES');
-    expect(mocks.repo.branches.update).not.toHaveBeenCalled();
+    expect(mocks.repo.updateBranch).not.toHaveBeenCalled();
     expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 
@@ -307,7 +317,7 @@ describe('switching a branch off', () => {
   });
 
   it('does not run the checks when a branch is switched ON or only renamed', async () => {
-    mocks.repo.branches.find.mockResolvedValue({ id: 3, active: false });
+    mocks.repo.findBranch.mockResolvedValue({ id: 3, active: false });
     await asAdmin('patch', '/api/v1/admin/branches/3').send({ active: true });
     await asAdmin('patch', '/api/v1/admin/branches/3').send({ nameAr: 'اسم جديد' });
     expect(mocks.repo.lockBranch).not.toHaveBeenCalled();
