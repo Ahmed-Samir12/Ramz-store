@@ -61,16 +61,25 @@ export function createApp({
   app.use(sessionMiddleware(sessionStore));
   app.use(csrfProtection);
 
-  // 6. The API. Add each new module's router here.
+  // 6. The API. Add each new module's router here. By now the request has passed the rate limit, the
+  //    session and the CSRF check (step 5), so no router below needs to repeat them.
+  //    Mount order, on purpose:
+  //      a. csrf + staff login: they set up or end the session.
+  //      b. public catalog (anonymous, GET only) at /api/v1. It has no guards, and its three paths
+  //         (/catalog, /categories/:slug, /services/:slug) never overlap with /admin.
+  //      c. admin routers at /api/v1/admin. Each one starts with requireStaff -> requirePasswordChanged ->
+  //         requireAdmin, so nothing under /admin is reachable without them. The employees router is
+  //         mounted first and still carries its own copy of the guards (T1.6); the extra lookup on
+  //         catalog paths is accepted for now (ADR-023).
+  //    The modules catalog and catalog-admin never import each other (eslint.config.js and
+  //    test/module-boundaries.test.js).
   app.use('/api/v1', csrfRouter);
   app.use('/api/v1', staffRouter(useRedis));
 
-  // Admin routes
+  app.use('/api/v1', catalogRouter);
+
   app.use('/api/v1/admin', employeesAdminRouter);
   app.use('/api/v1/admin', catalogAdminRouter);
-
-  // Public catalog routes
-  app.use('/api/v1', catalogRouter);
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));
