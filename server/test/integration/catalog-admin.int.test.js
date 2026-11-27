@@ -74,6 +74,51 @@ integrationDescribe('admin catalog on a real database', () => {
     expect(await prisma.auditLog.count()).toBe(1);
   });
 
+  it('writes an audit row with actor, action, target type and target id, and nothing else', async () => {
+    const category = await admin.createCategory(ACTOR, {
+      slug: 'student',
+      nameAr: 'طلاب',
+      sortOrder: 0,
+    });
+    await admin.updateCategory(ACTOR, category.id, { nameAr: 'اسم جديد', active: false });
+    const rows = await prisma.auditLog.findMany({ orderBy: { id: 'asc' } });
+    expect(rows.map((r) => r.action)).toEqual([
+      'category.create',
+      'category.update',
+      'category.deactivate',
+    ]);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(
+        ['action', 'actorId', 'createdAt', 'id', 'targetId', 'targetType'].sort(),
+      );
+      expect(row).toMatchObject({
+        actorId: ACTOR,
+        targetType: 'category',
+        targetId: String(category.id),
+      });
+    }
+  });
+
+  it('saves the change and its audit row together or not at all', async () => {
+    // audit_log.actor_id is an int4: an actor above 2147483647 makes ONLY the audit insert fail,
+    // after the category insert already ran inside the same transaction.
+    const badActor = 3_000_000_000;
+    await expect(
+      admin.createCategory(badActor, { slug: 'student', nameAr: 'طلاب', sortOrder: 0 }),
+    ).rejects.toBeTruthy();
+    expect(await prisma.category.count()).toBe(0);
+
+    const category = await admin.createCategory(ACTOR, {
+      slug: 'student',
+      nameAr: 'طلاب',
+      sortOrder: 0,
+    });
+    await expect(
+      admin.updateCategory(badActor, category.id, { active: false }),
+    ).rejects.toBeTruthy();
+    expect((await prisma.category.findUnique({ where: { id: category.id } })).active).toBe(true);
+  });
+
   it('hides a deactivated service, group or category from the public API, with the same 404', async () => {
     const { category, group, service } = await createTree();
 

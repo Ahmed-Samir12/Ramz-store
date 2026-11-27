@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formSchema, looksLikeCredentialRequest } from '../src/shared/form-schema.js';
 import { riyalsToHalalas } from '../src/shared/money.js';
-import { multilineText, plainText } from '../src/shared/schemas.js';
+import {
+  multilineText,
+  newSlug,
+  pgId,
+  pgIdParam,
+  PG_INT_MAX,
+  plainText,
+  slugParam,
+} from '../src/shared/schemas.js';
 
 describe('riyalsToHalalas', () => {
   it.each([
@@ -66,6 +74,23 @@ describe('formSchema', () => {
       ]).success,
     ).toBe(true);
     expect(check([]).success).toBe(true);
+  });
+
+  it('accepts all five field types: text, number, select, date, checkbox', () => {
+    const base = { label: 'عنوان', required: false };
+    const result = check([
+      { ...base, name: 'a', type: 'text' },
+      { ...base, name: 'b', type: 'number', min: 0, max: 9 },
+      { ...base, name: 'c', type: 'select', options: ['x', 'y'] },
+      { ...base, name: 'd', type: 'date' },
+      { ...base, name: 'e', type: 'checkbox' },
+    ]);
+    expect(result.success).toBe(true);
+  });
+
+  it('allows exactly 20 fields', () => {
+    const fields = Array.from({ length: 20 }, (_, i) => field({ name: `f${i}` }));
+    expect(check(fields).success).toBe(true);
   });
 
   it('gives text fields a default maximum of 300 characters', () => {
@@ -169,5 +194,32 @@ describe('the no-credentials guard (ADR-013)', () => {
       },
     ]);
     expect(byOption.error.issues[0].path).toEqual(['fields', 0, 'options']);
+  });
+});
+
+describe('id and slug schemas', () => {
+  it('pgId accepts 1 up to the int4 maximum and nothing else', () => {
+    expect(pgId.safeParse(1).success).toBe(true);
+    expect(pgId.safeParse(PG_INT_MAX).success).toBe(true);
+    for (const bad of [0, -1, 1.5, PG_INT_MAX + 1, 3_000_000_000, '5', null, NaN]) {
+      expect(pgId.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('pgIdParam takes digits only and returns a number (never a 500 for a huge id)', () => {
+    expect(pgIdParam.parse('42')).toBe(42);
+    expect(pgIdParam.parse(String(PG_INT_MAX))).toBe(PG_INT_MAX);
+    for (const bad of ['0', '-1', '1e3', '0x10', ' 5', '5 ', '', '2147483648', '99999999999']) {
+      expect(pgIdParam.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('slugParam (lookup) and newSlug (create) have different strictness', () => {
+    expect(slugParam.safeParse('a-b-1').success).toBe(true);
+    expect(slugParam.safeParse('A').success).toBe(false);
+    expect(newSlug.safeParse('copy-service').success).toBe(true);
+    for (const bad of ['', 'New Slug', 'UPPER', '-x', 'x-', 'a--b', 'a_b', 'x'.repeat(61)]) {
+      expect(newSlug.safeParse(bad).success).toBe(false);
+    }
   });
 });

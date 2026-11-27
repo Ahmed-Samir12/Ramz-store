@@ -323,3 +323,132 @@ describe('switching a branch off', () => {
     expect(mocks.repo.lockBranch).not.toHaveBeenCalled();
   });
 });
+
+describe('unknown body fields are rejected on every table (.strict())', () => {
+  const create = {
+    categories: { slug: 'x-cat', nameAr: 'تصنيف' },
+    'service-groups': { categoryId: 1, slug: 'x-group', nameAr: 'مجموعة' },
+    services: newService,
+    branches: { slug: 'x-branch', nameAr: 'فرع', addressAr: 'العنوان', workingHours: '9-5' },
+  };
+
+  it.each(Object.keys(create))(
+    '%s: `active`, `id` and unknown keys are refused on create',
+    async (path) => {
+      for (const name of ['createCategory', 'createGroup', 'createBranch']) {
+        mocks.repo[name].mockResolvedValue({ id: 1 });
+      }
+      for (const extra of [{ active: false }, { id: 99 }, { isAdmin: true }]) {
+        const res = await asAdmin('post', `/api/v1/admin/${path}`).send({
+          ...create[path],
+          ...extra,
+        });
+        expect(res.status).toBe(400);
+      }
+      expect((await asAdmin('post', `/api/v1/admin/${path}`).send(create[path])).status).toBe(201);
+    },
+  );
+
+  it.each(Object.keys(create))('%s: `slug` and `id` are refused on update', async (path) => {
+    mocks.repo.findCategory.mockResolvedValue({ id: 1, active: true });
+    mocks.repo.findGroup.mockResolvedValue({ id: 1, active: true });
+    for (const extra of [{ slug: 'new-slug' }, { id: 99 }, { createdAt: '2020-01-01' }]) {
+      const res = await asAdmin('patch', `/api/v1/admin/${path}/1`).send({
+        nameAr: 'اسم',
+        ...extra,
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('refuses a group that tries to change category', async () => {
+    const res = await asAdmin('patch', '/api/v1/admin/service-groups/1').send({ categoryId: 2 });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('the audit row', () => {
+  it('has actor, action, target type and target id only, and shares the transaction of the change', async () => {
+    mocks.repo.createBranch.mockResolvedValue({ id: 7 });
+    const res = await asAdmin('post', '/api/v1/admin/branches').send({
+      slug: 'b7',
+      nameAr: 'فرع',
+      addressAr: 'العنوان',
+      workingHours: '9-5',
+    });
+    expect(res.status).toBe(201);
+    const [tx, entry] = mocks.recordAudit.mock.calls[0];
+    expect(Object.keys(entry).sort()).toEqual(['action', 'actorId', 'targetId', 'targetType']);
+    expect(entry).toEqual({
+      actorId: 1,
+      action: 'branch.create',
+      targetType: 'branch',
+      targetId: 7,
+    });
+    // the same `tx` object reached the repository write and the audit write: one transaction
+    expect(mocks.repo.createBranch.mock.calls[0][1]).toBe(tx);
+  });
+
+  it('is not written when the change itself fails', async () => {
+    mocks.repo.createBranch.mockRejectedValue(new Error('boom'));
+    await asAdmin('post', '/api/v1/admin/branches').send({
+      slug: 'b8',
+      nameAr: 'فرع',
+      addressAr: 'العنوان',
+      workingHours: '9-5',
+    });
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe('error bodies do not leak internals', () => {
+  const body = { slug: 'leaky', nameAr: 'فرع', addressAr: 'العنوان', workingHours: '9-5' };
+
+  it('hides a database error behind a generic 500', async () => {
+    const dbError = Object.assign(
+      new Error('Invalid `prisma.branch.create()` invocation: SELECT "id" FROM "branches" WHERE x'),
+      { code: 'P2010', meta: { query: 'SELECT secret FROM employees' } },
+    );
+    mocks.repo.createBranch.mockRejectedValue(dbError);
+    const res = await asAdmin('post', '/api/v1/admin/branches').send(body);
+    expect(res.status).toBe(500);
+    expect(Object.keys(res.body)).toEqual(['error']);
+    expect(Object.keys(res.body.error).sort()).toEqual(['code', 'message', 'requestId']);
+    const text = JSON.stringify(res.body);
+    for (const secret of [
+      'prisma',
+      'SELECT',
+      'invocation',
+      'P2010',
+      'secret',
+      'node_modules',
+      '.js:',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('answers a duplicate slug with a fixed code and no database details', async () => {
+    mocks.repo.createBranch.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed on the fields: (`slug`)'), {
+        code: 'P2002',
+        meta: { target: ['slug'], modelName: 'Branch' },
+      }),
+    );
+    const res = await asAdmin('post', '/api/v1/admin/branches').send(body);
+    expect(res.status).toBe(409);
+    const text = JSON.stringify(res.body);
+    for (const secret of ['Unique constraint', 'meta', 'modelName', 'P2002']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('validation errors name the field and the rule, never the value that was sent', async () => {
+    const res = await asAdmin('post', '/api/v1/admin/services').send({
+      ...newService,
+      price: 'TOP-SECRET-VALUE',
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).not.toContain('TOP-SECRET-VALUE');
+  });
+});
