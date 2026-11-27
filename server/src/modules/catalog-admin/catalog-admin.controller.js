@@ -1,6 +1,6 @@
 // HTTP only: read the validated request, call the service, send the answer.
 // Every route runs behind requireStaff, requirePasswordChanged and requireAdmin (see the routes file).
-import * as admin from './catalog.admin.service.js';
+import * as admin from './catalog-admin.service.js';
 
 // The four handlers are the same for every table; only the JSON key differs ({ category }, { categories }).
 function handlers({ one, many }, service) {

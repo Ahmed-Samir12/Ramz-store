@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../src/database/prisma.js', () => ({ prisma: {}, runInTransaction: (work) => work({}) }));
 vi.mock('../src/modules/auth/auth.repository.js', () => mocks.auth);
-vi.mock('../src/modules/catalog/catalog.admin.repository.js', () => mocks.repo);
+vi.mock('../src/modules/catalog-admin/catalog-admin.repository.js', () => mocks.repo);
 vi.mock('../src/shared/audit.js', () => ({ recordAudit: mocks.recordAudit }));
 
 const { createApp } = await import('../src/app.js');

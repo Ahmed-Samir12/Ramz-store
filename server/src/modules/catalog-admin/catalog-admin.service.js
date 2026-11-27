@@ -4,7 +4,7 @@
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
-import * as repo from './catalog.admin.repository.js';
+import * as repo from './catalog-admin.repository.js';
 
 // Prisma's "unique constraint failed" code. On these tables the only unique field an admin can type is the slug.
 const isUniqueViolation = (err) => err?.code === 'P2002';

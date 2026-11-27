@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { validate } from '../../shared/middleware/validate.js';
 import { requireAdmin, requirePasswordChanged, requireStaff } from '../auth/auth.middleware.js';
-import * as controller from './catalog.admin.controller.js';
-import * as schemas from './catalog.admin.schemas.js';
+import * as controller from './catalog-admin.controller.js';
+import * as schemas from './catalog-admin.schemas.js';
 
 // Mounted at /api/admin in app.js. The guards run for EVERY route below, in this order:
 //   1. requireStaff            who are you?        (401)

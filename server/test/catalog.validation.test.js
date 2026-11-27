@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formSchema, looksLikeCredentialRequest } from '../src/modules/catalog/form-schema.js';
+import { formSchema, looksLikeCredentialRequest } from '../src/shared/form-schema.js';
 import { riyalsToHalalas } from '../src/shared/money.js';
 import { multilineText, plainText } from '../src/shared/schemas.js';
 

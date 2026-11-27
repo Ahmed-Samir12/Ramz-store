@@ -18,7 +18,7 @@ import { noStore, securityHeaders } from './shared/middleware/security-headers.j
 import { SESSION_HOURS, sessionMiddleware } from './shared/middleware/session.js';
 import { staffRouter } from './modules/auth/auth.routes.js';
 import { employeesAdminRouter } from './modules/employees/employees.routes.js';
-import { catalogAdminRouter } from './modules/catalog/catalog.admin.routes.js';
+import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes.js';
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).

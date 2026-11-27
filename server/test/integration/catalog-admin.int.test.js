@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/database/prisma.js';
-import * as admin from '../../src/modules/catalog/catalog.admin.service.js';
+import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import * as publicCatalog from '../../src/modules/catalog/catalog.service.js';
 import { resetDb } from '../helpers/db.js';
 

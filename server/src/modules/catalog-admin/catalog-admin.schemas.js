@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { riyalsToHalalas } from '../../shared/money.js';
 import { multilineText, newSlug, pgId, pgIdParam, plainText } from '../../shared/schemas.js';
-import { formSchema } from './form-schema.js';
+import { formSchema } from '../../shared/form-schema.js';
 
 // Input rules for /api/admin/{categories,service-groups,services,branches}.
 // `.strict()` everywhere: a body with an unexpected field is rejected, not ignored.
