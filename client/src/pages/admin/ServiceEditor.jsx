@@ -8,27 +8,30 @@ import { usePageTitle } from '../../hooks/usePageTitle.js';
 import { useSubmit } from '../../hooks/useSubmit.js';
 import { fieldErrors, formMessage, issuesOf } from '../../lib/apiErrors.js';
 import { halalasToRiyals } from '../../lib/format.js';
+import {
+  checkFields,
+  formSize,
+  fromFormSchema,
+  groupFormIssues,
+  isBuilderCompatible,
+  MAX_JSON_LENGTH,
+  syncQuantityField,
+  toFormSchema,
+} from '../../lib/formBuilder.js';
+import { FormBuilder } from './FormBuilder.jsx';
 import { FormPreview } from './FormPreview.jsx';
 
 // Create and edit a service. The price is typed in riyals ("25.50") and sent as TEXT: the server converts it
-// to halalas without floating point. The form JSON is an OBJECT ({ fields: [...] }), parsed here only so a typo
-// does not cost a round trip; the server validates it again (and refuses credential fields: ADR-013).
+// to halalas without floating point. The booking form is edited with the visual builder and sent as the same JSON
+// OBJECT as always ({ fields: [...] }); the server validates it (and refuses credential fields: ADR-013).
+// A saved form the builder cannot show without losing something (an old or hand-edited row) is displayed read-only,
+// and is left untouched on save unless the admin starts a new form.
 
 const MODELS = [
   { value: 'FIXED', label: 'سعر ثابت' },
   { value: 'PER_UNIT', label: 'حسب الوحدة (مثل: للنسخة)' },
   { value: 'MONTHLY', label: 'شهري' },
 ];
-
-const EXAMPLE_FORM = JSON.stringify(
-  {
-    fields: [
-      { name: 'full_name', label: 'الاسم الكامل', type: 'text', required: true, maxLength: 100 },
-    ],
-  },
-  null,
-  2,
-);
 
 const EMPTY = {
   serviceGroupId: '',
@@ -39,7 +42,6 @@ const EMPTY = {
   price: '',
   priceUnitLabel: '',
   requiredDocs: '',
-  formSchemaText: EXAMPLE_FORM,
   sortOrder: '0',
 };
 
@@ -53,19 +55,22 @@ function toValues(service) {
     price: halalasToRiyals(service.priceHalalas),
     priceUnitLabel: service.priceUnitLabel ?? '',
     requiredDocs: service.requiredDocsAr.join('\n'),
-    formSchemaText: JSON.stringify(service.formSchema, null, 2),
     sortOrder: String(service.sortOrder),
   };
 }
 
-// Builds the request body, or returns { jsonError } when the form JSON is not valid JSON.
-export function buildBody(values, isNew) {
-  let formSchema;
-  try {
-    formSchema = JSON.parse(values.formSchemaText);
-  } catch {
-    return { jsonError: true };
-  }
+// The builder state of a service: its fields, or (when the saved form cannot be shown) the raw JSON to display.
+// A PER_UNIT service always has its locked quantity field; other models never do (see lib/formBuilder.js).
+function toFormState(service) {
+  if (!service) return { fields: [], legacy: null };
+  if (!isBuilderCompatible(service.formSchema)) return { fields: [], legacy: service.formSchema };
+  const { fields } = syncQuantityField(fromFormSchema(service.formSchema), service.pricingModel);
+  return { fields, legacy: null };
+}
+
+// Builds the request body. `fields` is the builder list, or null when the old form is left as it is (the body then
+// has no formSchema at all, and the server keeps the stored one).
+export function buildBody(values, isNew, fields) {
   const body = {
     serviceGroupId: Number(values.serviceGroupId),
     nameAr: values.nameAr,
@@ -77,9 +82,9 @@ export function buildBody(values, isNew) {
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean),
-    formSchema,
     sortOrder: Number(values.sortOrder === '' ? 0 : values.sortOrder),
   };
+  if (fields) body.formSchema = toFormSchema(fields);
   if (isNew) body.slug = values.slug;
   return { body };
 }
@@ -88,20 +93,44 @@ function ServiceForm({ service, groups }) {
   const isNew = !service;
   const navigate = useNavigate();
   const [values, setValues] = useState(() => (service ? toValues(service) : EMPTY));
-  const [jsonError, setJsonError] = useState(false);
+  const [form, setForm] = useState(() => toFormState(service));
+  const [quantityNote, setQuantityNote] = useState('');
+  const [clientErrors, setClientErrors] = useState({});
   const save = useSubmit(async (body) =>
     isNew ? api.post('/admin/services', body) : api.patch(`/admin/services/${service.id}`, body),
   );
   const errors = fieldErrors(save.error);
-  const formIssues = issuesOf(save.error).filter((issue) => issue.path.startsWith('formSchema'));
+  const formIssues = groupFormIssues(
+    issuesOf(save.error).filter((issue) => issue.path.startsWith('formSchema')),
+    form.fields,
+  );
 
-  const setValue = (name, value) => setValues((old) => ({ ...old, [name]: value }));
+  const setValue = (name, value) => {
+    setValues((old) => ({ ...old, [name]: value }));
+    if (name !== 'pricingModel' || form.legacy) return;
+    // Changing the price model adds or removes the locked quantity field; say so, so it is not a surprise.
+    const synced = syncQuantityField(form.fields, value);
+    setForm({ ...form, fields: synced.fields });
+    setQuantityNote(
+      (synced.added && 'أُضيف حقل العدد (quantity) لأن السعر أصبح حسب الوحدة.') ||
+        (synced.removed && 'حُذف حقل العدد (quantity) لأن السعر لم يعد حسب الوحدة.') ||
+        '',
+    );
+  };
+
+  // The old form was not shown by the builder: starting over replaces it with an empty one.
+  const startNewForm = () => {
+    setForm({ fields: syncQuantityField([], values.pricingModel).fields, legacy: null });
+    setQuantityNote('');
+  };
 
   async function onSubmit(event) {
     event.preventDefault();
-    const { body, jsonError: bad } = buildBody(values, isNew);
-    setJsonError(Boolean(bad));
-    if (bad) return; // no request: the JSON is not even valid JSON
+    const found = form.legacy ? {} : checkFields(form.fields, values.pricingModel);
+    const tooLarge = !form.legacy && formSize(form.fields) > MAX_JSON_LENGTH;
+    setClientErrors(found);
+    if (Object.keys(found).length > 0 || tooLarge) return; // no request: the form has problems the admin can fix
+    const { body } = buildBody(values, isNew, form.legacy ? null : form.fields);
     if (await save.run(body)) navigate('/admin/services');
   }
 
@@ -207,30 +236,41 @@ function ServiceForm({ service, groups }) {
           onChange={setValue}
           error={errors.sortOrder}
         />
-        <Field
-          label="نموذج بيانات العميل (JSON)"
-          name="formSchemaText"
-          as="textarea"
-          className="code"
-          rows={12}
-          dir="ltr"
-          hint="الأنواع: text, number, select, date, checkbox. ممنوع طلب كلمات مرور أو رموز تحقق أو بيانات دخول."
-          value={values.formSchemaText}
-          onChange={setValue}
-          error={
-            jsonError
-              ? 'هذا النص ليس JSON صحيحاً. راجع الفواصل والأقواس.'
-              : errors.formSchema && 'في النموذج مشاكل، انظر القائمة أدناه.'
-          }
-        />
-        {formIssues.length > 0 && (
+        {form.legacy ? (
+          <section className="builder" aria-label="نموذج بيانات العميل">
+            <h3 className="builder__title">نموذج بيانات العميل</h3>
+            <p className="alert" role="status">
+              هذا النموذج بصيغة قديمة لا يستطيع المحرّر المرئي عرضها دون فقدان بعض بياناتها، لذلك
+              يظهر هنا للقراءة فقط ولن يتغيّر عند الحفظ. لإنشاء نموذج جديد بدلاً منه اضغط الزر أدناه
+              (سيُستبدل النموذج القديم).
+            </p>
+            <pre className="builder__json" dir="ltr">
+              {JSON.stringify(form.legacy, null, 2)}
+            </pre>
+            <button type="button" className="btn btn--ghost" onClick={startNewForm}>
+              ابدأ نموذجاً جديداً
+            </button>
+          </section>
+        ) : (
+          <FormBuilder
+            fields={form.fields}
+            onChange={(fields) => setForm({ ...form, fields })}
+            pricingModel={values.pricingModel}
+            errors={clientErrors}
+            serverErrors={formIssues.byKey}
+          />
+        )}
+        {quantityNote && (
+          <p className="alert" role="status">
+            {quantityNote}
+          </p>
+        )}
+        {formIssues.general.length > 0 && (
           <div className="alert" role="alert">
             مشاكل في النموذج:
             <ul>
-              {formIssues.map((issue) => (
-                <li key={`${issue.path}-${issue.text}`}>
-                  <bdi dir="ltr">{issue.path}</bdi>: {issue.text}
-                </li>
+              {formIssues.general.map((text) => (
+                <li key={text}>{text}</li>
               ))}
             </ul>
           </div>
@@ -253,7 +293,7 @@ function ServiceForm({ service, groups }) {
           </button>
         </div>
       </form>
-      <FormPreview schemaText={values.formSchemaText} />
+      {!form.legacy && <FormPreview fields={form.fields} />}
     </div>
   );
 }

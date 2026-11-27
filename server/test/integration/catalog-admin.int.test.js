@@ -11,7 +11,9 @@ const integrationDescribe = process.env.TEST_DATABASE_URL ? describe : describe.
 
 const ACTOR = 1; // audit_log.actor_id has no foreign key, so no employee row is needed for these tests
 const form = {
-  fields: [{ name: 'copies', label: 'عدد النسخ', type: 'number', required: true, min: 1, max: 5 }],
+  fields: [
+    { name: 'quantity', label: 'عدد النسخ', type: 'number', required: true, min: 1, max: 5 },
+  ],
 };
 
 async function createTree() {

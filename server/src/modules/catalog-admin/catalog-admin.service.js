@@ -7,6 +7,7 @@ import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import * as repo from './catalog-admin.repository.js';
+import { quantityIssues, updateServiceIssues } from './catalog-admin.rules.js';
 
 const invalid = (path, code) =>
   new ValidationError([{ location: 'body', path, code, message: code }]);
@@ -114,6 +115,8 @@ export async function createService(actorId, data) {
       if (!(await repo.findGroup(data.serviceGroupId, tx))) {
         throw invalid('serviceGroupId', 'invalid_group');
       }
+      const issues = quantityIssues(data);
+      if (issues.length > 0) throw new ValidationError(issues);
       const row = await repo.createService(data, tx);
       await auditCreate(tx, actorId, 'service', row);
       return row;
@@ -125,11 +128,14 @@ export async function createService(actorId, data) {
 
 export function updateService(actorId, id, data) {
   return runInTransaction(async (tx) => {
+    await repo.lockService(id, tx); // see the repository: the rules below read the stored row
     const current = orNotFound(await repo.findService(id, tx));
     // Only when the request moves the service to another group.
     if (data.serviceGroupId !== undefined && !(await repo.findGroup(data.serviceGroupId, tx))) {
       throw invalid('serviceGroupId', 'invalid_group');
     }
+    const issues = updateServiceIssues(current, data);
+    if (issues.length > 0) throw new ValidationError(issues);
     const row = await repo.updateService(id, data, tx);
     await auditUpdate(tx, actorId, 'service', current, data);
     return row;

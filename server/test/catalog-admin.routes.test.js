@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     createBranch: vi.fn(),
     updateBranch: vi.fn(),
     lockBranch: vi.fn(),
+    lockService: vi.fn(),
     countActiveEmployees: vi.fn(),
     countUnfinishedTickets: vi.fn(),
   },
@@ -59,6 +60,11 @@ function staffRow(id, role) {
 const form = {
   fields: [
     { name: 'copies', label: 'عدد النسخ', type: 'number', required: true, min: 1, max: 500 },
+  ],
+};
+const perUnitForm = {
+  fields: [
+    { name: 'quantity', label: 'عدد النسخ', type: 'number', required: true, min: 1, max: 500 },
   ],
 };
 const newService = {
@@ -197,6 +203,7 @@ describe('creating a service', () => {
       ...newService,
       pricingModel: 'PER_UNIT',
       priceUnitLabel: 'للنسخة',
+      formSchema: perUnitForm,
     });
     expect(ok.status).toBe(201);
   });
@@ -450,5 +457,128 @@ describe('error bodies do not leak internals', () => {
     });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).not.toContain('TOP-SECRET-VALUE');
+  });
+});
+
+describe('services: quantity, price and form rules (ADR-024)', () => {
+  const storedPerUnit = {
+    id: 5,
+    active: true,
+    pricingModel: 'PER_UNIT',
+    priceHalalas: 300,
+    formSchema: perUnitForm,
+  };
+  const note = { name: 'notes', label: 'ملاحظات', type: 'text', required: false, maxLength: 300 };
+  const patchService = (body) => asAdmin('patch', '/api/v1/admin/services/5').send(body);
+  const messages = (res) => res.body.error.details.map((d) => `${d.path}:${d.message}`);
+
+  it('create: PER_UNIT without a quantity field is a 400 that names the problem', async () => {
+    const res = await asAdmin('post', '/api/v1/admin/services').send({
+      ...newService,
+      pricingModel: 'PER_UNIT',
+      priceUnitLabel: 'للنسخة',
+    });
+    expect(res.status).toBe(400);
+    expect(messages(res)).toEqual(['formSchema:quantity_field_required']);
+    expect(mocks.repo.createService).not.toHaveBeenCalled();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
+
+  it('create: FIXED may not use the reserved name quantity', async () => {
+    const res = await asAdmin('post', '/api/v1/admin/services').send({
+      ...newService,
+      formSchema: perUnitForm,
+    });
+    expect(res.status).toBe(400);
+    expect(messages(res)).toEqual(['formSchema.fields.0.name:quantity_field_not_allowed']);
+  });
+
+  it('create: price x maximum quantity must fit the integer total', async () => {
+    const res = await asAdmin('post', '/api/v1/admin/services').send({
+      ...newService,
+      pricingModel: 'PER_UNIT',
+      priceUnitLabel: 'للنسخة',
+      price: '999999.99',
+      formSchema: perUnitForm,
+    });
+    expect(res.status).toBe(400);
+    expect(messages(res)).toEqual(['formSchema.fields.0.max:total_exceeds_limit']);
+  });
+
+  it('update: locks the service row before reading it, then writes', async () => {
+    mocks.repo.findService.mockResolvedValue(storedPerUnit);
+    const order = [];
+    mocks.repo.lockService.mockImplementation(async () => order.push('lock'));
+    mocks.repo.findService.mockImplementation(async () => {
+      order.push('find');
+      return storedPerUnit;
+    });
+    mocks.repo.updateService.mockImplementation(async () => {
+      order.push('update');
+      return { id: 5 };
+    });
+    expect((await patchService({ nameAr: 'اسم جديد' })).status).toBe(200);
+    expect(order).toEqual(['lock', 'find', 'update']);
+    expect(mocks.repo.lockService).toHaveBeenCalledWith(5, {});
+  });
+
+  it('update: switching to PER_UNIT without a quantity field is refused, using the STORED form', async () => {
+    mocks.repo.findService.mockResolvedValue({
+      ...storedPerUnit,
+      pricingModel: 'FIXED',
+      formSchema: { fields: [note] },
+    });
+    const res = await patchService({
+      pricingModel: 'PER_UNIT',
+      price: '3',
+      priceUnitLabel: 'للنسخة',
+    });
+    expect(res.status).toBe(400);
+    expect(messages(res)).toEqual(['formSchema:quantity_field_required']);
+    expect(mocks.repo.updateService).not.toHaveBeenCalled();
+  });
+
+  it('update: switching away from PER_UNIT while the form keeps quantity is refused', async () => {
+    mocks.repo.findService.mockResolvedValue(storedPerUnit);
+    const res = await patchService({ pricingModel: 'FIXED', price: '3' });
+    expect(res.status).toBe(400);
+    expect(messages(res)).toEqual(['formSchema.fields.0.name:quantity_field_not_allowed']);
+    // the same request with the field removed is accepted
+    const ok = await patchService({
+      pricingModel: 'FIXED',
+      price: '3',
+      formSchema: { fields: [note] },
+    });
+    expect(ok.status).toBe(200);
+  });
+
+  it('update: a field may not change type, but may be removed, added or relabelled', async () => {
+    mocks.repo.findService.mockResolvedValue({
+      ...storedPerUnit,
+      formSchema: { fields: [perUnitForm.fields[0], { ...note, name: 'fk3x9a2' }] },
+    });
+    const changed = await patchService({
+      formSchema: {
+        fields: [
+          perUnitForm.fields[0],
+          { name: 'fk3x9a2', label: 'تاريخ', type: 'date', required: false },
+        ],
+      },
+    });
+    expect(changed.status).toBe(400);
+    expect(messages(changed)).toEqual(['formSchema.fields.1.type:field_type_changed']);
+
+    const removed = await patchService({ formSchema: { fields: [perUnitForm.fields[0]] } });
+    expect(removed.status).toBe(200);
+    const relabelled = await patchService({
+      formSchema: { fields: [{ ...perUnitForm.fields[0], label: 'عدد الصفحات' }] },
+    });
+    expect(relabelled.status).toBe(200);
+  });
+
+  it('update: a request that touches neither model, price nor form is not blocked on an old row', async () => {
+    mocks.repo.findService.mockResolvedValue({ ...storedPerUnit, formSchema: { fields: [note] } });
+    expect((await patchService({ active: false })).status).toBe(200);
+    expect((await patchService({ nameAr: 'اسم جديد', sortOrder: 4 })).status).toBe(200);
   });
 });

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
       'createBranch',
       'updateBranch',
       'lockBranch',
+      'lockService',
       'countActiveEmployees',
       'countUnfinishedTickets',
     ].map((name) => [name, vi.fn()]),

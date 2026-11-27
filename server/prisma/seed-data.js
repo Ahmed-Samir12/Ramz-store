@@ -123,7 +123,8 @@ export const services = [
     formSchema: {
       fields: [
         {
-          // Assumption: for PER_UNIT services the form field named "quantity" becomes ticket.quantity.
+          // System field (ADR-024): every PER_UNIT service has exactly this field (a required number, min 1).
+          // The customer's answer becomes ticket.quantity; the total is unit price x quantity, computed on the server.
           name: 'quantity',
           label: 'عدد النسخ',
           type: 'number',

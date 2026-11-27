@@ -75,6 +75,10 @@ const field = z.discriminatedUnion('type', [
   z.object({ ...common, type: z.literal('checkbox') }).strict(),
 ]);
 
+// The one field name the system itself owns: PER_UNIT services collect the number of units in a field with this
+// name, and that number becomes tickets.quantity (T2.5). See catalog-admin.rules.js for who may have it.
+export const QUANTITY_FIELD = 'quantity';
+
 export const MAX_FIELDS = 20;
 export const MAX_JSON_LENGTH = 8000;
 

@@ -1,17 +1,8 @@
-// A read-only picture of the form the customer will see, drawn from the JSON being edited.
-// It must never crash on half-typed or odd JSON (the admin is in the middle of typing), so it checks every
-// value and skips what it does not understand. All text is rendered as text; nothing is ever interpreted as HTML.
-
-export function parseSchema(text) {
-  try {
-    const value = JSON.parse(text);
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-const isText = (value) => typeof value === 'string';
+// A read-only picture of the form the customer will see, drawn from the fields being edited in the builder.
+// It must never crash on a half-finished field (a blank label, a number that is not a number yet), so every value
+// is checked. All text is rendered as text; nothing is ever interpreted as HTML.
+// When the customer booking form (T2.3) exists, this is where it should be reused instead of a second drawing.
+import { toFormSchema } from '../../lib/formBuilder.js';
 
 function PreviewControl({ field, id }) {
   switch (field.type) {
@@ -40,8 +31,8 @@ function PreviewControl({ field, id }) {
       return (
         <select id={id} disabled>
           <option>اختر…</option>
-          {(Array.isArray(field.options) ? field.options : []).filter(isText).map((option) => (
-            <option key={option}>{option}</option>
+          {field.options.map((option, index) => (
+            <option key={`${index}-${option}`}>{option}</option>
           ))}
         </select>
       );
@@ -50,34 +41,30 @@ function PreviewControl({ field, id }) {
   }
 }
 
-export function FormPreview({ schemaText }) {
-  const schema = parseSchema(schemaText);
-  const fields = Array.isArray(schema?.fields) ? schema.fields : [];
-  const known = fields.filter(
-    (field) =>
-      field &&
-      typeof field === 'object' &&
-      isText(field.label) &&
-      ['text', 'number', 'select', 'date', 'checkbox'].includes(field.type),
-  );
+export function FormPreview({ fields }) {
+  const shown = toFormSchema(fields).fields;
 
   return (
     <aside className="preview" aria-label="معاينة النموذج">
       <p className="preview__note">معاينة لما سيراه العميل (للقراءة فقط).</p>
-      {!schema && <p className="muted">اكتب JSON صحيحاً لتظهر المعاينة.</p>}
-      {schema && known.length === 0 && <p className="muted">لا توجد حقول.</p>}
-      {known.map((field, index) => {
+      {shown.length === 0 && <p className="muted">لا توجد حقول.</p>}
+      {shown.map((field, index) => {
         const id = `preview-${index}`;
+        const label = field.label === '' ? 'بدون عنوان' : field.label;
+        const mark = field.required ? ' *' : '';
         return field.type === 'checkbox' ? (
-          <div className="field check" key={id}>
+          <div className="field check" key={fields[index].key}>
             <input id={id} type="checkbox" disabled />
-            <label htmlFor={id}>{field.label}</label>
+            <label htmlFor={id}>
+              {label}
+              {mark}
+            </label>
           </div>
         ) : (
-          <div className="field" key={id}>
+          <div className="field" key={fields[index].key}>
             <label htmlFor={id}>
-              {field.label}
-              {field.required === true ? ' *' : ''}
+              {label}
+              {mark}
             </label>
             <PreviewControl field={field} id={id} />
           </div>

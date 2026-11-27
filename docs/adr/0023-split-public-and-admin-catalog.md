@@ -53,6 +53,8 @@
 - **What can go wrong (found while testing):** that second copy hides a missing guard. With `requireAdmin` removed from catalog-admin, the behaviour rows still passed because the employees router answered 403 first. The guard-table test therefore replaces the employees router with an empty one, so it proves catalog-admin on its own. With that mock, removing `requireAdmin` fails 17 tests. Keep that mock if the employees router changes.
 - **Revisit when:** a third admin module is added: move the three guards to one `adminApi` router in `app.js` and delete both copies.
 
+> Update (ADR-024): `updateService` now also takes a row lock (`FOR UPDATE` on the service) because the quantity and form rules read the stored row. That lock is different from the branch lock in decision 7: the code that needs it is in the same transaction.
+
 ### 6. The repository lists every field it reads and writes
 
 - **Decision:** reads use `select`; writes build `data` by hand (`{ nameAr: data.nameAr, ... }`) instead of passing the request body through. Updates have no `slug`; group updates have no `categoryId`.

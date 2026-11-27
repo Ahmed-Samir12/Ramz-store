@@ -333,3 +333,72 @@
   gap: 0.5rem;
   align-items: center;
 }
+
+/* Visual form builder (admin service editor) */
+.builder {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.builder__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.builder__subtitle {
+  font-weight: 700;
+}
+
+.builder__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.builder__field legend {
+  padding-inline: 0.5rem;
+  font-weight: 700;
+}
+
+.builder__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.builder__row > input {
+  font: inherit;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #aab0c8;
+  border-radius: 0.5rem;
+  min-block-size: 2.75rem;
+}
+
+.builder__tools {
+  flex-wrap: wrap;
+}
+
+.builder__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.builder__json {
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  max-block-size: 16rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}

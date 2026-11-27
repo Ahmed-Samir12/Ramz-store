@@ -43,3 +43,12 @@
 - Found: the employees router's own copy of the guards masks a missing guard in catalog-admin; the guard test mocks that router out.
 - API prefix stays `/api/v1`. The 25 `404` failures and the `X-CSRF-Token undefined` failure did not reproduce on the current tree: the full server suite passed before the change (231 tests).
 - Verified: 377 server tests (27 files, real Postgres and Redis), 35 client tests, lint, `prettier --check` and the client build.
+
+## 2026-11-27 (later): visual form builder (ADR-024)
+
+- The service editor no longer has a JSON textarea. Admins add, remove, reorder and edit fields (text, number, select, date, checkbox) with a live preview. The API and the JSON shape did not change; no migration.
+- Field names are generated once (`f` + 6 random characters from `crypto.getRandomValues`) and never change. The server now refuses a type change for a name that already exists (`field_type_changed`). It cannot see a rename (documented limit).
+- `quantity` is a system field: PER_UNIT services must have exactly one (number, required, min 1); FIXED and MONTHLY may not use the name. `price x maximum quantity` must fit the 32-bit ticket total (`total_exceeds_limit`). The rules run on update only when the model, price or form is touched.
+- `updateService` takes `SELECT ... FOR UPDATE` on the service row. A test with two parallel edits fails without it and passes with it.
+- Forms the builder cannot show are displayed read-only and left unchanged unless the admin starts a new form.
+- Recorded for T2.3/T2.5: server-computed totals, ticket field snapshots, a required checkbox means ticked.

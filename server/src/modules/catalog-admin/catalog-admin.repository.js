@@ -159,6 +159,13 @@ export function updateService(id, data, db = prisma) {
   });
 }
 
+// Row lock for the length of the transaction. updateService reads the stored row, checks the rules against it and
+// then writes; without the lock two admins could both pass the check against the same old row (for example one
+// switches the service to PER_UNIT while the other removes its quantity field). Tagged template: parameterized.
+export function lockService(id, db = prisma) {
+  return db.$queryRaw`SELECT id FROM services WHERE id = ${id} FOR UPDATE`;
+}
+
 // ---- branches ------------------------------------------------------------------------------------
 
 const branchSelect = {
