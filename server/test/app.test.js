@@ -47,14 +47,14 @@ describe('the API', () => {
 
   it('rejects broken or oversized JSON with a clear JSON error', async () => {
     const broken = await request(app)
-      .post('/api/x')
+      .post('/api/v1/x')
       .set('Content-Type', 'application/json')
       .send('{"a": ');
     expect(broken.status).toBe(400);
     expect(broken.body.error.code).toBe('BAD_REQUEST');
 
     const huge = await request(app)
-      .post('/api/x')
+      .post('/api/v1/x')
       .send({ text: 'a'.repeat(30_000) });
     expect(huge.status).toBe(413);
     expect(huge.body.error.code).toBe('PAYLOAD_TOO_LARGE');
@@ -95,7 +95,7 @@ describe('serving the built React app', () => {
 
   it('never answers an unknown /api URL with the HTML page', async () => {
     const res = await request(createApp({ clientDistDir: dist }))
-      .get('/api/nothing')
+      .get('/api/v1/nothing')
       .set('Accept', 'text/html');
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');

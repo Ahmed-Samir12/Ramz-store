@@ -7,9 +7,9 @@ import { createApp } from '../src/app.js';
 //   valid token    -> 404 NOT_FOUND (the check passed, the route just does not exist)
 const app = createApp();
 
-describe('GET /api/csrf and CSRF protection', () => {
+describe('GET /api/v1/csrf and CSRF protection', () => {
   it('gives a token and sets the session and CSRF cookies', async () => {
-    const res = await request(app).get('/api/csrf');
+    const res = await request(app).get('/api/v1/csrf');
     expect(res.status).toBe(200);
     expect(res.body.csrfToken.length).toBeGreaterThan(20);
     expect(res.headers['cache-control']).toBe('no-store');
@@ -21,31 +21,34 @@ describe('GET /api/csrf and CSRF protection', () => {
   });
 
   it('rejects a POST without a token', async () => {
-    const res = await request(app).post('/api/anything').send({});
+    const res = await request(app).post('/api/v1/anything').send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('CSRF_INVALID');
   });
 
   it('accepts a POST with the token from the same session', async () => {
     const browser = request.agent(app); // an agent keeps cookies, like a browser
-    const { body } = await browser.get('/api/csrf');
-    const res = await browser.post('/api/anything').set('X-CSRF-Token', body.csrfToken).send({});
+    const { body } = await browser.get('/api/v1/csrf');
+    const res = await browser.post('/api/v1/anything').set('X-CSRF-Token', body.csrfToken).send({});
     expect(res.status).toBe(404);
   });
 
   it('rejects a forged token', async () => {
     const browser = request.agent(app);
-    await browser.get('/api/csrf');
-    const res = await browser.post('/api/anything').set('X-CSRF-Token', 'forged').send({});
+    await browser.get('/api/v1/csrf');
+    const res = await browser.post('/api/v1/anything').set('X-CSRF-Token', 'forged').send({});
     expect(res.status).toBe(403);
   });
 
   it("rejects a token that belongs to another person's session", async () => {
     const victim = request.agent(app);
     const attacker = request.agent(app);
-    const { body } = await victim.get('/api/csrf');
-    await attacker.get('/api/csrf');
-    const res = await attacker.post('/api/anything').set('X-CSRF-Token', body.csrfToken).send({});
+    const { body } = await victim.get('/api/v1/csrf');
+    await attacker.get('/api/v1/csrf');
+    const res = await attacker
+      .post('/api/v1/anything')
+      .set('X-CSRF-Token', body.csrfToken)
+      .send({});
     expect(res.status).toBe(403);
   });
 

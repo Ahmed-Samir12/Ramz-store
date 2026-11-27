@@ -94,9 +94,9 @@ async function loginEmployee() {
 
 const validCreate = { fullName: 'Sara', email: 'Sara@Ramz.test', branchId: 1 };
 
-describe('who may reach /api/admin/employees', () => {
+describe('who may reach /api/v1/admin/employees', () => {
   it('rejects a visitor who is not logged in with 401', async () => {
-    const res = await request(app).get('/api/admin/employees');
+    const res = await request(app).get('/api/v1/admin/employees');
     expect(res.status).toBe(401);
   });
 
@@ -105,19 +105,21 @@ describe('who may reach /api/admin/employees', () => {
     const { agent, csrfToken } = employee;
     const h = { 'X-CSRF-Token': csrfToken };
 
-    expect((await agent.get('/api/admin/employees')).status).toBe(403);
-    expect((await agent.get('/api/admin/employees/7')).status).toBe(403);
-    expect((await agent.post('/api/admin/employees').set(h).send(validCreate)).status).toBe(403);
+    expect((await agent.get('/api/v1/admin/employees')).status).toBe(403);
+    expect((await agent.get('/api/v1/admin/employees/7')).status).toBe(403);
+    expect((await agent.post('/api/v1/admin/employees').set(h).send(validCreate)).status).toBe(403);
     expect(
-      (await agent.patch('/api/admin/employees/7').set(h).send({ fullName: 'Ab' })).status,
+      (await agent.patch('/api/v1/admin/employees/7').set(h).send({ fullName: 'Ab' })).status,
     ).toBe(403);
-    expect((await agent.post('/api/admin/employees/7/deactivate').set(h).send({})).status).toBe(
+    expect((await agent.post('/api/v1/admin/employees/7/deactivate').set(h).send({})).status).toBe(
       403,
     );
-    expect((await agent.post('/api/admin/employees/7/activate').set(h).send({})).status).toBe(403);
-    expect((await agent.post('/api/admin/employees/7/reset-password').set(h).send({})).status).toBe(
+    expect((await agent.post('/api/v1/admin/employees/7/activate').set(h).send({})).status).toBe(
       403,
     );
+    expect(
+      (await agent.post('/api/v1/admin/employees/7/reset-password').set(h).send({})).status,
+    ).toBe(403);
 
     expect(mocks.repo.createEmployee).not.toHaveBeenCalled();
     expect(mocks.repo.setActive).not.toHaveBeenCalled();
@@ -126,7 +128,7 @@ describe('who may reach /api/admin/employees', () => {
   it('does not let a body field make an EMPLOYEE an admin', async () => {
     await loginEmployee();
     const res = await employee.agent
-      .post('/api/admin/employees')
+      .post('/api/v1/admin/employees')
       .set('X-CSRF-Token', employee.csrfToken)
       .send({ ...validCreate, role: 'ADMIN' });
     expect(res.status).toBe(403);
@@ -137,14 +139,14 @@ describe('who may reach /api/admin/employees', () => {
     expect(temp.res.status).toBe(200);
     expect(temp.res.body.staff.mustChangePassword).toBe(true);
 
-    const res = await temp.agent.get('/api/admin/employees');
+    const res = await temp.agent.get('/api/v1/admin/employees');
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
   });
 
   it('rejects a POST without a CSRF token', async () => {
     await loginAdmin();
-    const res = await admin.agent.post('/api/admin/employees').send(validCreate);
+    const res = await admin.agent.post('/api/v1/admin/employees').send(validCreate);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('CSRF_INVALID');
     expect(mocks.repo.createEmployee).not.toHaveBeenCalled();
@@ -152,9 +154,9 @@ describe('who may reach /api/admin/employees', () => {
 
   it('locks out an employee the moment they are deactivated', async () => {
     await loginEmployee();
-    expect((await employee.agent.get('/api/staff/me')).status).toBe(200);
+    expect((await employee.agent.get('/api/v1/staff/me')).status).toBe(200);
     mocks.staff.get('employee@ramz.test').active = false;
-    expect((await employee.agent.get('/api/staff/me')).status).toBe(401);
+    expect((await employee.agent.get('/api/v1/staff/me')).status).toBe(401);
   });
 });
 
@@ -162,7 +164,7 @@ describe('list and read', () => {
   it('lists employees without any password data', async () => {
     mocks.repo.listEmployees.mockResolvedValue([{ ...sara, _count: { tickets: 2 } }]);
     await loginAdmin();
-    const res = await admin.agent.get('/api/admin/employees');
+    const res = await admin.agent.get('/api/v1/admin/employees');
     expect(res.status).toBe(200);
     expect(res.body.employees[0].openTickets).toBe(2);
     expect(res.body.employees[0]).not.toHaveProperty('_count');
@@ -172,17 +174,17 @@ describe('list and read', () => {
   it('answers 404 for an unknown id and 400 for a malformed id', async () => {
     mocks.repo.findEmployeeById.mockResolvedValue(null);
     await loginAdmin();
-    expect((await admin.agent.get('/api/admin/employees/999')).status).toBe(404);
-    expect((await admin.agent.get('/api/admin/employees/abc')).status).toBe(400);
-    expect((await admin.agent.get('/api/admin/employees/-1')).status).toBe(400);
+    expect((await admin.agent.get('/api/v1/admin/employees/999')).status).toBe(404);
+    expect((await admin.agent.get('/api/v1/admin/employees/abc')).status).toBe(400);
+    expect((await admin.agent.get('/api/v1/admin/employees/-1')).status).toBe(400);
   });
 });
 
-describe('POST /api/admin/employees', () => {
+describe('POST /api/v1/admin/employees', () => {
   it('creates an employee and returns the one-time password exactly once', async () => {
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees')
+      .post('/api/v1/admin/employees')
       .set('X-CSRF-Token', admin.csrfToken)
       .send(validCreate);
 
@@ -212,7 +214,7 @@ describe('POST /api/admin/employees', () => {
   ])('rejects %s with 400 and saves nothing', async (_name, body) => {
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees')
+      .post('/api/v1/admin/employees')
       .set('X-CSRF-Token', admin.csrfToken)
       .send(body);
     expect(res.status).toBe(400);
@@ -224,7 +226,7 @@ describe('POST /api/admin/employees', () => {
     mocks.repo.createEmployee.mockRejectedValue(Object.assign(new Error('x'), { code: 'P2002' }));
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees')
+      .post('/api/v1/admin/employees')
       .set('X-CSRF-Token', admin.csrfToken)
       .send(validCreate);
     expect(res.status).toBe(409);
@@ -232,12 +234,12 @@ describe('POST /api/admin/employees', () => {
   });
 });
 
-describe('PATCH /api/admin/employees/:id', () => {
+describe('PATCH /api/v1/admin/employees/:id', () => {
   it('updates allowed fields', async () => {
     mocks.repo.updateEmployee.mockResolvedValue({ ...sara, fullName: 'Sara N', maxOpenTickets: 5 });
     await loginAdmin();
     const res = await admin.agent
-      .patch('/api/admin/employees/7')
+      .patch('/api/v1/admin/employees/7')
       .set('X-CSRF-Token', admin.csrfToken)
       .send({ fullName: 'Sara N', maxOpenTickets: 5 });
     expect(res.status).toBe(200);
@@ -255,7 +257,7 @@ describe('PATCH /api/admin/employees/:id', () => {
   ])('rejects %s with 400', async (_name, body) => {
     await loginAdmin();
     const res = await admin.agent
-      .patch('/api/admin/employees/7')
+      .patch('/api/v1/admin/employees/7')
       .set('X-CSRF-Token', admin.csrfToken)
       .send(body);
     expect(res.status).toBe(400);
@@ -268,7 +270,7 @@ describe('deactivate, activate, reset password', () => {
     mocks.repo.countOpenTickets.mockResolvedValue(2);
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees/7/deactivate')
+      .post('/api/v1/admin/employees/7/deactivate')
       .set('X-CSRF-Token', admin.csrfToken)
       .send({});
     expect(res.status).toBe(409);
@@ -279,7 +281,7 @@ describe('deactivate, activate, reset password', () => {
   it('deactivates an employee with no open tickets', async () => {
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees/7/deactivate')
+      .post('/api/v1/admin/employees/7/deactivate')
       .set('X-CSRF-Token', admin.csrfToken)
       .send({});
     expect(res.status).toBe(200);
@@ -295,7 +297,7 @@ describe('deactivate, activate, reset password', () => {
     });
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees/2/deactivate')
+      .post('/api/v1/admin/employees/2/deactivate')
       .set('X-CSRF-Token', admin.csrfToken)
       .send({});
     expect(res.status).toBe(403);
@@ -305,7 +307,7 @@ describe('deactivate, activate, reset password', () => {
   it('resets a password and returns a new one-time password', async () => {
     await loginAdmin();
     const res = await admin.agent
-      .post('/api/admin/employees/7/reset-password')
+      .post('/api/v1/admin/employees/7/reset-password')
       .set('X-CSRF-Token', admin.csrfToken)
       .send({});
     expect(res.status).toBe(200);

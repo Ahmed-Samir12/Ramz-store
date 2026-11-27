@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 
 // The frame shared by every page: skip link, header, main area, footer.
 export function Layout() {
@@ -26,7 +26,9 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="foot">
-        <div className="wrap">مكتبة الرمز الرقمية · الرياض</div>
+        <div className="wrap">
+          مكتبة الرمز الرقمية · الرياض · <Link to="/staff/login">دخول الموظفين</Link>
+        </div>
       </footer>
     </>
   );

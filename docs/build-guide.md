@@ -750,11 +750,11 @@ export function riyalsToHalalas(input) {
 }
 ```
 
-3. `formSchema` editor: a `<textarea>` with JSON. Validate it with a Zod schema:
+3. `formSchema` editor: the guide first described a `<textarea>` with JSON; it is now a visual builder (ADR-024) that produces the same JSON. The server validates it with a Zod schema:
    - at most 20 fields; each has `name` matching `/^[a-z][a-z0-9_]{0,30}$/` and unique, `label` (Arabic, 1 to 80 chars), `type` in `text|number|select|date|checkbox`, `required` boolean;
    - `number` needs `min` and `max`; `select` needs 2 to 20 `options`; `text` has `maxLength` (default and maximum 300).
 4. **Credential guard.** Reject any field whose label or name matches a deny-list such as `/كلمة\s*(المرور|السر)|رمز\s*التحقق|password|otp|pin|نفاذ|أبشر|قوى/i`. The platform must never collect government credentials (ADR-013). Explain the rule in the error message.
-5. Show a live preview below the editor by rendering the same `<DynamicForm>` component used in T2.3.
+5. Show a live preview next to the editor. (ADR-024: `DynamicForm` does not exist yet, so the preview is its own small drawing; share the component when T2.3 is built.)
 6. Write an `audit_log` row for every change.
 
 **Security:** validate on the server even though the form is admin-only; limit JSON size (`z.string().max(8000)`) before parsing; `JSON.parse` inside `try/catch` and report a friendly error.
@@ -785,11 +785,12 @@ export function normalizeSaudiMobile(input) {
 Convert Arabic-Indic digits (`٠-٩`) to Latin first. Test all of these inputs.
 
 2. `buildDetailsSchema(formSchema)` returns a Zod object built from the field list. Make it `.strict()` so unknown fields are rejected. Trim text, enforce `maxLength`, number ranges, select options, and booleans for checkboxes.
-3. Customer fields: `fullName` (2 to 80), `phone` (must normalize with `normalizeSaudiMobile`), `email` (`z.email().max(254)`, lowercased).
-4. The booking page (`/s/:slug/book`) loads `GET /api/services/:slug`, renders `<DynamicForm>` from the `formSchema` plus the branch step (T2.4) on one page, and submits `POST /api/bookings` with `api.post`. The server validates everything again.
-5. Print a visible notice above the form: never enter any password or verification code for Absher, Qiwa, Nafath or any government platform.
-6. Keep the form values in React state so nothing is lost on an error, and map `VALIDATION_ERROR` details to the field messages. Never put customer data in the URL.
-7. Render each field with the right input type and `maxlength`. Add `autocomplete` hints (`name`, `tel`, `email`).
+3. `quantity` (ADR-024): a PER_UNIT service has exactly one form field named `quantity` (a required number, min 1) and its answer becomes `ticket.quantity`; FIXED and MONTHLY always have quantity 1. The server computes `total = unit price x quantity` with integers (`totalHalalas`), never from a browser value, and answers 400 if it does not fit the 32-bit total. Snapshot the field definitions in `details` (a required checkbox must be ticked).
+4. Customer fields: `fullName` (2 to 80), `phone` (must normalize with `normalizeSaudiMobile`), `email` (`z.email().max(254)`, lowercased).
+5. The booking page (`/s/:slug/book`) loads `GET /api/services/:slug`, renders `<DynamicForm>` from the `formSchema` plus the branch step (T2.4) on one page, and submits `POST /api/bookings` with `api.post`. The server validates everything again.
+6. Print a visible notice above the form: never enter any password or verification code for Absher, Qiwa, Nafath or any government platform.
+7. Keep the form values in React state so nothing is lost on an error, and map `VALIDATION_ERROR` details to the field messages. Never put customer data in the URL.
+8. Render each field with the right input type and `maxlength`. Add `autocomplete` hints (`name`, `tel`, `email`).
 
 **Security:** the server never trusts the browser's `maxlength`; the `details` JSON stored in the ticket is the validated output of Zod, never `req.body`; keep a maximum total size of the details object.
 **Tests:** a field not in the form is rejected; out-of-range numbers and unknown select options are rejected; phone variants normalize; Arabic digits work; a 10,000 character text is rejected.

@@ -1,7 +1,21 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.jsx';
+import { fakeApi } from './test/fakeApi.js';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const CATALOG = {
+  categories: [
+    {
+      slug: 'student',
+      nameAr: 'الخدمات الطلابية',
+      serviceGroups: [{ slug: 'g', nameAr: 'مجموعة', services: [{ slug: 'a' }, { slug: 'b' }] }],
+    },
+    { slug: 'business', nameAr: 'خدمات الأعمال', serviceGroups: [] },
+  ],
+};
 
 function renderAt(path) {
   return render(
@@ -12,12 +26,27 @@ function renderAt(path) {
 }
 
 describe('App', () => {
-  it('shows the home page with the four service categories', () => {
+  it('shows the home page with the categories from the API', async () => {
+    fakeApi({ 'GET /catalog': CATALOG });
     renderAt('/');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('احجز خدمتك إلكترونياً');
-    const list = screen.getByRole('list', { name: 'فئات الخدمات' });
-    expect(list.querySelectorAll('li')).toHaveLength(4);
-    expect(screen.getByRole('heading', { name: 'الخدمات الطلابية' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('جارٍ التحميل');
+    const list = await screen.findByRole('list', { name: 'فئات الخدمات' });
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'الخدمات الطلابية' })).toHaveAttribute(
+      'href',
+      '/c/student',
+    );
+    expect(screen.getByText('2 خدمة')).toBeInTheDocument();
+  });
+
+  it('shows an error with a retry button when the catalog cannot be loaded', async () => {
+    fakeApi({
+      'GET /catalog': [500, { error: { code: 'INTERNAL', message: 'حدث خطأ في الخادم' } }],
+    });
+    renderAt('/');
+    expect(await screen.findByRole('alert')).toHaveTextContent('حدث خطأ في الخادم');
+    expect(screen.getByRole('button', { name: 'إعادة المحاولة' })).toBeInTheDocument();
   });
 
   it('shows an Arabic not-found page with a way back home', () => {
@@ -30,6 +59,7 @@ describe('App', () => {
   });
 
   it('has landmarks and a skip link for keyboard and screen reader users', () => {
+    fakeApi({ 'GET /catalog': CATALOG });
     renderAt('/');
     expect(screen.getByRole('link', { name: 'تخطَّ إلى المحتوى' })).toHaveAttribute(
       'href',
@@ -46,8 +76,9 @@ describe('App', () => {
     expect(document.title).toBe('الصفحة غير موجودة | مكتبة الرمز الرقمية');
   });
 
-  it('does not offer the booking button yet (it is disabled until M2)', () => {
+  it('the hero button jumps to the categories (a link, not a dead button)', () => {
+    fakeApi({ 'GET /catalog': CATALOG });
     renderAt('/');
-    expect(screen.getByRole('button', { name: /ابدأ الحجز/ })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'ابدأ الحجز' })).toHaveAttribute('href', '#categories');
   });
 });

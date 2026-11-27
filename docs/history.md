@@ -27,3 +27,28 @@
   for service groups and pricing models; sample data only until OD-13 is answered.
 
 - **2026-11-22 (T1.6 – admin employee management):** Added `/api/admin/employees` (list, read, create, edit, activate, deactivate, reset password), guarded by `requireStaff`, `requirePasswordChanged`, `requireAdmin`. Server-generated one-time passwords (differs from the build guide, which had the admin type it); admin accounts CLI-only (ADR-022). Added `POST /api/staff/change-password`, `requirePasswordChanged`, `Employee.passwordChangedAt` (a change or reset invalidates older sessions) and the `audit_log` table. Split the auth repository into `findStaffForLogin` (returns the hash) and `findStaffForSession` (never does). Deactivation and branch changes are refused while the employee has open tickets.
+
+## 2026-11-26: M2 T2.1 and T2.2
+
+- Mounted the public catalog router; added admin CRUD with a formSchema validator and the no-credentials guard.
+- Client: public pages, staff login and change-password, admin screens, form preview.
+- Fixed: employee ids above int4 returned 500, now 400.
+- Decisions: ADR-023 (the file was written later, with the catalog split). Verified: 231 server tests (real Postgres and Redis), 35 client tests.
+
+## 2026-11-27: catalog split (ADR-023)
+
+- `modules/catalog/` is now the public, read-only module; the admin code moved to `modules/catalog-admin/` (mounted at `/api/v1/admin`). `form-schema.js` moved to `src/shared/`. Neither catalog module may import the other (ESLint rule plus `test/module-boundaries.test.js`).
+- Simplified: the generic `crud()`, `crudService()` and route/controller factories were replaced by plain functions per table; the repository lists its `select` and `data` fields by hand; the admin guards are one `router.use` and a table test proves all 16 admin routes.
+- Kept (your decision): `lockBranch` (`FOR UPDATE`) in branch deactivation. Found: it does not stop a concurrent employee create, because `employees.service` reads the branch without `FOR SHARE`; the TODO is in ADR-023.
+- Found: the employees router's own copy of the guards masks a missing guard in catalog-admin; the guard test mocks that router out.
+- API prefix stays `/api/v1`. The 25 `404` failures and the `X-CSRF-Token undefined` failure did not reproduce on the current tree: the full server suite passed before the change (231 tests).
+- Verified: 377 server tests (27 files, real Postgres and Redis), 35 client tests, lint, `prettier --check` and the client build.
+
+## 2026-11-27 (later): visual form builder (ADR-024)
+
+- The service editor no longer has a JSON textarea. Admins add, remove, reorder and edit fields (text, number, select, date, checkbox) with a live preview. The API and the JSON shape did not change; no migration.
+- Field names are generated once (`f` + 6 random characters from `crypto.getRandomValues`) and never change. The server now refuses a type change for a name that already exists (`field_type_changed`). It cannot see a rename (documented limit).
+- `quantity` is a system field: PER_UNIT services must have exactly one (number, required, min 1); FIXED and MONTHLY may not use the name. `price x maximum quantity` must fit the 32-bit ticket total (`total_exceeds_limit`). The rules run on update only when the model, price or form is touched.
+- `updateService` takes `SELECT ... FOR UPDATE` on the service row. A test with two parallel edits fails without it and passes with it.
+- Forms the builder cannot show are displayed read-only and left unchanged unless the admin starts a new form.
+- Recorded for T2.3/T2.5: server-computed totals, ticket field snapshots, a required checkbox means ticked.

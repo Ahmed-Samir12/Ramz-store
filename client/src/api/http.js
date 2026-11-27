@@ -2,7 +2,7 @@ import { ApiError } from './ApiError.js';
 
 // How the React app talks to the server:  api.get('/catalog'),  api.post('/bookings', { ... })
 //  - Cookies are sent automatically (same site). Nothing is stored in the browser by us.
-//  - Every POST, PUT, PATCH and DELETE needs a CSRF token. It is fetched once from /api/csrf,
+//  - Every POST, PUT, PATCH and DELETE needs a CSRF token. It is fetched once from /api/v1/csrf,
 //    kept in memory, and sent in the X-CSRF-Token header. If the server rejects it
 //    (for example the session expired) we get a new one and try once more.
 //  - A failed call throws an ApiError with an Arabic message you can show to the user.
@@ -20,7 +20,7 @@ async function send(method, path, body, extraHeaders = {}) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`/api/v1${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -82,6 +82,16 @@ export const api = {
   patch: (path, body = {}) => request('PATCH', path, body),
   delete: (path) => request('DELETE', path),
 };
+
+// Login and change-password answer with a NEW token (the session id changed, so the old one is dead).
+export function setCsrfToken(token) {
+  csrfToken = token ?? null;
+}
+
+// After logout: the next POST fetches a token for the new, anonymous session.
+export function clearCsrfToken() {
+  csrfToken = null;
+}
 
 // For tests: forget the saved token.
 export function forgetCsrfToken() {
