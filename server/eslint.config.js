@@ -18,5 +18,41 @@ export default [
       ],
     },
   },
+  // Module boundary (ADR-023): the public catalog and the admin catalog never import each other.
+  // Shared code goes in src/shared/. test/module-boundaries.test.js repeats this check (it also sees import()).
+  {
+    files: ['src/modules/catalog/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/catalog-admin', '**/catalog-admin/**'],
+              message:
+                'catalog (public) must not import catalog-admin. Move shared code to src/shared/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/catalog-admin/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/modules/catalog', '**/modules/catalog/**', '../catalog', '../catalog/**'],
+              message:
+                'catalog-admin must not import catalog (public). Move shared code to src/shared/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ];
