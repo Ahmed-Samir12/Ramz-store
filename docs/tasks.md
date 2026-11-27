@@ -32,8 +32,8 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 ## M2: Catalog and booking
 
-- [x] T2.1 React pages for home, category and service, fed by `GET /api/catalog` and related endpoints.
-- [x] T2.2 Admin CRUD for categories, services and branches, including the `form_schema` editor with validation.
+- [x] T2.1 React pages for home, category and service, fed by `GET /api/v1/catalog` and related endpoints. Server code: `modules/catalog/` (public, read-only, ADR-023).
+- [x] T2.2 Admin CRUD for categories, service groups, services and branches, including the `form_schema` editor with validation. Server code: `modules/catalog-admin/` (ADMIN only, audited, ADR-023); the module split and the import rule between the two are in ADR-023.
 - [ ] T2.3 Dynamic booking form (a React component driven by the service form definition), validated on the server from the same schema. No credential fields, warning text, free-text length caps, required email.
 - [ ] T2.4 Branch selection step showing only active branches.
 - [ ] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row.

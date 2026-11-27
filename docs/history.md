@@ -33,4 +33,13 @@
 - Mounted the public catalog router; added admin CRUD with a formSchema validator and the no-credentials guard.
 - Client: public pages, staff login and change-password, admin screens, form preview.
 - Fixed: employee ids above int4 returned 500, now 400.
-- Decisions: ADR-0023. Verified: 231 server tests (real Postgres and Redis), 35 client tests.
+- Decisions: ADR-023 (the file was written later, with the catalog split). Verified: 231 server tests (real Postgres and Redis), 35 client tests.
+
+## 2026-11-27: catalog split (ADR-023)
+
+- `modules/catalog/` is now the public, read-only module; the admin code moved to `modules/catalog-admin/` (mounted at `/api/v1/admin`). `form-schema.js` moved to `src/shared/`. Neither catalog module may import the other (ESLint rule plus `test/module-boundaries.test.js`).
+- Simplified: the generic `crud()`, `crudService()` and route/controller factories were replaced by plain functions per table; the repository lists its `select` and `data` fields by hand; the admin guards are one `router.use` and a table test proves all 16 admin routes.
+- Kept (your decision): `lockBranch` (`FOR UPDATE`) in branch deactivation. Found: it does not stop a concurrent employee create, because `employees.service` reads the branch without `FOR SHARE`; the TODO is in ADR-023.
+- Found: the employees router's own copy of the guards masks a missing guard in catalog-admin; the guard test mocks that router out.
+- API prefix stays `/api/v1`. The 25 `404` failures and the `X-CSRF-Token undefined` failure did not reproduce on the current tree: the full server suite passed before the change (231 tests).
+- Verified: 377 server tests (27 files, real Postgres and Redis), 35 client tests, lint, `prettier --check` and the client build.
