@@ -35,6 +35,7 @@ const ISSUE_MESSAGES = {
   too_many_answers: 'عدد الإجابات أكبر من المسموح.',
   request_rejected: 'تعذّر قبول الطلب. حدّث الصفحة وحاول مرة أخرى.',
   details_too_large: 'حجم بيانات النموذج كبير جداً.',
+  invalid_ticket_code: 'رقم الطلب غير صحيح. مثال: RZ-ABCD2345',
 };
 
 // Errors that are not about one field (409 and similar). The `code` comes from the server.
@@ -49,6 +50,7 @@ const CODE_MESSAGES = {
     'لديك عدة طلبات غير مدفوعة بهذا الرقم. أكمل دفعها أو انتظر 30 دقيقة ثم حاول مرة أخرى.',
   TOO_MANY_REQUESTS: 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.',
   TICKET_CODE_UNAVAILABLE: 'تعذّر إنشاء رقم الطلب الآن. حاول مرة أخرى بعد قليل.',
+  TICKET_NOT_FOUND: 'لم نجد طلباً بهذه البيانات. تأكد من رقم الطلب ورقم الجوال ثم حاول مرة أخرى.',
 };
 
 export function describeIssue(issue) {

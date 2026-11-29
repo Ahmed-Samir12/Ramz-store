@@ -19,6 +19,7 @@ export function Layout() {
             <NavLink to="/" end>
               الرئيسية
             </NavLink>
+            <NavLink to="/track">تتبع طلبك</NavLink>
           </nav>
         </div>
       </header>

@@ -73,3 +73,10 @@
 - Added the per-phone limit (5 unpaid tickets in 30 minutes, HTTP 429 `TOO_MANY_UNPAID_TICKETS`), a soft limit. Numbers live in `booking.policy.js`.
 - Deviations from the build guide: the honeypot answers 400 instead of a fake success (kept from T2.3); the per-phone limit is 429 instead of 409.
 - No migration. Tests: runner (fake clock), expiry (real Postgres, including concurrent sweepers and the pay-versus-expire race), anti-abuse over HTTP.
+
+## 2026-11-29: T2.7 ticket tracking
+
+- Added `modules/tracking/` (schemas, repository, service, per-code throttle, routes) and the `/track` page. One query on code AND phone; the view is a hand-written whitelist (service, branch, status, times; `expiresAt` only while unpaid). No customer data, price, answers or employee.
+- Limits count failures only: `createLimiter` got a `skipSuccessfulRequests` option (IP, 10 per 15 minutes); the per-code counter reuses the login throttle store (reserve before lookup, reset on success, HMAC keys, fixed window).
+- `publicCode` added to the log redaction list. Client: `lib/ticketStatus.js` (Arabic label for every status, refund sentence, times), `formatDateTime` (Riyadh time), nav link and a "track your ticket" button on the booking success screen.
+- Deviations from the build guide: failures-only counting; 400 for malformed input and 404 for no match. No migration.

@@ -120,9 +120,16 @@ function BookingForm({ service, branches }) {
           {created.publicCode}
         </p>
 
-        <Link to="/" className="btn btn--gold">
-          العودة للرئيسية
-        </Link>
+        <p className="muted">لمعرفة حالة طلبك لاحقاً، استخدم رقم الطلب مع رقم جوالك.</p>
+
+        <div className="actions booking-success__actions">
+          <Link to="/track" className="btn btn--gold">
+            تتبع طلبك
+          </Link>
+          <Link to="/" className="btn btn--ghost">
+            العودة للرئيسية
+          </Link>
+        </div>
       </section>
     );
   }

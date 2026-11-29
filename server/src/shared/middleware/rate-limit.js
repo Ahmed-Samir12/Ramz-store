@@ -8,12 +8,16 @@ import { TooManyRequestsError } from '../errors.js';
 //   createLimiter({ name: 'login', windowMs: 15 * 60 * 1000, limit: 10 })
 // Counters are kept in Redis so they survive restarts. (Tests use memory instead.)
 // Note: all customers in one office share one IP, so keep limits generous.
-export function createLimiter({ name, windowMs, limit }, useRedis = !config.isTest) {
+export function createLimiter(
+  { name, windowMs, limit, skipSuccessfulRequests = false },
+  useRedis = !config.isTest,
+) {
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skipSuccessfulRequests,
     store: useRedis
       ? new RedisStore({
           prefix: `rz:rl:${name}:`,
