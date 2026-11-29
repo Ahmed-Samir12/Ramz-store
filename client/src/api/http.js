@@ -61,23 +61,27 @@ async function getCsrfToken(forceNew = false) {
   return csrfToken;
 }
 
-async function request(method, path, body, isRetry = false) {
+// `extraHeaders` is for headers that belong to one call, for example the booking's Idempotency-Key.
+async function request(method, path, body, extraHeaders = {}, isRetry = false) {
   const changesData = method !== 'GET' && method !== 'HEAD';
-  const headers = changesData ? { 'X-CSRF-Token': await getCsrfToken() } : {};
+  const headers = {
+    ...extraHeaders,
+    ...(changesData ? { 'X-CSRF-Token': await getCsrfToken() } : {}),
+  };
 
   const { res, data } = await send(method, path, body, headers);
   if (res.ok) return data;
 
   if (changesData && !isRetry && res.status === 403 && data?.error?.code === 'CSRF_INVALID') {
     await getCsrfToken(true);
-    return request(method, path, body, true);
+    return request(method, path, body, extraHeaders, true);
   }
   throw toApiError(res, data);
 }
 
 export const api = {
   get: (path) => request('GET', path),
-  post: (path, body = {}) => request('POST', path, body),
+  post: (path, body = {}, headers) => request('POST', path, body, headers),
   put: (path, body = {}) => request('PUT', path, body),
   patch: (path, body = {}) => request('PATCH', path, body),
   delete: (path) => request('DELETE', path),

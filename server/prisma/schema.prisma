@@ -202,6 +202,10 @@ model Ticket {
   quantity               Int                 @default(1)
   priceUnitLabelSnapshot String?             @map("price_unit_label_snapshot")
 
+  // Public booking idempotency (T2.3): one key per form submission, plus a hash of the normalized request.
+  idempotencyKey     String? @unique @map("idempotency_key") @db.Uuid
+  requestFingerprint String? @map("request_fingerprint")
+
   periodStartAt DateTime? @map("period_start_at") @db.Timestamptz(3)
   periodEndAt   DateTime? @map("period_end_at") @db.Timestamptz(3)
 

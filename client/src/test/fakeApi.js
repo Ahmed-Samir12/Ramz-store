@@ -15,7 +15,7 @@ export function fakeApi(routes = {}) {
       const method = options.method ?? 'GET';
       const path = String(url).replace(/^\/api\/v1/, '');
       const body = options.body ? JSON.parse(options.body) : undefined;
-      if (path !== '/csrf') calls.push({ method, path, body });
+      if (path !== '/csrf') calls.push({ method, path, body, headers: options.headers ?? {} });
 
       let answer = path === '/csrf' ? { csrfToken: 'test-token' } : routes[`${method} ${path}`];
       if (typeof answer === 'function') answer = answer(path, body);

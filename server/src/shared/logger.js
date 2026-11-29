@@ -24,6 +24,18 @@ const redactPaths = [
   '*.secret',
   '*.secret_token',
   '*.details',
+  // camelCase names used by the booking flow (T2.3): customer data and the form answers.
+  'fullName',
+  'customerName',
+  'customerPhone',
+  'customerEmail',
+  'details',
+  'idempotencyKey',
+  '*.fullName',
+  '*.customerName',
+  '*.customerPhone',
+  '*.customerEmail',
+  '*.idempotencyKey',
 ];
 
 // Prisma error messages repeat the request data (for example a phone number),

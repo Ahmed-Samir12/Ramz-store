@@ -52,3 +52,17 @@
 - `updateService` takes `SELECT ... FOR UPDATE` on the service row. A test with two parallel edits fails without it and passes with it.
 - Forms the builder cannot show are displayed read-only and left unchanged unless the admin starts a new form.
 - Recorded for T2.3/T2.5: server-computed totals, ticket field snapshots, a required checkbox means ticked.
+
+## 2026-11-28: T2.3–T2.6 booking implementation
+
+- Added public booking-options and booking-creation endpoints under `/api/v1`.
+- Customer information remains in ticket snapshots. No Customer model or table was introduced.
+- Booking form values are validated against the service's stored form schema.
+- Ticket details store compact field-definition snapshots and validated customer answers.
+- Pricing is calculated on the server using integer halalas and the ADR-024 quantity rules.
+- Ticket creation and the `ticket_created` event are transactional.
+- Service, group, category and branch rows are locked while a booking is created, coordinating with catalog deactivation.
+- Added an IP rate limit, a honeypot and a per-phone unpaid-ticket limit.
+- Added Saudi mobile normalization, including Arabic-Indic digits.
+- ADR-025 proposes database-backed booking idempotency. No migration has been applied.
+- Verification: pending implementation test results.

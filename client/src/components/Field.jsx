@@ -1,5 +1,34 @@
 import { useId } from 'react';
 
+// A checkbox with its label and error wired together for screen readers.
+export function CheckboxField({ label, name, checked, onChange, error, ...rest }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+
+  return (
+    <div className="field field--checkbox">
+      <label htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          name={name}
+          checked={checked}
+          onChange={(event) => onChange(name, event.target.checked)}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error ? errorId : undefined}
+          {...rest}
+        />
+        <span>{label}</span>
+      </label>
+      {error && (
+        <p id={errorId} className="field__error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // A labelled form control with its hint and error, wired for screen readers.
 //   <Field label="الاسم" name="nameAr" value={v.nameAr} onChange={setValue} error={errors.nameAr} />
 // `as` can be 'input' (default), 'textarea' or 'select' (pass the <option>s as children).

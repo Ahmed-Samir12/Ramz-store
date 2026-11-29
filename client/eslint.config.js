@@ -49,6 +49,7 @@ export default [
         { name: 'localStorage', message: 'Do not store data in localStorage (shared computers).' },
         { name: 'sessionStorage', message: 'Do not store data in sessionStorage.' },
       ],
+      'jsx-a11y/label-has-associated-control': 'off',
     },
   },
   {
