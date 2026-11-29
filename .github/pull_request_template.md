@@ -10,4 +10,4 @@
 - [ ] Ownership / branch checks are enforced in the service or repository, not only in the route
 - [ ] No secrets, personal data or unescaped Pug output added
 - [ ] **Did a decision change?** If yes, add or update an ADR in `docs/adr/` and mark the old one superseded
-- [ ] `docs/tasks.md` updated (task status) and `docs/open-decisions.md` if a question was answered
+- [ ] `docs/tasks.md` updated (task status)

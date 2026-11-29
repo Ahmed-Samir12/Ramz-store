@@ -28,6 +28,9 @@ const ISSUE_MESSAGES = {
   field_type_changed: 'لا يمكن تغيير نوع حقل محفوظ. احذفه وأضف حقلاً جديداً.',
   credential_field_not_allowed:
     'لا يُسمح بحقول تطلب كلمات مرور أو رموز تحقق أو بيانات دخول (أبشر، نفاذ، قوى). المنصة لا تجمع هذه البيانات أبداً.',
+  invalid_saudi_mobile: 'أدخل رقم جوال سعودي صحيحاً.',
+  invalid_branch: 'الفرع المختار غير متاح. اختر فرعاً آخر.',
+  details_too_large: 'حجم بيانات النموذج كبير جداً.',
 };
 
 // Errors that are not about one field (409 and similar). The `code` comes from the server.
@@ -36,6 +39,8 @@ const CODE_MESSAGES = {
   BRANCH_HAS_ACTIVE_EMPLOYEES: 'لا يمكن إيقاف الفرع وفيه موظفون نشطون. انقلهم أو أوقفهم أولاً.',
   BRANCH_HAS_OPEN_TICKETS: 'لا يمكن إيقاف الفرع وفيه طلبات مدفوعة لم تكتمل بعد.',
   VALIDATION_ERROR: 'تحقق من الحقول المُشار إليها ثم حاول مرة أخرى.',
+  BOOKING_LIMIT_REACHED:
+    'لديك طلبات غير مدفوعة كثيرة. يرجى إكمال الطلبات السابقة أو المحاولة لاحقاً.',
 };
 
 export function describeIssue(issue) {

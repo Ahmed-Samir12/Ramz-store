@@ -20,6 +20,7 @@ import { staffRouter } from './modules/auth/auth.routes.js';
 import { employeesAdminRouter } from './modules/employees/employees.routes.js';
 import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes.js';
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
+import { bookingRouter } from './modules/booking/booking.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -77,6 +78,7 @@ export function createApp({
   app.use('/api/v1', staffRouter(useRedis));
 
   app.use('/api/v1', catalogRouter);
+  app.use('/api/v1', bookingRouter(useRedis));
 
   app.use('/api/v1/admin', employeesAdminRouter);
   app.use('/api/v1/admin', catalogAdminRouter);
