@@ -116,3 +116,60 @@ export async function findByIdempotencyKey(key, db = prisma) {
 
   return rows[0] ?? null;
 }
+
+// How many UNPAID tickets this phone number created inside the window (the database clock decides "now").
+// Uses the partial index tickets_unpaid_created_idx: only recent unpaid tickets are read, and the expiry job keeps
+// that set small.
+export async function countRecentUnpaidByPhone(phone, windowMinutes, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT count(*)::int AS count
+    FROM tickets
+    WHERE status = 'UNPAID'::"TicketStatus"
+      AND customer_phone = ${phone}
+      AND created_at > now() - (${windowMinutes}::int * interval '1 minute')
+  `;
+
+  return rows[0].count;
+}
+
+// Cancels UNPAID tickets older than the window, in ONE statement so it is atomic:
+//   1. the tickets become CANCELLED (the status check is repeated by the UPDATE, so a ticket that was just paid is
+//      never cancelled: the payment code uses the same "WHERE status = 'UNPAID'" rule and exactly one of the two wins),
+//   2. their PENDING payments become FAILED (T3.6),
+//   3. one `ticket_expired` event per ticket (actor SYSTEM).
+// FOR UPDATE SKIP LOCKED: two app instances running this at once never cancel the same ticket twice and never wait
+// for each other. Returns how many tickets were cancelled.
+export async function cancelExpiredUnpaid({ windowMinutes, batchSize }, db = prisma) {
+  const rows = await db.$queryRaw`
+    WITH expired AS (
+      UPDATE tickets
+      SET status = 'CANCELLED'::"TicketStatus"
+      WHERE id IN (
+        SELECT id
+        FROM tickets
+        WHERE status = 'UNPAID'::"TicketStatus"
+          AND created_at < now() - (${windowMinutes}::int * interval '1 minute')
+        ORDER BY created_at
+        LIMIT ${batchSize}::int
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id
+    ),
+    failed_payments AS (
+      UPDATE payments
+      SET status = 'FAILED'::"PaymentStatus"
+      WHERE ticket_id IN (SELECT id FROM expired)
+        AND status = 'PENDING'::"PaymentStatus"
+      RETURNING id
+    ),
+    events AS (
+      INSERT INTO ticket_events (ticket_id, type, actor_type, data)
+      SELECT id, 'ticket_expired', 'SYSTEM', jsonb_build_object('afterMinutes', ${windowMinutes}::int)
+      FROM expired
+      RETURNING id
+    )
+    SELECT (SELECT count(*) FROM expired)::int AS cancelled
+  `;
+
+  return rows[0].cancelled;
+}

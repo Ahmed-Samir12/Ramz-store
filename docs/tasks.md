@@ -34,10 +34,10 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 - [x] T2.1 React pages for home, category and service, fed by `GET /api/v1/catalog` and related endpoints. Server code: `modules/catalog/` (public, read-only, ADR-023).
 - [x] T2.2 Admin CRUD for categories, service groups, services and branches, including the `form_schema` editor with validation. Server code: `modules/catalog-admin/` (ADMIN only, audited, ADR-023); the module split and the import rule between the two are in ADR-023. The customer form is edited with a visual builder (no JSON textarea), field names are stable, and PER_UNIT services have a locked `quantity` field (ADR-024).
-- [ ] T2.3 Dynamic booking form (a React component driven by the service form definition), validated on the server from the same schema. No credential fields, warning text, free-text length caps, required email. Must follow the T2.3/T2.5 requirements recorded in ADR-024 (server-computed totals, `quantity` rules, a required checkbox must be ticked).
-- [ ] T2.4 Branch selection step showing only active branches.
-- [ ] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row. Also (ADR-024): the total is `unit price x quantity` computed on the server, and the form field definitions are snapshotted in `tickets.details`; the ticket viewer uses the snapshot.
-- [ ] T2.6 Booking anti-abuse: rate limits, honeypot field, automatic cancellation of unpaid tickets after 30 minutes.
+- [x] T2.3 Dynamic booking form (a React component driven by the service form definition), validated on the server from the same schema. No credential fields, warning text, free-text length caps, required email. Must follow the T2.3/T2.5 requirements recorded in ADR-024 (server-computed totals, `quantity` rules, a required checkbox must be ticked).
+- [x] T2.4 Branch selection step showing only active branches.
+- [x] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row. Also (ADR-024): the total is `unit price x quantity` computed on the server, and the form field definitions are snapshotted in `tickets.details`; the ticket viewer uses the snapshot.
+- [x] T2.6 Booking anti-abuse ... (done 2026-11-29): per-IP limit 20/hour, honeypot (400, nothing saved), per-phone limit 5 unpaid per 30 minutes (429 TOO_MANY_UNPAID_TICKETS), job runner `src/jobs/runner.js`, expiry job every minute (`booking/expiry.job.js`) that cancels, fails PENDING payments and writes `ticket_expired`.
 - [ ] T2.7 Ticket tracking page by code plus phone, rate limited.
 
 ## M3: Payments
