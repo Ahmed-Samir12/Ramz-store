@@ -6,6 +6,12 @@ import { totalHalalas } from '../../shared/money.js';
 import { normalizeSaudiMobile } from '../../shared/phone.js';
 import * as repo from './booking.repository.js';
 import {
+  EXPIRY_BATCH_SIZE,
+  EXPIRY_MAX_BATCHES_PER_RUN,
+  MAX_UNPAID_PER_PHONE,
+  UNPAID_TTL_MINUTES,
+} from './booking.policy.js';
+import {
   buildDetailsSchema,
   buildTicketDetails,
   tryParseStoredBookingForm,
@@ -177,6 +183,20 @@ export async function createBooking(input, idempotencyKey) {
   const parsed = parseSubmittedDetails(form, input.details);
   const pricing = calculatePricing(service, parsed.values);
 
+  // Anti-abuse (T2.6): one phone number cannot hold more than a few unpaid tickets at once. It runs after the replay
+  // check (a retry of a finished booking is never blocked) and before any lock. It is a soft limit: two requests
+  // arriving at the same instant can both pass, so the count can briefly exceed the maximum by the number of parallel
+  // requests. The per-IP limiter bounds that.
+  const unpaid = await repo.countRecentUnpaidByPhone(customerPhone, UNPAID_TTL_MINUTES);
+
+  if (unpaid >= MAX_UNPAID_PER_PHONE) {
+    throw new AppError('Too many unpaid tickets for this phone number', {
+      status: 429,
+      code: 'TOO_MANY_UNPAID_TICKETS',
+      expose: true,
+    });
+  }
+
   const result = await runInTransaction(async (tx) => {
     // The only lock: the branch row, FOR SHARE (ADR-023). Everything else is a plain read or the insert.
     const branch = await repo.lockActiveBranch(input.branchId, tx);
@@ -252,4 +272,24 @@ export async function createBooking(input, idempotencyKey) {
   });
 
   return result.created ? result : replay(result.existing, fingerprint);
+}
+
+// The expiry job's work: cancel UNPAID tickets older than UNPAID_TTL_MINUTES. Returns how many were cancelled.
+// After an outage there can be a backlog: keep going in batches, but stop after a fixed number so one run is bounded.
+export async function expireUnpaidTickets() {
+  let total = 0;
+
+  for (let batch = 0; batch < EXPIRY_MAX_BATCHES_PER_RUN; batch += 1) {
+    const cancelled = await repo.cancelExpiredUnpaid({
+      windowMinutes: UNPAID_TTL_MINUTES,
+      batchSize: EXPIRY_BATCH_SIZE,
+    });
+
+    total += cancelled;
+    if (cancelled < EXPIRY_BATCH_SIZE) break;
+  }
+
+  if (total > 0) logger.info({ cancelled: total }, 'unpaid tickets expired');
+
+  return total;
 }

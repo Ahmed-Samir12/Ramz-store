@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { prisma } from './database/prisma.js';
 import { redis } from './database/redis.js';
 import { logger } from './shared/logger.js';
+import { startExpiryJob } from './modules/booking/expiry.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -23,15 +24,22 @@ if (config.isProduction && config.trustProxy === 0) {
 const server = createApp().listen(config.port, () => {
   logger.info({ port: config.port, env: config.env }, 'server listening');
 });
+
+// Background jobs. Each returns a function that stops it. Add the next job (T3.5, T4.9, ...) to this list.
+const stopJobs = [startExpiryJob()];
+
 server.headersTimeout = 15_000; // protects against very slow clients
 server.requestTimeout = 30_000;
 
 // Stops cleanly: finish running requests, close the connections, then exit.
 let stopping = false;
+
 async function shutdown(reason, exitCode) {
   if (stopping) return;
   stopping = true;
   logger.info({ reason }, 'shutting down');
+
+  for (const stop of stopJobs) stop(); // no new job runs while we shut down
 
   setTimeout(() => process.exit(1), 10_000).unref(); // give up after 10 seconds
 

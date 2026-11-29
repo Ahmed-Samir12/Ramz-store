@@ -66,3 +66,10 @@
 - Added Saudi mobile normalization, including Arabic-Indic digits.
 - ADR-025 proposes database-backed booking idempotency. No migration has been applied.
 - Verification: pending implementation test results.
+
+## 2026-11-29: T2.6 anti-abuse and unpaid ticket expiry
+
+- Added the job runner (`src/jobs/runner.js`: no overlap, survives errors, stopped on shutdown) and the expiry job (every minute, one atomic statement, `FOR UPDATE SKIP LOCKED`, batches of 500). Cancelled tickets get a `ticket_expired` event (SYSTEM) and their PENDING payments become FAILED.
+- Added the per-phone limit (5 unpaid tickets in 30 minutes, HTTP 429 `TOO_MANY_UNPAID_TICKETS`), a soft limit. Numbers live in `booking.policy.js`.
+- Deviations from the build guide: the honeypot answers 400 instead of a fake success (kept from T2.3); the per-phone limit is 429 instead of 409.
+- No migration. Tests: runner (fake clock), expiry (real Postgres, including concurrent sweepers and the pay-versus-expire race), anti-abuse over HTTP.
