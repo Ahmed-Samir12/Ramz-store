@@ -144,4 +144,81 @@ describe('Booking page', () => {
       expect(screen.getByLabelText('الاسم الكامل')).toHaveValue('عميل تجريبي');
     });
   });
+
+  async function fillValid(user, quantity = '3') {
+    await user.type(screen.getByLabelText('الاسم الكامل'), 'عميل تجريبي');
+    await user.type(screen.getByLabelText('رقم الجوال'), '0501234567');
+    await user.type(screen.getByLabelText('البريد الإلكتروني'), 'customer@example.com');
+    await user.type(screen.getByLabelText('عدد النسخ'), quantity);
+    await user.click(screen.getByLabelText(/فرع الرياض/));
+  }
+
+  it('sends an Idempotency-Key header and keeps the same key for a retry', async () => {
+    const user = userEvent.setup();
+    let attempt = 0;
+    const server = fakeApi({
+      'GET /services/copy/booking-options': options,
+      'POST /bookings': () =>
+        ++attempt === 1
+          ? [503, { error: { code: 'TICKET_CODE_UNAVAILABLE', message: 'x' } }]
+          : { publicCode: 'RZ-ABCDEFGH' },
+    });
+
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+    await fillValid(user);
+
+    await user.click(screen.getByRole('button', { name: 'تأكيد الطلب' }));
+    await screen.findByText('تعذّر إنشاء رقم الطلب الآن. حاول مرة أخرى بعد قليل.');
+    await user.click(screen.getByRole('button', { name: 'تأكيد الطلب' }));
+    await screen.findByRole('heading', { name: 'تم استلام طلبك بنجاح' });
+
+    const posts = server.calls.filter((c) => c.method === 'POST' && c.path === '/bookings');
+    expect(posts).toHaveLength(2);
+    expect(posts[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(posts[1].headers['Idempotency-Key']).toBe(posts[0].headers['Idempotency-Key']);
+  });
+
+  it('shows the server error under the service field, not under a customer field', async () => {
+    const user = userEvent.setup();
+    fakeApi({
+      'GET /services/copy/booking-options': options,
+      'POST /bookings': [
+        400,
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'x',
+            details: [{ path: 'details.quantity', code: 'too_big', message: 'too_big' }],
+          },
+        },
+      ],
+    });
+
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+    await fillValid(user, '9');
+    await user.click(screen.getByRole('button', { name: 'تأكيد الطلب' }));
+
+    const field = await screen.findByLabelText('عدد النسخ');
+    await waitFor(() => expect(field).toHaveAccessibleDescription('القيمة أكبر من المسموح'));
+    expect(screen.getByLabelText('الاسم الكامل')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('turns Arabic digits into Latin digits in numeric fields', async () => {
+    const user = userEvent.setup();
+    const server = fakeApi({
+      'GET /services/copy/booking-options': options,
+      'POST /bookings': { publicCode: 'RZ-ABCDEFGH' },
+    });
+
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+    await fillValid(user, '\u0663');
+    await user.click(screen.getByRole('button', { name: 'تأكيد الطلب' }));
+    await screen.findByRole('heading', { name: 'تم استلام طلبك بنجاح' });
+
+    const post = server.calls.find((c) => c.method === 'POST');
+    expect(post.body.details.quantity).toBe('3');
+  });
 });

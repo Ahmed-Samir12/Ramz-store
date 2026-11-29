@@ -56,62 +56,63 @@ export function listActiveBranches(db = prisma) {
   });
 }
 
-// Coordinate with catalog-admin's FOR UPDATE service lock.
-// A booking must not use a service while it is being deactivated or edited.
-export function lockBookableService(slug, db) {
-  return db.$queryRaw`
-    SELECT s.id
-    FROM services s
-    INNER JOIN service_groups sg ON sg.id = s.service_group_id
-    INNER JOIN categories c ON c.id = sg.category_id
-    WHERE
-      s.slug = ${slug}
-      AND s.active = TRUE
-      AND sg.active = TRUE
-      AND c.active = TRUE
-    FOR SHARE OF s, sg, c
-  `;
-}
-
-// Coordinate with catalog-admin's branch deactivation lock (ADR-023).
-export function lockActiveBranch(branchId, db) {
-  return db.$queryRaw`
-    SELECT id
+// Coordinate with catalog-admin's branch deactivation lock (ADR-023): catalog-admin takes FOR UPDATE on the branch
+// row, we take FOR SHARE, so "deactivate" and "book" can never interleave. Returns { id, nameAr } or null when the
+// branch does not exist or is inactive.
+export async function lockActiveBranch(branchId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id, name_ar AS "nameAr"
     FROM branches
     WHERE id = ${branchId}
       AND active = TRUE
     FOR SHARE
   `;
+
+  return rows[0] ?? null;
 }
 
-// Serialize requests for the same phone so concurrent bookings cannot all
-// pass the unpaid-ticket limit based on the same old count.
-export function lockCustomerPhone(phone, db) {
-  return db.$executeRaw`
-    SELECT pg_advisory_xact_lock(hashtextextended(${phone}, 0))
+// ON CONFLICT DO NOTHING (no exception, so the transaction stays usable) covers BOTH unique indexes that can
+// collide: public_code (the random code was already taken) and idempotency_key (the same form was sent twice at
+// once). Returns the new row, or null when nothing was inserted; the caller then looks the key up to tell the two
+// cases apart. Raw SQL on purpose: a P2002 inside an interactive transaction aborts it, and with the pg adapter the
+// error does not say which index was hit (meta.target is undefined).
+export async function insertTicket(ticket, db = prisma) {
+  const rows = await db.$queryRaw`
+    INSERT INTO tickets (
+      public_code, service_id, service_name_snapshot, price_halalas, branch_id,
+      customer_name, customer_phone, customer_email, status, details,
+      pricing_model_snapshot, unit_price_halalas, quantity, price_unit_label_snapshot,
+      idempotency_key, request_fingerprint
+    ) VALUES (
+      ${ticket.publicCode}, ${ticket.serviceId}, ${ticket.serviceName}, ${ticket.totalHalalas}, ${ticket.branchId},
+      ${ticket.customerName}, ${ticket.customerPhone}, ${ticket.customerEmail}, 'UNPAID'::"TicketStatus",
+      ${JSON.stringify(ticket.details)}::jsonb,
+      ${ticket.pricingModel}::"ServicePricingModel", ${ticket.unitPriceHalalas}, ${ticket.quantity},
+      ${ticket.priceUnitLabel}, ${ticket.idempotencyKey}::uuid, ${ticket.fingerprint}
+    )
+    ON CONFLICT DO NOTHING
+    RETURNING id, created_at AS "createdAt"
   `;
+
+  return rows[0] ?? null;
 }
 
-export function countRecentUnpaidTicketsByPhone(phone, since, db) {
-  return db.ticket.count({
-    where: {
-      customerPhone: phone,
-      status: 'UNPAID',
-      createdAt: { gte: since },
-    },
-  });
-}
-
-export function createTicket(data, db) {
-  return db.ticket.create({
-    data,
-    select: {
-      id: true,
-      publicCode: true,
-    },
-  });
-}
-
-export function createTicketEvent(data, db) {
+export function createTicketEvent(data, db = prisma) {
   return db.ticketEvent.create({ data });
+}
+
+// What the customer may see, plus the fingerprint (the service removes it before anything is sent).
+export async function findByIdempotencyKey(key, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT t.public_code AS "publicCode", t.status::text AS status,
+           t.service_name_snapshot AS "serviceName", b.name_ar AS "branchName",
+           t.pricing_model_snapshot::text AS "pricingModel", t.price_unit_label_snapshot AS "priceUnitLabel",
+           t.unit_price_halalas AS "unitPriceHalalas", t.quantity, t.price_halalas AS "totalHalalas",
+           t.created_at AS "createdAt", t.request_fingerprint AS fingerprint
+    FROM tickets t
+    JOIN branches b ON b.id = t.branch_id
+    WHERE t.idempotency_key = ${key}::uuid
+  `;
+
+  return rows[0] ?? null;
 }

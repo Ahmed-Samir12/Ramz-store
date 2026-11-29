@@ -3,6 +3,8 @@ import {
   buildDetailsSchema,
   buildTicketDetails,
   parseStoredBookingForm,
+  createBookingBody,
+  tryParseStoredBookingForm,
 } from '../src/modules/booking/booking.schemas.js';
 
 const fixedForm = {
@@ -196,5 +198,68 @@ describe('booking form validation', () => {
     const values = Object.fromEntries(form.fields.map((field) => [field.name, 'ع'.repeat(300)]));
 
     expect(buildTicketDetails(form, values)).toBeNull();
+  });
+});
+
+describe('booking form validation: stable messages, omitted blanks, limits (T2.3 fixes)', () => {
+  const form = parseStoredBookingForm(fixedForm, 'FIXED');
+  const schema = buildDetailsSchema(form);
+  const messages = (value) =>
+    schema
+      .safeParse(value)
+      .error?.issues.map((issue) => `${issue.path.join('.')}:${issue.message}`) ?? [];
+
+  it('a missing required answer has the message key "required"', () => {
+    expect(messages({})).toEqual(
+      expect.arrayContaining(['document_type:required', 'agree:required']),
+    );
+    expect(messages({ document_type: '   ', agree: true })).toContain('document_type:required');
+  });
+
+  it('an unticked required checkbox has the message key "must_be_checked"', () => {
+    expect(messages({ document_type: 'هوية', agree: false })).toContain('agree:must_be_checked');
+  });
+
+  it('blank optional answers are left out, not stored as empty strings', () => {
+    const result = schema.safeParse({ notes: '   ', document_type: 'هوية', agree: true });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({ document_type: 'هوية', agree: true });
+  });
+
+  it('refuses control characters in text', () => {
+    expect(messages({ notes: 'a\u0000b', document_type: 'هوية', agree: true })).toContain(
+      'notes:control_characters',
+    );
+  });
+
+  it('tryParseStoredBookingForm answers null instead of throwing', () => {
+    expect(tryParseStoredBookingForm({ fields: 'junk' }, 'FIXED')).toBeNull();
+    expect(
+      tryParseStoredBookingForm(
+        {
+          fields: [
+            { name: 'quantity', label: 'ع', type: 'number', required: true, min: 1, max: 5 },
+          ],
+        },
+        'FIXED',
+      ),
+    ).toBeNull();
+    expect(tryParseStoredBookingForm(fixedForm, 'FIXED')).not.toBeNull();
+  });
+
+  it('the body refuses more answers than a form can have', () => {
+    const details = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`f${i}`, 'x']));
+    const result = createBookingBody.safeParse({
+      serviceSlug: 'copy',
+      branchId: 1,
+      fullName: 'عميل تجريبي',
+      phone: '0501234567',
+      email: 'a@b.sa',
+      details,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error.issues[0].message).toBe('too_many_answers');
   });
 });

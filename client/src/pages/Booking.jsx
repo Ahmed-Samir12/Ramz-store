@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/http.js';
 import { Field } from '../components/Field.jsx';
@@ -9,6 +9,7 @@ import { useSubmit } from '../hooks/useSubmit.js';
 import { formatSar } from '../lib/format.js';
 import { formMessage, issuesOf } from '../lib/apiErrors.js';
 import { DynamicForm } from '../components/DynamicForm.jsx';
+import { newIdempotencyKey } from '../lib/idempotencyKey.js';
 
 function initialDetails(fields) {
   return Object.fromEntries(
@@ -16,17 +17,25 @@ function initialDetails(fields) {
   );
 }
 
-function bookingFieldErrors(error) {
-  const result = {};
+// Customer fields and service fields live in separate maps, so a service field named
+// "phone" or "email" can never show its error on the customer fields.
+function splitErrors(error) {
+  const customer = {};
+  const details = {};
+  let detailsGeneral = '';
 
   for (const issue of issuesOf(error)) {
-    const parts = issue.path.split('.');
-    const field = parts[0] === 'details' ? parts[1] : parts[0];
+    const [head, name] = issue.path.split('.');
 
-    if (field) result[field] ??= issue.text;
+    if (head === 'details') {
+      if (name) details[name] ??= issue.text;
+      else detailsGeneral ||= issue.text;
+    } else if (head) {
+      customer[head] ??= issue.text;
+    }
   }
 
-  return result;
+  return { customer, details, detailsGeneral };
 }
 
 function BookingForm({ service, branches }) {
@@ -42,13 +51,29 @@ function BookingForm({ service, branches }) {
   const [website, setWebsite] = useState('');
   const [created, setCreated] = useState(null);
 
+  // One key per form: a double click or a retry of the same request returns the same ticket.
+  const idempotencyKey = useRef(null);
+  if (idempotencyKey.current === null) idempotencyKey.current = newIdempotencyKey();
+
   const submit = useSubmit(async (body) => {
-    const result = await api.post('/bookings', body);
-    setCreated(result);
-    return result;
+    try {
+      const result = await api.post('/bookings', body, {
+        'Idempotency-Key': idempotencyKey.current,
+      });
+      setCreated(result);
+      return result;
+    } catch (error) {
+      // The key now belongs to a different request: the next attempt starts a new one.
+      if (error.code === 'IDEMPOTENCY_CONFLICT') idempotencyKey.current = newIdempotencyKey();
+      throw error;
+    }
   });
 
-  const errors = bookingFieldErrors(submit.error);
+  const {
+    customer: customerErrors,
+    details: detailsErrors,
+    detailsGeneral,
+  } = splitErrors(submit.error);
 
   function updateCustomer(name, value) {
     setCustomer((current) => ({
@@ -125,7 +150,7 @@ function BookingForm({ service, branches }) {
           autoComplete="name"
           maxLength={80}
           required
-          error={errors.fullName}
+          error={customerErrors.fullName}
         />
 
         <Field
@@ -139,7 +164,7 @@ function BookingForm({ service, branches }) {
           inputMode="tel"
           dir="ltr"
           required
-          error={errors.phone}
+          error={customerErrors.phone}
           hint="مثال: 05xxxxxxxx أو +9665xxxxxxxx"
         />
 
@@ -153,7 +178,7 @@ function BookingForm({ service, branches }) {
           maxLength={254}
           dir="ltr"
           required
-          error={errors.email}
+          error={customerErrors.email}
         />
       </section>
 
@@ -165,9 +190,15 @@ function BookingForm({ service, branches }) {
         <DynamicForm
           fields={service.formSchema.fields}
           values={details}
-          errors={errors}
+          errors={detailsErrors}
           onChange={updateDetail}
         />
+
+        {detailsGeneral && (
+          <p className="field__error" role="alert">
+            {detailsGeneral}
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="branch-title">
@@ -204,9 +235,9 @@ function BookingForm({ service, branches }) {
           </fieldset>
         )}
 
-        {errors.branchId && (
+        {customerErrors.branchId && (
           <p className="field__error" role="alert">
-            {errors.branchId}
+            {customerErrors.branchId}
           </p>
         )}
       </section>

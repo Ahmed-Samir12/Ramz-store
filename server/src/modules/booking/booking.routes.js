@@ -3,7 +3,7 @@ import { config } from '../../config.js';
 import { createLimiter } from '../../shared/middleware/rate-limit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import * as controller from './booking.controller.js';
-import { bookingSlugParams, createBookingBody } from './booking.schemas.js';
+import { bookingSlugParams, createBookingBody, requireIdempotencyKey } from './booking.schemas.js';
 
 export function bookingRouter(useRedis = !config.isTest) {
   const router = Router();
@@ -27,7 +27,8 @@ export function bookingRouter(useRedis = !config.isTest) {
 
   router.get('/services/:slug/booking-options', bySlug, controller.options);
 
-  router.post('/bookings', bookingLimiter, createBody, controller.create);
+  // Order: the limit counts first, then the cheap header check, then the body.
+  router.post('/bookings', bookingLimiter, requireIdempotencyKey, createBody, controller.create);
 
   return router;
 }

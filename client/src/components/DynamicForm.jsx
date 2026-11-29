@@ -1,4 +1,5 @@
-import { Field } from './Field.jsx';
+import { CheckboxField, Field } from './Field.jsx';
+import { toLatinDigits } from '../lib/digits.js';
 
 export function DynamicForm({ fields, values, errors, onChange }) {
   return (
@@ -9,25 +10,15 @@ export function DynamicForm({ fields, values, errors, onChange }) {
 
         if (field.type === 'checkbox') {
           return (
-            <div className="field field--checkbox" key={field.name}>
-              <label>
-                <input
-                  type="checkbox"
-                  name={field.name}
-                  checked={Boolean(value)}
-                  required={field.required}
-                  aria-invalid={error ? 'true' : undefined}
-                  onChange={(event) => onChange(field.name, event.target.checked)}
-                />
-                <span>{field.label}</span>
-              </label>
-
-              {error && (
-                <p className="field__error" role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
+            <CheckboxField
+              key={field.name}
+              label={field.label}
+              name={field.name}
+              checked={Boolean(value)}
+              required={field.required}
+              error={error}
+              onChange={onChange}
+            />
           );
         }
 
@@ -57,16 +48,17 @@ export function DynamicForm({ fields, values, errors, onChange }) {
           return (
             <Field
               key={field.name}
-              type="number"
-              step="1"
-              min={field.min}
-              max={field.max}
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              autoComplete="off"
+              maxLength={10}
               label={field.label}
               name={field.name}
               value={value}
               required={field.required}
               error={error}
-              onChange={onChange}
+              onChange={(name, text) => onChange(name, toLatinDigits(text))}
             />
           );
         }

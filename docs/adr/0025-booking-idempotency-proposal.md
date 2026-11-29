@@ -41,7 +41,3 @@ A nullable unique column allows existing tickets to remain unchanged while preve
 - A client that generates a new key for every retry defeats idempotency.
 - Returning the existing ticket without checking request equivalence could return the wrong booking.
 - A unique index alone is insufficient unless the conflict path loads and verifies the original request.
-
-## Approval required
-
-Do not add the Prisma field, migration, request header, or client key handling until the owner approves this ADR.

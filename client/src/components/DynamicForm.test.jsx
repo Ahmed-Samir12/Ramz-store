@@ -57,7 +57,7 @@ describe('DynamicForm', () => {
     );
 
     expect(screen.getByLabelText('ملاحظات')).toHaveAttribute('maxlength', '100');
-    expect(screen.getByLabelText('العدد')).toHaveAttribute('type', 'number');
+    expect(screen.getByLabelText('العدد')).toHaveAttribute('inputmode', 'numeric');
     expect(screen.getByLabelText('أوافق')).toBeInTheDocument();
     expect(screen.getByLabelText('التاريخ')).toHaveAttribute('type', 'date');
     expect(screen.getByLabelText('النوع')).toBeInTheDocument();

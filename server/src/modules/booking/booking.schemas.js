@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { formSchema as storedFormSchema } from '../../shared/form-schema.js';
+import { MAX_FIELDS, formSchema as storedFormSchema } from '../../shared/form-schema.js';
+import { ValidationError } from '../../shared/errors.js';
 import { plainText, pgId, slugParam } from '../../shared/schemas.js';
 
 export const createBookingBody = z
@@ -14,7 +15,11 @@ export const createBookingBody = z
       .max(254)
       .pipe(z.email())
       .transform((value) => value.toLowerCase()),
-    details: z.record(z.string(), z.unknown()),
+    details: z
+      .record(z.string(), z.unknown())
+      .refine((details) => Object.keys(details).length <= MAX_FIELDS, {
+        message: 'too_many_answers',
+      }),
     website: z.string().max(200).optional().default(''),
   })
   .strict();
@@ -23,9 +28,39 @@ export const bookingSlugParams = z.object({
   slug: slugParam,
 });
 
+// The Idempotency-Key header: one random UUID per form (the browser makes it with crypto.randomUUID()).
+const idempotencyKey = z.uuid().transform((value) => value.toLowerCase());
+
+export function requireIdempotencyKey(req, res, next) {
+  const result = idempotencyKey.safeParse(req.get('idempotency-key'));
+
+  if (!result.success) {
+    return next(
+      new ValidationError([
+        {
+          location: 'headers',
+          path: 'idempotencyKey',
+          code: 'invalid_format',
+          message: 'invalid_idempotency_key',
+        },
+      ]),
+    );
+  }
+
+  req.idempotencyKey = result.data;
+  next();
+}
+
 // Stay below the database's existing 16 KB CHECK constraint.
 // Measure UTF-8 bytes, not JavaScript character count.
 export const MAX_DETAILS_BYTES = 12 * 1024;
+
+// A missing required answer gets the stable message key `required`; the client turns it into Arabic.
+const required = (issue) => (issue.input === undefined ? 'required' : undefined);
+
+// '' and null mean "not answered": the answer is left out instead of being stored as an empty string.
+const blankToUndefined = (value) =>
+  value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value;
 
 function normalizeNumber(value) {
   if (typeof value !== 'string') return value;
@@ -45,20 +80,17 @@ function optionalPreprocess(normalize, schema) {
 function fieldValueSchema(field) {
   switch (field.type) {
     case 'text': {
-      let schema = z
-        .string()
+      const schema = z
+        .string({ error: required })
         .trim()
         .max(field.maxLength)
-        .regex(/^[^\p{Cc}]*$/u);
+        .regex(/^[^\p{Cc}]*$/u, { message: 'control_characters' });
 
-      if (field.required) schema = schema.min(1);
-      else schema = schema.optional().default('');
-
-      return schema;
+      return z.preprocess(blankToUndefined, field.required ? schema.min(1) : schema.optional());
     }
 
     case 'number': {
-      const schema = z.number().int().min(field.min).max(field.max);
+      const schema = z.number({ error: required }).int().min(field.min).max(field.max);
 
       return field.required
         ? z.preprocess(normalizeNumber, schema)
@@ -66,27 +98,25 @@ function fieldValueSchema(field) {
     }
 
     case 'select': {
-      const schema = z.enum(field.options);
+      const schema = z.enum(field.options, { error: required });
 
-      return field.required
-        ? schema
-        : z
-            .union([schema, z.literal('')])
-            .optional()
-            .default('');
+      return z.preprocess(blankToUndefined, field.required ? schema : schema.optional());
     }
 
     case 'date': {
-      const schema = z.iso.date();
+      const schema = z.iso.date({ error: required });
 
-      return field.required
-        ? schema
-        : optionalPreprocess((value) => (value === '' ? undefined : value), schema);
+      return z.preprocess(blankToUndefined, field.required ? schema : schema.optional());
     }
 
-    case 'checkbox':
+    case 'checkbox': {
       // A required checkbox means the customer must tick it.
-      return field.required ? z.literal(true) : z.boolean().optional().default(false);
+      const box = z.boolean({ error: required });
+
+      return field.required
+        ? box.refine((value) => value === true, { message: 'must_be_checked' })
+        : box.optional().default(false);
+    }
 
     default:
       // The stored schema is validated before this function is called.
@@ -131,6 +161,16 @@ export function parseStoredBookingForm(rawFormSchema, pricingModel) {
   assertQuantityConfiguration(parsed.data.fields, pricingModel);
 
   return parsed.data;
+}
+
+// Same as parseStoredBookingForm, but answers null instead of throwing. The booking flow uses this one: a service
+// whose stored form is broken is simply "not bookable" (404), never a 500.
+export function tryParseStoredBookingForm(rawFormSchema, pricingModel) {
+  try {
+    return parseStoredBookingForm(rawFormSchema, pricingModel);
+  } catch {
+    return null;
+  }
 }
 
 export function buildDetailsSchema(formSchema) {

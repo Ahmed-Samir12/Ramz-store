@@ -3,8 +3,8 @@
 // A built-in Zod problem has a `code` (too_small ...); our own rules use a stable `message` key.
 
 const ISSUE_MESSAGES = {
-  too_small: 'القيمة أقصر من المسموح أو فارغة',
-  too_big: 'القيمة أطول من المسموح',
+  too_small: 'القيمة أقل من المسموح أو فارغة',
+  too_big: 'القيمة أكبر من المسموح',
   invalid_format: 'الصيغة غير صحيحة',
   invalid_type: 'القيمة غير صحيحة',
   invalid_value: 'القيمة غير مسموحة',
@@ -30,6 +30,10 @@ const ISSUE_MESSAGES = {
     'لا يُسمح بحقول تطلب كلمات مرور أو رموز تحقق أو بيانات دخول (أبشر، نفاذ، قوى). المنصة لا تجمع هذه البيانات أبداً.',
   invalid_saudi_mobile: 'أدخل رقم جوال سعودي صحيحاً.',
   invalid_branch: 'الفرع المختار غير متاح. اختر فرعاً آخر.',
+  required: 'هذا الحقل مطلوب.',
+  must_be_checked: 'يجب الموافقة للمتابعة.',
+  too_many_answers: 'عدد الإجابات أكبر من المسموح.',
+  request_rejected: 'تعذّر قبول الطلب. حدّث الصفحة وحاول مرة أخرى.',
   details_too_large: 'حجم بيانات النموذج كبير جداً.',
 };
 
@@ -39,8 +43,9 @@ const CODE_MESSAGES = {
   BRANCH_HAS_ACTIVE_EMPLOYEES: 'لا يمكن إيقاف الفرع وفيه موظفون نشطون. انقلهم أو أوقفهم أولاً.',
   BRANCH_HAS_OPEN_TICKETS: 'لا يمكن إيقاف الفرع وفيه طلبات مدفوعة لم تكتمل بعد.',
   VALIDATION_ERROR: 'تحقق من الحقول المُشار إليها ثم حاول مرة أخرى.',
-  BOOKING_LIMIT_REACHED:
-    'لديك طلبات غير مدفوعة كثيرة. يرجى إكمال الطلبات السابقة أو المحاولة لاحقاً.',
+  IDEMPOTENCY_CONFLICT:
+    'تغيّرت بيانات الطلب بعد محاولة سابقة. راجع البيانات ثم أرسل الطلب مرة أخرى.',
+  TICKET_CODE_UNAVAILABLE: 'تعذّر إنشاء رقم الطلب الآن. حاول مرة أخرى بعد قليل.',
 };
 
 export function describeIssue(issue) {
