@@ -105,3 +105,12 @@
 - New files: `styles/catalog.css`, `lib/searchText.js` (+ test), `pages/Category.test.jsx`. `Category.jsx` rewritten.
 - Not built: required documents and descriptions on the cards (the list endpoint does not return them; they are on the service page), category filters beyond name search (no data for them).
 - Verification: eslint, prettier, 127 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 3: Service page, and the quantity-price fix
+
+- Bug fixed: the booking page showed only the unit price and the success screen showed only the ticket code, so a per-unit booking (price x quantity) looked wrong in the UI although the server stored the right total.
+- Fix: a live price summary on the form (`lib/pricing.js` `estimateTotal`, a preview that mirrors the server's rules; the server stays the only place the real total is calculated) and a ticket summary on the success screen (`TicketSummary`) that shows the server's own `unitPriceHalalas`, `quantity` and `totalHalalas`.
+- Risk: the preview repeats server pricing rules. If discounts or tax are added, replace it with a server price-preview endpoint.
+- Not changed: the tracking response whitelist (T2.7) still has no price.
+- Service page redesigned: lavender header with the category icon, a details card, a required-documents checklist, and a sticky price card with the booking button (below the content on phones). A service without a usable price shows "unavailable" and no booking button, matching the server.
+- Verification: eslint, prettier, 137 client tests (mutation-checked: breaking the multiplication or the success total fails the tests), build, screenshots at 1280px and 390px, no horizontal overflow.

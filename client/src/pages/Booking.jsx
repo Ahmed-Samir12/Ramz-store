@@ -10,6 +10,9 @@ import { formatSar } from '../lib/format.js';
 import { formMessage, issuesOf } from '../lib/apiErrors.js';
 import { DynamicForm } from '../components/DynamicForm.jsx';
 import { newIdempotencyKey } from '../lib/idempotencyKey.js';
+import { estimateTotal } from '../lib/pricing.js';
+import { PriceSummary } from '../components/PriceSummary.jsx';
+import { TicketSummary } from '../components/TicketSummary.jsx';
 import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
 
 function initialDetails(fields) {
@@ -70,6 +73,9 @@ function BookingForm({ service, branches }) {
     }
   });
 
+  // A preview of the total that follows the quantity field; the server calculates the real one.
+  const estimate = estimateTotal(service, details);
+
   const {
     customer: customerErrors,
     details: detailsErrors,
@@ -120,6 +126,8 @@ function BookingForm({ service, branches }) {
         <p className="booking-success__code" dir="ltr">
           {created.publicCode}
         </p>
+
+        <TicketSummary ticket={created} />
 
         <p className="muted">لمعرفة حالة طلبك لاحقاً، استخدم رقم الطلب مع رقم جوالك.</p>
 
@@ -263,6 +271,8 @@ function BookingForm({ service, branches }) {
           autoComplete="off"
         />
       </div>
+
+      <PriceSummary service={service} estimate={estimate} />
 
       {submit.error && (
         <div className="alert" role="alert">

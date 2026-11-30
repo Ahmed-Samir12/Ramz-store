@@ -36,6 +36,7 @@ const PATHS = {
     </>
   ),
   chevron: <path d="M6 9l6 6 6-6" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
 
 // A decorative icon: hidden from screen readers, the text next to it carries the meaning.
