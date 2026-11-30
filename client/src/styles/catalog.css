@@ -187,3 +187,121 @@
   background: var(--success-soft);
   color: var(--success-ink);
 }
+
+/* Booking form: numbered steps on one side, the order summary on the other */
+.booking-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 56rem) {
+  .booking-layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.booking-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.booking-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 56rem) {
+  .booking-aside {
+    position: sticky;
+    inset-block-start: 5.5rem;
+  }
+}
+
+.booking-aside .price-summary .section-title {
+  margin-block: 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.step {
+  gap: var(--space-4);
+}
+
+.step__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.step__num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 50%;
+  background: var(--lavender);
+  color: var(--primary);
+  font-size: var(--text-base);
+}
+
+.branch-option:has(input:checked) {
+  background: var(--lavender);
+}
+
+/* Copyable ticket code (components/CopyCode.jsx) */
+.copy-code {
+  margin-block: var(--space-4) var(--space-5);
+}
+
+.copy-code__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--primary);
+  font: 700 var(--text-xl) var(--font);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+
+.copy-code__button:hover {
+  background: var(--lavender);
+}
+
+.copy-code__button.is-copied {
+  border-style: solid;
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.copy-code__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.booking-success h1 {
+  outline: none;
+}

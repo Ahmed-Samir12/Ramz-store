@@ -7,6 +7,20 @@
   box-sizing: border-box;
 }
 
+/* Smooth scrolling for every jump to a section. The sticky header would hide the target, so the page keeps
+   a gap above it (taller on phones, where the header wraps to two rows). People who asked their system for
+   less motion get instant jumps (tokens.css). */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-block-start: 5rem;
+}
+
+@media (max-width: 36rem) {
+  html {
+    scroll-padding-block-start: 8rem;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);

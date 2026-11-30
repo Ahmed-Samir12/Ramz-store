@@ -1,11 +1,13 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { LogoMark } from './Logo.jsx';
 import { Icon } from './Icon.jsx';
+import { ScrollToTop } from './ScrollToTop.jsx';
 
 // The frame shared by every page: skip link, header, main area, footer.
 export function Layout() {
   return (
     <>
+      <ScrollToTop />
       <a className="skip-link" href="#main">
         تخطَّ إلى المحتوى
       </a>

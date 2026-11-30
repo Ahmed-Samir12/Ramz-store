@@ -13,6 +13,7 @@ const options = {
     nameAr: 'تصوير المستندات',
     descriptionAr: 'خدمة تصوير المستندات',
     groupNameAr: 'الاختبارات',
+    category: { slug: 'student', nameAr: 'الخدمات الطلابية' },
     pricingModel: 'PER_UNIT',
     priceHalalas: 150,
     priceUnitLabel: 'للنسخة',
@@ -239,7 +240,7 @@ describe('Booking page', () => {
     renderBooking();
     await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
 
-    const summary = screen.getByRole('region', { name: 'ملخص السعر' });
+    const summary = screen.getByRole('region', { name: 'ملخص الطلب' });
     // Nothing is typed yet: no total is invented.
     expect(within(summary).getByText('الإجمالي').nextSibling).toHaveTextContent('—');
 
@@ -269,7 +270,10 @@ describe('Booking page', () => {
     await user.click(screen.getByRole('button', { name: 'تأكيد الطلب' }));
     await screen.findByRole('heading', { name: 'تم استلام طلبك بنجاح' });
 
-    expect(screen.getByText('RZ-ABCDEFGH')).toBeInTheDocument();
+    // Focus moves to the result, so it is read out and scrolled into view.
+    expect(screen.getByRole('heading', { name: 'تم استلام طلبك بنجاح' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'RZ-ABCDEFGH' })).toBeInTheDocument();
+    expect(screen.getByText('اضغط على الكود لنسخه')).toBeInTheDocument();
     const rows = (label) => screen.getByText(label).nextSibling;
     expect(rows('الخدمة')).toHaveTextContent('تصوير المستندات');
     expect(rows('الفرع')).toHaveTextContent('فرع الرياض');
@@ -304,7 +308,7 @@ describe('Booking page', () => {
     renderBooking();
     await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
 
-    const summary = screen.getByRole('region', { name: 'ملخص السعر' });
+    const summary = screen.getByRole('region', { name: 'ملخص الطلب' });
     expect(within(summary).queryByText('الكمية')).not.toBeInTheDocument();
     expect(within(summary).getByText('الإجمالي').nextSibling).toHaveTextContent(/100\.00/);
 
@@ -317,5 +321,48 @@ describe('Booking page', () => {
 
     expect(screen.queryByText('الكمية')).not.toBeInTheDocument();
     expect(screen.getByText('الإجمالي').nextSibling).toHaveTextContent(/100\.00/);
+  });
+
+  it('shows the chosen branch in the order summary as soon as it is selected', async () => {
+    const user = userEvent.setup();
+    fakeApi({ 'GET /services/copy/booking-options': options });
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+
+    const summary = screen.getByRole('region', { name: 'ملخص الطلب' });
+    expect(within(summary).getByText('الخدمة').nextSibling).toHaveTextContent('تصوير المستندات');
+    expect(within(summary).getByText('الفرع').nextSibling).toHaveTextContent('—');
+
+    await user.click(screen.getByLabelText(/فرع الرياض/));
+    expect(within(summary).getByText('الفرع').nextSibling).toHaveTextContent('فرع الرياض');
+  });
+
+  it('numbers the steps, skipping the details step for a service without extra fields', async () => {
+    const noFields = {
+      ...options,
+      service: {
+        ...options.service,
+        pricingModel: 'FIXED',
+        priceHalalas: 10000,
+        priceUnitLabel: null,
+        formSchema: { fields: [] },
+      },
+    };
+    fakeApi({ 'GET /services/copy/booking-options': noFields });
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+
+    expect(screen.queryByRole('heading', { name: /تفاصيل الخدمة/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /بيانات التواصل/ })).toHaveTextContent('1');
+    expect(screen.getByRole('heading', { name: /اختر الفرع/ })).toHaveTextContent('2');
+  });
+
+  it('numbers the branch step 3 when the service has its own fields', async () => {
+    fakeApi({ 'GET /services/copy/booking-options': options });
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+
+    expect(screen.getByRole('heading', { name: /تفاصيل الخدمة/ })).toHaveTextContent('2');
+    expect(screen.getByRole('heading', { name: /اختر الفرع/ })).toHaveTextContent('3');
   });
 });

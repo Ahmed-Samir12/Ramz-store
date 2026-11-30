@@ -1,19 +1,23 @@
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api } from '../api/http.js';
+import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
+import { BookingSuccess } from '../components/BookingSuccess.jsx';
+import { BranchPicker } from '../components/BranchPicker.jsx';
 import { Field } from '../components/Field.jsx';
+import { Icon } from '../components/Icon.jsx';
 import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useSubmit } from '../hooks/useSubmit.js';
-import { formatSar } from '../lib/format.js';
+import { categoryStyle } from '../lib/categoryStyle.js';
+import { formatPrice } from '../lib/format.js';
 import { formMessage, issuesOf } from '../lib/apiErrors.js';
 import { DynamicForm } from '../components/DynamicForm.jsx';
 import { newIdempotencyKey } from '../lib/idempotencyKey.js';
 import { estimateTotal } from '../lib/pricing.js';
 import { PriceSummary } from '../components/PriceSummary.jsx';
-import { TicketSummary } from '../components/TicketSummary.jsx';
-import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
+import { StepCard } from '../components/StepCard.jsx';
 
 function initialDetails(fields) {
   return Object.fromEntries(
@@ -112,182 +116,123 @@ function BookingForm({ service, branches }) {
     });
   }
 
-  if (created) {
-    return (
-      <section className="booking-success" aria-labelledby="booking-success-title">
-        <p className="booking-success__mark" aria-hidden="true">
-          ✓
-        </p>
+  if (created) return <BookingSuccess ticket={created} />;
 
-        <h1 id="booking-success-title">تم استلام طلبك بنجاح</h1>
-
-        <p>احتفظ برقم الطلب للرجوع إليه:</p>
-
-        <p className="booking-success__code" dir="ltr">
-          {created.publicCode}
-        </p>
-
-        <TicketSummary ticket={created} />
-
-        <p className="muted">لمعرفة حالة طلبك لاحقاً، استخدم رقم الطلب مع رقم جوالك.</p>
-
-        <div className="actions booking-success__actions">
-          <Link to="/track" className="btn">
-            تتبع طلبك
-          </Link>
-          <Link to="/" className="btn btn--ghost">
-            العودة للرئيسية
-          </Link>
-        </div>
-      </section>
-    );
-  }
+  const branchName = branches.find((branch) => String(branch.id) === branchId)?.nameAr;
+  const hasDetails = service.formSchema.fields.length > 0;
+  const branchStep = hasDetails ? 3 : 2;
 
   return (
-    <form className="form booking-form" onSubmit={handleSubmit}>
-      <section className="booking-notice" aria-labelledby="booking-notice-title">
-        <h2 id="booking-notice-title">تنبيه مهم لحماية بياناتك</h2>
-        <p>
-          لا تدخل أي كلمة مرور أو رمز تحقق خاص بأبشر أو نفاذ أو قوى أو أي منصة حكومية. المنصة لا
-          تطلب هذه البيانات نهائياً.
-        </p>
-      </section>
-
-      <section aria-labelledby="customer-title">
-        <h2 id="customer-title" className="section-title">
-          بيانات التواصل
-        </h2>
-
-        <Field
-          label="الاسم الكامل"
-          name="fullName"
-          value={customer.fullName}
-          onChange={updateCustomer}
-          autoComplete="name"
-          maxLength={80}
-          required
-          error={customerErrors.fullName}
-        />
-
-        <Field
-          label="رقم الجوال"
-          name="phone"
-          type="tel"
-          value={customer.phone}
-          onChange={updateCustomer}
-          autoComplete="tel"
-          maxLength={32}
-          inputMode="tel"
-          dir="ltr"
-          required
-          error={customerErrors.phone}
-          hint="مثال: 05xxxxxxxx أو +9665xxxxxxxx"
-        />
-
-        <Field
-          label="البريد الإلكتروني"
-          name="email"
-          type="email"
-          value={customer.email}
-          onChange={updateCustomer}
-          autoComplete="email"
-          maxLength={254}
-          dir="ltr"
-          required
-          error={customerErrors.email}
-        />
-      </section>
-
-      <section aria-labelledby="details-title">
-        <h2 id="details-title" className="section-title">
-          تفاصيل الخدمة
-        </h2>
-
-        <DynamicForm
-          fields={service.formSchema.fields}
-          values={details}
-          errors={detailsErrors}
-          onChange={updateDetail}
-        />
-
-        {detailsGeneral && (
-          <p className="field__error" role="alert">
-            {detailsGeneral}
+    <form className="booking-layout" onSubmit={handleSubmit}>
+      <div className="booking-main">
+        <section className="booking-notice" aria-labelledby="booking-notice-title">
+          <h2 id="booking-notice-title">تنبيه مهم لحماية بياناتك</h2>
+          <p>
+            لا تدخل أي كلمة مرور أو رمز تحقق خاص بأبشر أو نفاذ أو قوى أو أي منصة حكومية. المنصة لا
+            تطلب هذه البيانات نهائياً.
           </p>
-        )}
-      </section>
+        </section>
 
-      <section aria-labelledby="branch-title">
-        <h2 id="branch-title" className="section-title">
-          اختر الفرع
-        </h2>
+        <StepCard number={1} id="customer-title" title="بيانات التواصل">
+          <Field
+            label="الاسم الكامل"
+            name="fullName"
+            value={customer.fullName}
+            onChange={updateCustomer}
+            autoComplete="name"
+            maxLength={80}
+            required
+            error={customerErrors.fullName}
+          />
 
-        {branches.length === 0 ? (
-          <p className="alert" role="alert">
-            لا توجد فروع متاحة للحجز حالياً.
-          </p>
-        ) : (
-          <fieldset className="branch-options">
-            <legend className="sr-only">الفروع المتاحة</legend>
+          <Field
+            label="رقم الجوال"
+            name="phone"
+            type="tel"
+            value={customer.phone}
+            onChange={updateCustomer}
+            autoComplete="tel"
+            maxLength={32}
+            inputMode="tel"
+            dir="ltr"
+            required
+            error={customerErrors.phone}
+            hint="مثال: 05xxxxxxxx أو +9665xxxxxxxx"
+          />
 
-            {branches.map((branch) => (
-              <label className="branch-option" key={branch.id}>
-                <input
-                  type="radio"
-                  name="branchId"
-                  value={branch.id}
-                  checked={branchId === String(branch.id)}
-                  onChange={(event) => setBranchId(event.target.value)}
-                  required
-                />
+          <Field
+            label="البريد الإلكتروني"
+            name="email"
+            type="email"
+            value={customer.email}
+            onChange={updateCustomer}
+            autoComplete="email"
+            maxLength={254}
+            dir="ltr"
+            required
+            error={customerErrors.email}
+          />
+        </StepCard>
 
-                <span className="branch-option__content">
-                  <strong>{branch.nameAr}</strong>
-                  <span>{branch.addressAr}</span>
-                  <span>{branch.workingHours}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+        {hasDetails && (
+          <StepCard number={2} id="details-title" title="تفاصيل الخدمة">
+            <DynamicForm
+              fields={service.formSchema.fields}
+              values={details}
+              errors={detailsErrors}
+              onChange={updateDetail}
+            />
+
+            {detailsGeneral && (
+              <p className="field__error" role="alert">
+                {detailsGeneral}
+              </p>
+            )}
+          </StepCard>
         )}
 
-        {customerErrors.branchId && (
-          <p className="field__error" role="alert">
-            {customerErrors.branchId}
-          </p>
-        )}
-      </section>
-
-      {/* Honeypot: hidden from people, but available to basic bots. */}
-      <div className="booking-honeypot" aria-hidden="true">
-        <label htmlFor="booking-website">Website</label>
-        <input
-          id="booking-website"
-          name="website"
-          type="text"
-          value={website}
-          onChange={(event) => setWebsite(event.target.value)}
-          tabIndex="-1"
-          autoComplete="off"
-        />
+        <StepCard number={branchStep} id="branch-title" title="اختر الفرع الأقرب لك">
+          <BranchPicker
+            branches={branches}
+            value={branchId}
+            onChange={setBranchId}
+            error={customerErrors.branchId}
+          />
+        </StepCard>
       </div>
 
-      <PriceSummary service={service} estimate={estimate} />
+      <div className="booking-aside">
+        <PriceSummary service={service} estimate={estimate} branchName={branchName} />
 
-      {submit.error && (
-        <div className="alert" role="alert">
-          {formMessage(submit.error)}
-          {submit.error.requestId && (
-            <p>
-              رقم المتابعة: <span dir="ltr">{submit.error.requestId}</span>
-            </p>
-          )}
+        {/* Honeypot: hidden from people, but available to basic bots. */}
+        <div className="booking-honeypot" aria-hidden="true">
+          <label htmlFor="booking-website">Website</label>
+          <input
+            id="booking-website"
+            name="website"
+            type="text"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+            tabIndex="-1"
+            autoComplete="off"
+          />
         </div>
-      )}
 
-      <button type="submit" className="btn" disabled={submit.busy || branches.length === 0}>
-        {submit.busy ? 'جارٍ إرسال الطلب…' : 'تأكيد الطلب'}
-      </button>
+        {submit.error && (
+          <div className="alert" role="alert">
+            {formMessage(submit.error)}
+            {submit.error.requestId && (
+              <p>
+                رقم المتابعة: <span dir="ltr">{submit.error.requestId}</span>
+              </p>
+            )}
+          </div>
+        )}
+
+        <button type="submit" className="btn" disabled={submit.busy || branches.length === 0}>
+          {submit.busy ? 'جارٍ إرسال الطلب…' : 'تأكيد الطلب'}
+        </button>
+      </div>
     </form>
   );
 }
@@ -311,15 +256,19 @@ export function Booking() {
               ]}
             />
 
-            <header className="booking-header">
-              <p className="muted">{service.groupNameAr}</p>
-              <h1>حجز {service.nameAr}</h1>
-              <p>{service.descriptionAr}</p>
-
-              <p className="price price--large">
-                {formatSar(service.priceHalalas)}
-                {service.priceUnitLabel ? ` / ${service.priceUnitLabel}` : ''}
-              </p>
+            <header className="svc-head">
+              <span
+                className={`svc-head__icon tone-${categoryStyle(service.category.slug).tone}`}
+                aria-hidden="true"
+              >
+                <Icon name={categoryStyle(service.category.slug).icon} size={30} />
+              </span>
+              <div>
+                <h1>حجز {service.nameAr}</h1>
+                <p className="muted">
+                  {service.groupNameAr} · {formatPrice(service)}
+                </p>
+              </div>
             </header>
 
             <BookingForm key={service.slug} service={service} branches={branches} />

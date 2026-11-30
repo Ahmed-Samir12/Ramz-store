@@ -430,18 +430,6 @@
   margin-block: 0.5rem;
 }
 
-.booking-form {
-  inline-size: 100%;
-  max-inline-size: 48rem;
-  margin-block: 1.5rem;
-}
-
-.booking-form > section {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
 .booking-form .section-title {
   margin: 0;
 }

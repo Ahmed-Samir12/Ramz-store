@@ -114,3 +114,21 @@
 - Not changed: the tracking response whitelist (T2.7) still has no price.
 - Service page redesigned: lavender header with the category icon, a details card, a required-documents checklist, and a sticky price card with the booking button (below the content on phones). A service without a usable price shows "unavailable" and no booking button, matching the server.
 - Verification: eslint, prettier, 137 client tests (mutation-checked: breaking the multiplication or the success total fails the tests), build, screenshots at 1280px and 390px, no horizontal overflow.
+
+## 2026-12-01: Phase 2, step 4: Booking form
+
+- The booking page is now a numbered steps layout: contact details, service details (only when the service has its own fields), branch cards, and an order summary beside the form (service, chosen branch, unit price, quantity, total; below the form on phones).
+- `Booking.jsx` split into `StepCard`, `BranchPicker`, `BookingSuccess` and `PriceSummary` (renamed heading "ملخص الطلب"). Logic unchanged: idempotency key, honeypot, error mapping, no price sent by the browser.
+- The header uses the service's category icon and tone (`booking-options` already returns the category).
+- Not built: "continue to payment" (no payment until T3). The email field stays required because the server requires it.
+- Risk: `.track-facts` now serves four screens (tracking, summary, success); rename it to a neutral name in a cleanup pass. `.booking-form` rules in `site.css` are no longer used by the booking page (`.booking-header` is still used by Track).
+- Verification: eslint, prettier, 140 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-12-01: Smooth scrolling and a copyable ticket code
+
+- Smooth scrolling app-wide with CSS (`scroll-behavior: smooth` on `html`, in `base.css`), plus `scroll-padding-block-start` (5rem, 8rem on phones) so the sticky header does not cover the target. Reduced-motion users keep instant jumps (the existing rule in `tokens.css`).
+- `ScrollToTop` (in `Layout`): a page change jumps to the top at once; `#section` links and moves inside the same page are left to the browser. Before this, opening another page kept the old scroll position.
+- Booking success: the card scrolls into view and the heading gets focus (the form was replaced but the page stayed scrolled to the old button).
+- `CopyCode`: the ticket code is a button; one click or tap copies it (clipboard API, with a select-and-copy fallback for http pages and older browsers, and a manual-copy message if both fail). Hint "اضغط على الكود لنسخه", then "تم نسخ الكود ✓". The hint is a live region.
+- Risk: the scroll offsets assume the header is about 68px (116px on phones). If the header gets more items, adjust them in `base.css`.
+- Verification: eslint, prettier, 153 client tests (mutation-checked), build, and a real Chromium run: animated scroll (about 20 positions), heading below the header, instant jump with reduced motion, instant page-change reset, real clipboard content.
