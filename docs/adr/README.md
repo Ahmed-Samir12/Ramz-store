@@ -29,3 +29,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [023](0023-split-public-and-admin-catalog.md)            | Public catalog and admin catalog are separate modules            | Accepted              |
 | [024](0024-visual-form-builder-and-quantity-field.md)    | Visual form builder, stable field names, system `quantity` field | Accepted              |
 | [025](0025-booking-idempotency-proposal.md)              | Booking idempotency key on tickets                               | Accepted              |
+| [026](0026-design-system-tokens-and-plain-css.md)        | Booking idempotency key on tickets                               | proposed              |

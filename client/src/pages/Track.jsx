@@ -125,7 +125,7 @@ export function Track() {
           </div>
         )}
 
-        <button type="submit" className="btn btn--gold" disabled={submit.busy}>
+        <button type="submit" className="btn" disabled={submit.busy}>
           {submit.busy ? 'جارٍ البحث…' : 'عرض حالة الطلب'}
         </button>
       </form>

@@ -3,6 +3,7 @@ import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { formatPrice } from '../lib/format.js';
+import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
 
 // /s/:slug : one service. Every text below comes from the database and is shown as plain text:
 // React escapes it, and we never use dangerouslySetInnerHTML (ESLint forbids it).
@@ -16,13 +17,13 @@ export function Service() {
       <QueryBoundary query={query}>
         {({ service }) => (
           <>
-            <nav className="crumbs" aria-label="مسار التصفح">
-              <Link to="/">الرئيسية</Link>
-              <span aria-hidden="true">/</span>
-              <Link to={`/c/${service.category.slug}`}>{service.category.nameAr}</Link>
-              <span aria-hidden="true">/</span>
-              <span aria-current="page">{service.nameAr}</span>
-            </nav>
+            <Breadcrumbs
+              items={[
+                { label: 'الرئيسية', to: '/' },
+                { label: service.category.nameAr, to: `/c/${service.category.slug}` },
+                { label: service.nameAr },
+              ]}
+            />
 
             <article className="service">
               <p className="muted">{service.groupNameAr}</p>
@@ -44,7 +45,7 @@ export function Service() {
                 </section>
               )}
 
-              <Link to={`/s/${service.slug}/book`} className="btn btn--gold">
+              <Link to={`/s/${service.slug}/book`} className="btn">
                 احجز الخدمة
               </Link>
             </article>

@@ -80,3 +80,28 @@
 - Limits count failures only: `createLimiter` got a `skipSuccessfulRequests` option (IP, 10 per 15 minutes); the per-code counter reuses the login throttle store (reserve before lookup, reset on success, HMAC keys, fixed window).
 - `publicCode` added to the log redaction list. Client: `lib/ticketStatus.js` (Arabic label for every status, refund sentence, times), `formatDateTime` (Riyadh time), nav link and a "track your ticket" button on the booking success screen.
 - Deviations from the build guide: failures-only counting; 400 for malformed input and 404 for no match. No migration.
+
+## 2026-11-30: Phase 1 of the frontend redesign (ADR-026)
+
+- Added design tokens (`tokens.css`), re-skinned `base.css` and `site.css` to the purple identity, new header and navy footer, `LogoMark` and `Breadcrumbs` components, theme colour `#5141c8`.
+- Kept class names and routes; removed the old gold button variant from the pages. No API or database change.
+- Tailwind was not added (see ADR-026). Two colours differ slightly from the brief for contrast.
+- Missing for later phases: business contact and branch data for the footer (no endpoint), about and services pages (do not exist), payment page (T3), employee and admin dashboards, analytics and AI assistant endpoints (do not exist).
+- Verification: eslint clean, 112 client tests, build, screenshots at 1280px and 390px, no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 1: Home page
+
+- Home matches the reference board: hero (title, purple lead line, text, "ابدأ الحجز", "تعرّف على الخدمات"), an inline SVG illustration (laptop, checklist, calendar, clock), tinted category cards, and a three-step "how it works" section. The header has an "احجز الآن" button that goes to `/#categories` and scrolls there.
+- Data: only `GET /catalog` (name, slug, service count). Icons, tints and taglines are client presentation in `lib/categoryStyle.js` keyed by slug; an unknown slug gets a neutral fallback without a tagline.
+- New files: `styles/home.css`, `components/HeroArt.jsx`; tone tokens added to `tokens.css`; the hero rules moved from `base.css` to `home.css`.
+- Not built, on purpose: "featured services" (the API has no featured flag), "why choose us" (marketing claims nobody has supplied), the "الخدمات" and "عن المكتب" menu items (those pages do not exist).
+- Risk: the three steps describe today's flow (book, then track). When payment (T3) ships, update step text and the test.
+- Verification: eslint, prettier, 117 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 2: Category and services listing
+
+- `/c/:slug` now has a purple banner (category icon, name, tagline, service count) and a card per service (name, price, arrow button), grouped by service group, using the category's tone.
+- Search: a client-side filter over the names already loaded, shown only when a category has 6 or more services (`SEARCH_MIN_SERVICES`). It ignores Arabic letter variants (أ/إ/آ/ا, ة/ه, ى/ي), diacritics and tatweel (`lib/searchText.js`). No API change.
+- New files: `styles/catalog.css`, `lib/searchText.js` (+ test), `pages/Category.test.jsx`. `Category.jsx` rewritten.
+- Not built: required documents and descriptions on the cards (the list endpoint does not return them; they are on the service page), category filters beyond name search (no data for them).
+- Verification: eslint, prettier, 127 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.

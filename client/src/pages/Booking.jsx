@@ -10,6 +10,7 @@ import { formatSar } from '../lib/format.js';
 import { formMessage, issuesOf } from '../lib/apiErrors.js';
 import { DynamicForm } from '../components/DynamicForm.jsx';
 import { newIdempotencyKey } from '../lib/idempotencyKey.js';
+import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
 
 function initialDetails(fields) {
   return Object.fromEntries(
@@ -123,7 +124,7 @@ function BookingForm({ service, branches }) {
         <p className="muted">لمعرفة حالة طلبك لاحقاً، استخدم رقم الطلب مع رقم جوالك.</p>
 
         <div className="actions booking-success__actions">
-          <Link to="/track" className="btn btn--gold">
+          <Link to="/track" className="btn">
             تتبع طلبك
           </Link>
           <Link to="/" className="btn btn--ghost">
@@ -274,11 +275,7 @@ function BookingForm({ service, branches }) {
         </div>
       )}
 
-      <button
-        type="submit"
-        className="btn btn--gold"
-        disabled={submit.busy || branches.length === 0}
-      >
+      <button type="submit" className="btn" disabled={submit.busy || branches.length === 0}>
         {submit.busy ? 'جارٍ إرسال الطلب…' : 'تأكيد الطلب'}
       </button>
     </form>
@@ -296,13 +293,13 @@ export function Booking() {
       <QueryBoundary query={query}>
         {({ service, branches }) => (
           <>
-            <nav className="crumbs" aria-label="مسار التصفح">
-              <Link to="/">الرئيسية</Link>
-              <span aria-hidden="true">/</span>
-              <Link to={`/s/${service.slug}`}>{service.nameAr}</Link>
-              <span aria-hidden="true">/</span>
-              <span aria-current="page">الحجز</span>
-            </nav>
+            <Breadcrumbs
+              items={[
+                { label: 'الرئيسية', to: '/' },
+                { label: service.nameAr, to: `/s/${service.slug}` },
+                { label: 'الحجز' },
+              ]}
+            />
 
             <header className="booking-header">
               <p className="muted">{service.groupNameAr}</p>

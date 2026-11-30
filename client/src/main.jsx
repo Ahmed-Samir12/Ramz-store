@@ -3,8 +3,11 @@ import '@fontsource/tajawal/arabic-500.css';
 import '@fontsource/tajawal/arabic-700.css';
 import '@fontsource/tajawal/latin-400.css';
 import '@fontsource/tajawal/latin-700.css';
+import './styles/tokens.css';
 import './styles/base.css';
 import './styles/site.css';
+import './styles/home.css';
+import './styles/catalog.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
