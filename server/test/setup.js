@@ -5,6 +5,9 @@ const defaults = {
   REDIS_URL: 'redis://127.0.0.1:6379',
   SESSION_SECRET: 'test-session-secret-test-session-secret-0000',
   CSRF_SECRET: 'test-csrf-secret-test-csrf-secret-1111111',
+  MOYASAR_PUBLISHABLE_KEY: 'pk_test_testPublishableKey000',
+  MOYASAR_SECRET_KEY: 'sk_test_testSecretKey000',
+  MOYASAR_WEBHOOK_SECRET: 'test-webhook-secret-test-webhook-secret-00',
 };
 // Vitest sets BASE_URL=/ on its own (a Vite default), so this one must be forced.
 process.env.BASE_URL = 'http://localhost:5173';

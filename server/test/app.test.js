@@ -111,4 +111,17 @@ describe('serving the built React app', () => {
     const res = await request(createApp({ clientDistDir: '/does/not/exist' })).get('/');
     expect(res.status).toBe(404);
   });
+
+  it('allows Moyasar only on the payment pages', async () => {
+    const app = createApp({ clientDistDir: dist });
+    const pay = (await request(app).get('/pay/RZ-ABCD2345').set('Accept', 'text/html')).headers[
+      'content-security-policy'
+    ];
+    const home = (await request(app).get('/').set('Accept', 'text/html')).headers[
+      'content-security-policy'
+    ];
+    expect(pay).toContain('https://cdn.moyasar.com');
+    expect(pay).not.toContain('unsafe-inline');
+    expect(home).not.toContain('moyasar');
+  });
 });

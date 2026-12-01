@@ -10,13 +10,13 @@ import { categoryStyle } from '../lib/categoryStyle.js';
 const countServices = (category) =>
   category.serviceGroups.reduce((total, group) => total + group.services.length, 0);
 
-// Static, factual steps of the flow that exists today (no payment step until T3).
 const STEPS = [
   {
     title: 'اختر الخدمة',
     text: 'تصفّح الفئات واختر الخدمة المناسبة مع معرفة السعر والمستندات المطلوبة.',
   },
   { title: 'أدخل بياناتك', text: 'عبّئ نموذج الحجز واختر أقرب فرع لك، ثم أكّد الطلب.' },
+  { title: 'ادفع إلكترونياً', text: 'ادفع بأمان عبر بوابة ميسّر خلال 30 دقيقة من الحجز.' },
   { title: 'تابع طلبك', text: 'احصل على رقم الطلب وتابع حالته من صفحة التتبع بدون حساب.' },
 ];
 

@@ -141,3 +141,7 @@
 - `ticketTimes` replaced by `ticketDeadlines` (only the unpaid-expiry and the work deadline while the ticket is still in progress); the past times now live in the timeline.
 - The payment page is deliberately NOT built: it depends on T3 (Moyasar), which does not exist yet.
 - Tests: timeline steps and current marker, timeout/refund path, unpaid deadline, plus mutation check (removing `aria-current` fails 2 tests). No privacy change: the code and phone still go only in the POST body.
+
+## 2026-12-01: M3 payments (Moyasar)
+
+- completed

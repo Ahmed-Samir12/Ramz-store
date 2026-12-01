@@ -416,3 +416,9 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+/* Payment page: room for Moyasar's form while it loads */
+.pay-form {
+  min-block-size: 18rem;
+  margin-block-start: var(--space-4);
+}

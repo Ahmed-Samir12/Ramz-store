@@ -31,14 +31,18 @@ export function BookingSuccess({ ticket }) {
 
       <TicketSummary ticket={ticket} />
 
-      <p className="muted">لمعرفة حالة طلبك لاحقاً، استخدم رقم الطلب مع رقم جوالك.</p>
+      <p className="muted">
+        أكمل الدفع خلال 30 دقيقة وإلا يُلغى الطلب تلقائياً. لمعرفة حالة طلبك لاحقاً، استخدم رقم
+        الطلب مع رقم جوالك.
+      </p>
 
       <div className="actions booking-success__actions">
-        <Link to="/track" className="btn">
-          تتبع طلبك
+        {/* A full page load on purpose: the payment page has its own CSP (ADR-027). */}
+        <Link to={`/pay/${ticket.publicCode}`} reloadDocument className="btn">
+          ادفع الآن
         </Link>
-        <Link to="/" className="btn btn--ghost">
-          العودة للرئيسية
+        <Link to="/track" className="btn btn--ghost">
+          تتبع طلبك
         </Link>
       </div>
     </section>

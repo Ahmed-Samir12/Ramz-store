@@ -51,6 +51,11 @@ const CODE_MESSAGES = {
   TOO_MANY_REQUESTS: 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.',
   TICKET_CODE_UNAVAILABLE: 'تعذّر إنشاء رقم الطلب الآن. حاول مرة أخرى بعد قليل.',
   TICKET_NOT_FOUND: 'لم نجد طلباً بهذه البيانات. تأكد من رقم الطلب ورقم الجوال ثم حاول مرة أخرى.',
+  TICKET_EXPIRED: 'انتهت مهلة الدفع لهذا الطلب. أنشئ طلباً جديداً من صفحة الخدمة.',
+  TICKET_ALREADY_PAID: 'تم دفع هذا الطلب من قبل. تابع حالته من صفحة التتبع.',
+  TICKET_NOT_PAYABLE: 'لا يمكن دفع هذا الطلب حالياً. تواصل مع الفرع.',
+  PAYMENTS_UNAVAILABLE: 'الدفع الإلكتروني غير متاح حالياً. حاول مرة أخرى لاحقاً.',
+  PAYMENT_GATEWAY_UNAVAILABLE: 'تعذّر الاتصال ببوابة الدفع الآن. حاول مرة أخرى بعد قليل.',
 };
 
 export function describeIssue(issue) {
