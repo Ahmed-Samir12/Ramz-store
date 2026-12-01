@@ -35,6 +35,15 @@ export function buildConfig(values) {
       maxPerIp: 30,
       windowMs: 15 * 60 * 1000,
     },
+
+    moyasar: {
+      enabled: Boolean(values.MOYASAR_SECRET_KEY),
+      live: values.MOYASAR_SECRET_KEY?.startsWith('sk_live_') ?? false,
+      publishableKey: values.MOYASAR_PUBLISHABLE_KEY ?? null,
+      secretKey: values.MOYASAR_SECRET_KEY ?? null,
+      webhookSecret: values.MOYASAR_WEBHOOK_SECRET ?? null,
+      apiBase: 'https://api.moyasar.com/v1',
+    },
   };
 }
 

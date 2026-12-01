@@ -1,21 +1,28 @@
 import helmet from 'helmet';
 
-// Security headers. The Content Security Policy only allows scripts, styles, fonts and images from
-// our own site. When the Moyasar payment form is added (task T3.2), add its addresses here on purpose.
-export function securityHeaders(config) {
-  const helmetMiddleware = helmet({
+// Content Security Policy. Every page gets the strict policy, except the payment pages (/pay/...), which also allow
+// exactly Moyasar's form library and API (ADR-027). The browser keeps the policy of the FIRST page load of the React
+// app, so links into /pay must load a full page (<Link reloadDocument>), never a client-side navigation.
+// Check a real browser's console on /pay after any Moyasar upgrade: their form may need more origins.
+const MOYASAR_CDN = 'https://cdn.moyasar.com';
+const MOYASAR_API = 'https://api.moyasar.com';
+
+function helmetFor(config, extra = {}) {
+  const add = (name) => extra[name] ?? [];
+  return helmet({
     contentSecurityPolicy: {
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
-        fontSrc: ["'self'"],
-        connectSrc: ["'self'"],
+        scriptSrc: ["'self'", ...add('script')],
+        styleSrc: ["'self'", ...add('style')],
+        imgSrc: ["'self'", 'data:', ...add('img')],
+        fontSrc: ["'self'", ...add('font')],
+        connectSrc: ["'self'", ...add('connect')],
+        frameSrc: add('frame').length ? add('frame') : ["'none'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
-        formAction: ["'self'"],
+        formAction: ["'self'", ...add('form')],
         frameAncestors: ["'none'"],
         ...(config.isProduction ? { upgradeInsecureRequests: [] } : {}),
       },
@@ -26,13 +33,29 @@ export function securityHeaders(config) {
       ? { maxAge: 31_536_000, includeSubDomains: true }
       : false,
   });
+}
+
+export function securityHeaders(config) {
+  const strict = helmetFor(config);
+  const payment = helmetFor(config, {
+    script: [MOYASAR_CDN],
+    style: [MOYASAR_CDN],
+    img: [MOYASAR_CDN],
+    font: [MOYASAR_CDN],
+    connect: [MOYASAR_API],
+    form: [MOYASAR_API],
+  });
+
+  function contentPolicy(req, res, next) {
+    return (req.path.startsWith('/pay/') ? payment : strict)(req, res, next);
+  }
 
   function permissionsPolicy(req, res, next) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   }
 
-  return [helmetMiddleware, permissionsPolicy];
+  return [contentPolicy, permissionsPolicy];
 }
 
 // Answers are not cached by the browser: they may contain personal data.

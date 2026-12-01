@@ -26,6 +26,16 @@ const schema = z
     SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
     CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
     CLIENT_DIST_DIR: z.string().min(1).optional(), // folder of the built React app
+    // Moyasar (M3). Optional so development and tests start without them; all three go together.
+    MOYASAR_PUBLISHABLE_KEY: z
+      .string()
+      .regex(/^pk_(test|live)_[A-Za-z0-9]+$/, 'must start with pk_test_ or pk_live_')
+      .optional(),
+    MOYASAR_SECRET_KEY: z
+      .string()
+      .regex(/^sk_(test|live)_[A-Za-z0-9]+$/, 'must start with sk_test_ or sk_live_')
+      .optional(),
+    MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -51,6 +61,30 @@ const schema = z
             message: 'still has the placeholder value',
           });
         }
+      }
+    }
+
+    const moyasar = ['MOYASAR_PUBLISHABLE_KEY', 'MOYASAR_SECRET_KEY', 'MOYASAR_WEBHOOK_SECRET'];
+    const present = moyasar.filter((name) => env[name]);
+    if (present.length > 0 && present.length < moyasar.length) {
+      for (const name of moyasar) {
+        if (!env[name]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'is required with the other Moyasar settings',
+          });
+        }
+      }
+    }
+    if (env.MOYASAR_PUBLISHABLE_KEY && env.MOYASAR_SECRET_KEY) {
+      const mode = (key) => key.split('_')[1];
+      if (mode(env.MOYASAR_PUBLISHABLE_KEY) !== mode(env.MOYASAR_SECRET_KEY)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_SECRET_KEY'],
+          message: 'test and live keys are mixed',
+        });
       }
     }
   });

@@ -6,6 +6,7 @@ import { redis } from './database/redis.js';
 import { logger } from './shared/logger.js';
 import { startExpiryJob } from './modules/booking/expiry.job.js';
 import { primePasswordHashing } from './shared/password.js';
+import { startReconcileJob } from './modules/payments/reconcile.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -28,7 +29,12 @@ const server = createApp().listen(config.port, () => {
 });
 
 // Background jobs. Each returns a function that stops it. Add the next job (T3.5, T4.9, ...) to this list.
-const stopJobs = [startExpiryJob()];
+if (config.isProduction && !config.moyasar.enabled) {
+  logger.warn('Moyasar keys are not set: customers cannot pay.');
+}
+
+// Background jobs. Each returns a function that stops it.
+const stopJobs = [startExpiryJob(), ...(config.moyasar.enabled ? [startReconcileJob()] : [])];
 
 server.headersTimeout = 15_000; // protects against very slow clients
 server.requestTimeout = 30_000;

@@ -22,6 +22,7 @@ import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { trackingRouter } from './modules/tracking/tracking.routes.js';
+import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -52,6 +53,10 @@ export function createApp({
 
   // 4. Everything below is dynamic: no caching, small JSON bodies only.
   app.use(noStore);
+
+  // 4b. Payment webhooks (server to server): own JSON limit, before the global parser, rate limit, session and CSRF.
+  app.use(webhookRouter(useRedis));
+
   app.use(express.json({ limit: '20kb' }));
 
   // 5. Protection: rate limit, then session, then CSRF check (in this order).
@@ -81,6 +86,7 @@ export function createApp({
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
   app.use('/api/v1', trackingRouter(useRedis));
+  app.use('/api/v1', paymentsRouter(useRedis));
 
   app.use('/api/v1/admin', employeesAdminRouter);
   app.use('/api/v1/admin', catalogAdminRouter);
