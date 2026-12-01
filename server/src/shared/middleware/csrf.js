@@ -21,7 +21,7 @@ const csrf = doubleCsrf({
   cookieName: config.cookies.csrfName,
   cookieOptions: csrfCookieOptions,
   size: 32,
-  getCsrfTokenFromRequest: (req) => req.headers['x-csrf-token'] ?? req.body?._csrf,
+  getCsrfTokenFromRequest: (req) => req.headers['x-csrf-token'], // header only (ADR-021): no body fallback
   skipCsrfProtection: (req) => skipPrefixes.some((prefix) => req.path.startsWith(prefix)),
   errorConfig: { statusCode: 403, message: 'invalid csrf token', code: 'EBADCSRFTOKEN' },
 });

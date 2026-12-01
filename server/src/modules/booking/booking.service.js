@@ -10,6 +10,7 @@ import {
   EXPIRY_MAX_BATCHES_PER_RUN,
   MAX_UNPAID_PER_PHONE,
   UNPAID_TTL_MINUTES,
+  PAYMENT_GRACE_MINUTES,
 } from './booking.policy.js';
 import {
   buildDetailsSchema,
@@ -283,6 +284,7 @@ export async function expireUnpaidTickets() {
     const cancelled = await repo.cancelExpiredUnpaid({
       windowMinutes: UNPAID_TTL_MINUTES,
       batchSize: EXPIRY_BATCH_SIZE,
+      graceMinutes: PAYMENT_GRACE_MINUTES,
     });
 
     total += cancelled;

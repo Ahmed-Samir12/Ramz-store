@@ -31,8 +31,13 @@ export function findEmployeeById(id, db = prisma) {
   return db.employee.findUnique({ where: { id }, select: employeeSelect });
 }
 
-export function findActiveBranch(id, db = prisma) {
-  return db.branch.findFirst({ where: { id, active: true }, select: { id: true } });
+// FOR SHARE (ADR-023 decision 7): waits for a branch deactivation in progress and then re-reads the row, so an
+// employee can never be created in, or moved to, a branch that is being switched off. Tagged template: parameterized.
+export async function findActiveBranch(id, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id FROM branches WHERE id = ${id} AND active = TRUE FOR SHARE
+  `;
+  return rows[0] ?? null;
 }
 
 export function createEmployee(data, db = prisma) {

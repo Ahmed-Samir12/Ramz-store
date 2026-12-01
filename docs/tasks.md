@@ -14,7 +14,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T0.4 Local infrastructure: Docker Compose (Postgres 17, Redis 7, separate `ramz_test` database). `/livez` (process) and `/healthz` (Postgres and Redis, 200 or 503).
 - [x] T0.5 Lint rules: ESLint and Prettier (no import restrictions since ADR-019).
 - [x] T0.6 Test setup: Vitest and Supertest, in-memory stand-ins for unit tests, integration tests gated on `TEST_DATABASE_URL` and `TEST_REDIS_URL`, fake clock helper.
-- [x] T0.7 CI: lint, format, type check, tests with Postgres and Redis services, `npm audit` at high severity; Dependabot for npm and GitHub Actions.
+- [x] T0.7 CI: lint, format, type check, tests with Postgres and Redis services, `npm audit` at high severity; Dependabot for GitHub Actions.
 - [x] T0.8 Logging and errors: pino with request ids and redaction, typed errors, one error handler, Arabic HTML and JSON error responses.
 - [x] T0.9 Security middleware: Helmet with nonce CSP, Redis sessions, CSRF, rate limiter factory, body limits, trust proxy.
 - [x] T0.10 Documentation set: this folder, ADR per decision, PR template that asks whether a decision changed.
@@ -37,7 +37,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T2.3 Dynamic booking form (a React component driven by the service form definition), validated on the server from the same schema. No credential fields, warning text, free-text length caps, required email. Must follow the T2.3/T2.5 requirements recorded in ADR-024 (server-computed totals, `quantity` rules, a required checkbox must be ticked).
 - [x] T2.4 Branch selection step showing only active branches.
 - [x] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row. Also (ADR-024): the total is `unit price x quantity` computed on the server, and the form field definitions are snapshotted in `tickets.details`; the ticket viewer uses the snapshot.
-- [x] T2.6 Booking anti-abuse ... (done 2026-11-29): per-IP limit 20/hour, honeypot (400, nothing saved), per-phone limit 5 unpaid per 30 minutes (429 TOO_MANY_UNPAID_TICKETS), job runner `src/jobs/runner.js`, expiry job every minute (`booking/expiry.job.js`) that cancels, fails PENDING payments and writes `ticket_expired`.
+- [x] T2.6 Booking anti-abuse (done 2026-11-29): per-IP limit 20/hour, honeypot (400, nothing saved), per-phone limit 5 unpaid per 30 minutes (429 TOO_MANY_UNPAID_TICKETS), job runner `src/jobs/runner.js`, expiry job every minute (`booking/expiry.job.js`) that cancels, fails PENDING payments and writes `ticket_expired`.
 - [x] T2.7 Ticket tracking page by code plus phone, rate limited (done 2026-11-29): `POST /api/v1/track`, `modules/tracking/`, client `/track`. 10 failed lookups per IP and 10 wrong-phone attempts per code per 15 minutes, successes never counted; one 404 `TICKET_NOT_FOUND` for wrong phone and unknown code.
 
 ## M3: Payments
@@ -77,7 +77,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [ ] T6.1 Catalog retrieval: choose relevant services and branch info per question from the database.
 - [ ] T6.2 Assistant endpoint with an Arabic system prompt, answer-only-from-catalog rule, no write tools, service links.
 - [ ] T6.3 Guardrails: rate limits, input and output caps, cost alerts, fallback message pointing to a branch, logs without personal data.
-- [ ] T6.4 Chat widget in vanilla JS with accessible markup and service link buttons.
+- [ ] T6.4 Chat widget in React component with accessible markup and service link buttons.
 - [ ] T6.5 Evaluation set of about 40 real client questions with expected facts, run before every prompt change.
 
 ## M7: Statistics and dashboards
