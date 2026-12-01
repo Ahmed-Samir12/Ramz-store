@@ -42,6 +42,34 @@ describe('Service page', () => {
     expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
   });
 
+  it('shows the category, a price card with the unit, and a checklist of documents', async () => {
+    fakeApi({ 'GET /services/printing': { service: SERVICE } });
+    renderAt('/s/printing');
+    await screen.findByRole('heading', { level: 1, name: 'طباعة' });
+
+    expect(screen.getByText(/الخدمات الطلابية · الطباعة/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'تفاصيل الخدمة' })).toBeInTheDocument();
+    const price = screen.getByRole('complementary', { name: 'السعر' });
+    expect(price).toHaveTextContent(/1\.50/);
+    expect(price).toHaveTextContent('للنسخة');
+    expect(screen.getByRole('heading', { name: 'المستندات المطلوبة' })).toBeInTheDocument();
+  });
+
+  it('hides the documents section when the service needs none', async () => {
+    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, requiredDocsAr: [] } } });
+    renderAt('/s/printing');
+    await screen.findByRole('heading', { level: 1, name: 'طباعة' });
+    expect(screen.queryByRole('heading', { name: 'المستندات المطلوبة' })).not.toBeInTheDocument();
+  });
+
+  it('offers no booking button for a service without a price', async () => {
+    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, priceHalalas: null } } });
+    renderAt('/s/printing');
+    await screen.findByRole('heading', { level: 1, name: 'طباعة' });
+    expect(screen.queryByRole('link', { name: 'احجز الخدمة' })).not.toBeInTheDocument();
+    expect(screen.getByText('هذه الخدمة غير متاحة للحجز حالياً.')).toBeInTheDocument();
+  });
+
   it('shows the not-found page when the server answers 404', async () => {
     fakeApi({});
     renderAt('/s/nope');

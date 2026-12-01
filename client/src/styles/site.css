@@ -15,23 +15,45 @@
   color: var(--muted);
 }
 
-/* Breadcrumbs */
+/* Breadcrumbs (components/Breadcrumbs.jsx). The separator points left, the direction of "going deeper" in RTL. */
 .crumbs {
+  margin-block: var(--space-5) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.crumbs ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block: 1.5rem 1rem;
-  color: var(--muted);
-  font-size: 0.9rem;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crumbs li + li::before {
+  content: '\2039' / '';
+  margin-inline-end: var(--space-2);
+}
+
+.crumbs [aria-current='page'] {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 /* A whole card that is one link (the link text is the card title; ::after stretches the click area) */
 .card--link {
   position: relative;
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
 }
 
 .card--link:hover {
-  border-color: var(--navy);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .card__link {
@@ -43,7 +65,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
 }
 
 .card__link:focus-visible {
@@ -51,38 +73,14 @@
 }
 
 .card--link:has(.card__link:focus-visible) {
-  outline: 3px solid var(--navy);
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 
 /* Service list in a category */
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.list__item {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  padding: 0.875rem 1.125rem;
-}
-
-.list__title {
-  font-weight: 700;
-}
 
 .price {
-  color: var(--navy);
+  color: var(--primary);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -96,7 +94,8 @@
 .service {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -122,7 +121,7 @@
 }
 
 .state--error {
-  color: #8a1c1c;
+  color: var(--danger-ink);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -136,7 +135,8 @@
   gap: 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 1.25rem;
   max-inline-size: 42rem;
 }
@@ -161,9 +161,9 @@
 .field select {
   font: inherit;
   padding: 0.625rem 0.75rem;
-  border: 1px solid #aab0c8;
-  border-radius: 0.5rem;
-  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   color: var(--ink);
   min-block-size: 2.75rem;
 }
@@ -182,7 +182,7 @@
 .field input[aria-invalid='true'],
 .field textarea[aria-invalid='true'],
 .field select[aria-invalid='true'] {
-  border-color: #b42323;
+  border-color: var(--danger-ink);
 }
 
 .field__hint {
@@ -193,16 +193,17 @@
 
 .field__error {
   margin: 0;
-  color: #8a1c1c;
+  color: var(--danger-ink);
   font-size: 0.9rem;
 }
 
 .alert {
   margin: 0;
   padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: #fdecec;
-  color: #7a1616;
+  border-radius: var(--radius-md);
+  border-inline-start: 4px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
 }
 
 .alert ul {
@@ -219,8 +220,8 @@
 
 .btn--ghost {
   background: transparent;
-  color: var(--navy);
-  border: 1px solid var(--navy);
+  color: var(--primary);
+  border: 1px solid var(--primary);
 }
 
 .btn--small {
@@ -240,15 +241,21 @@
 
 .admin-nav a {
   padding: 0.5rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-decoration: none;
-  color: var(--navy);
+  color: var(--primary);
   border: 1px solid var(--line);
   background: var(--surface);
+  transition: background var(--ease);
+}
+
+.admin-nav a:hover {
+  background: var(--lavender);
 }
 
 .admin-nav a[aria-current='page'] {
-  background: var(--navy);
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
 }
 
@@ -260,7 +267,8 @@
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .table {
@@ -277,8 +285,13 @@
 }
 
 .table th {
+  background: var(--bg);
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+.table tbody tr:hover {
+  background: var(--bg);
 }
 
 .table tr:last-child td {
@@ -291,12 +304,12 @@
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
-  background: #e3f4e7;
-  color: #1c5a2d;
+  background: var(--success-soft);
+  color: var(--success-ink);
 }
 
 .badge--off {
-  background: #eceef5;
+  background: var(--lavender);
   color: var(--muted);
 }
 
@@ -376,7 +389,7 @@
 .builder__row > input {
   font: inherit;
   padding: 0.625rem 0.75rem;
-  border: 1px solid #aab0c8;
+  border: 1px solid var(--line-strong);
   border-radius: 0.5rem;
   min-block-size: 2.75rem;
 }
@@ -417,28 +430,16 @@
   margin-block: 0.5rem;
 }
 
-.booking-form {
-  inline-size: 100%;
-  max-inline-size: 48rem;
-  margin-block: 1.5rem;
-}
-
-.booking-form > section {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
 .booking-form .section-title {
   margin: 0;
 }
 
 .booking-notice {
   padding: 1rem;
-  border: 1px solid #e8c56b;
-  border-radius: 0.75rem;
-  background: #fff8e5;
-  color: #5d4300;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
 }
 
 .booking-notice h2 {
@@ -467,7 +468,7 @@
   block-size: 1.125rem;
   min-block-size: auto;
   margin-block-start: 0.3rem;
-  accent-color: var(--navy);
+  accent-color: var(--primary);
 }
 
 .branch-options {
@@ -490,8 +491,8 @@
 }
 
 .branch-option:has(input:checked) {
-  border-color: var(--navy);
-  outline: 2px solid var(--navy);
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
 
@@ -499,7 +500,7 @@
   inline-size: 1.125rem;
   block-size: 1.125rem;
   margin-block-start: 0.35rem;
-  accent-color: var(--navy);
+  accent-color: var(--primary);
 }
 
 .branch-option__content {
@@ -526,7 +527,8 @@
   margin: 3rem auto;
   padding: 2rem;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
   background: var(--surface);
   text-align: center;
 }
@@ -538,8 +540,8 @@
   margin: 0 auto 1rem;
   place-items: center;
   border-radius: 50%;
-  background: #e7f5ec;
-  color: #176b37;
+  background: var(--success-soft);
+  color: var(--success-ink);
   font-size: 1.5rem;
   font-weight: 700;
 }
@@ -547,10 +549,89 @@
 .booking-success__code {
   margin-block: 1rem 1.5rem;
   padding: 0.875rem;
-  border: 1px dashed var(--navy);
+  border: 1px dashed var(--primary);
   border-radius: 0.625rem;
-  color: var(--navy);
+  color: var(--primary);
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+
+/* Ticket tracking (T2.7) */
+
+.track-form {
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  margin-block: 1.5rem;
+}
+
+.track-result {
+  max-inline-size: 38rem;
+  margin-block: 1.5rem 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  background: var(--surface);
+}
+
+.track-result h2 {
+  margin-block: 0.5rem;
+  outline: none;
+}
+
+.track-status {
+  display: inline-block;
+  margin: 0;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: var(--info-soft);
+  color: var(--info-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.track-status--ok {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+.track-status--warn {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.track-status--muted {
+  background: var(--lavender);
+  color: var(--muted);
+}
+
+.track-note {
+  margin-block: 0.5rem 1rem;
+}
+
+.track-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.track-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--line);
+}
+.track-facts dt {
+  color: var(--muted);
+}
+.track-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.track-help {
+  margin-block: 1rem 2rem;
+}
+
+.booking-success__actions {
+  justify-content: center;
 }

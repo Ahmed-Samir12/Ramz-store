@@ -1,14 +1,15 @@
-// Icon and colour of each category card. This is presentation, so it lives in the client, keyed by the
-// category slug from the database. A category the admin adds later gets the fallback until it is added here.
+// Icon, tone and short tagline of each category card. This is presentation, so it lives in the client, keyed by
+// the category slug from the database (the API has no description field for categories). A category the admin
+// adds later gets the fallback (no tagline) until it is added here. Tones are defined in styles/tokens.css.
 const STYLES = {
-  student: { icon: 'cap', color: '#4b3fa8' },
-  individual: { icon: 'user', color: '#1f6b4a' },
-  business: { icon: 'building', color: '#1d2a6b' },
-  institution: { icon: 'building', color: '#1d2a6b' },
-  company: { icon: 'briefcase', color: '#a8741a' },
+  student: { icon: 'cap', tone: 'blue', tagline: 'خدمات الطلاب والدارسين' },
+  individual: { icon: 'user', tone: 'purple', tagline: 'خدماتك الشخصية اليومية' },
+  business: { icon: 'building', tone: 'mint', tagline: 'خدمات المؤسسات والشركات والجهات' },
+  institution: { icon: 'building', tone: 'mint', tagline: 'خدمات المؤسسات والجهات' },
+  company: { icon: 'briefcase', tone: 'peach', tagline: 'خدمات الشركات والأعمال' },
 };
 
-const FALLBACK = { icon: 'briefcase', color: '#1d2a6b' };
+const FALLBACK = { icon: 'briefcase', tone: 'purple', tagline: '' };
 
 export function categoryStyle(slug) {
   return STYLES[slug] ?? FALLBACK;

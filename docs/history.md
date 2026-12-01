@@ -73,3 +73,72 @@
 - Added the per-phone limit (5 unpaid tickets in 30 minutes, HTTP 429 `TOO_MANY_UNPAID_TICKETS`), a soft limit. Numbers live in `booking.policy.js`.
 - Deviations from the build guide: the honeypot answers 400 instead of a fake success (kept from T2.3); the per-phone limit is 429 instead of 409.
 - No migration. Tests: runner (fake clock), expiry (real Postgres, including concurrent sweepers and the pay-versus-expire race), anti-abuse over HTTP.
+
+## 2026-11-29: T2.7 ticket tracking
+
+- Added `modules/tracking/` (schemas, repository, service, per-code throttle, routes) and the `/track` page. One query on code AND phone; the view is a hand-written whitelist (service, branch, status, times; `expiresAt` only while unpaid). No customer data, price, answers or employee.
+- Limits count failures only: `createLimiter` got a `skipSuccessfulRequests` option (IP, 10 per 15 minutes); the per-code counter reuses the login throttle store (reserve before lookup, reset on success, HMAC keys, fixed window).
+- `publicCode` added to the log redaction list. Client: `lib/ticketStatus.js` (Arabic label for every status, refund sentence, times), `formatDateTime` (Riyadh time), nav link and a "track your ticket" button on the booking success screen.
+- Deviations from the build guide: failures-only counting; 400 for malformed input and 404 for no match. No migration.
+
+## 2026-11-30: Phase 1 of the frontend redesign (ADR-026)
+
+- Added design tokens (`tokens.css`), re-skinned `base.css` and `site.css` to the purple identity, new header and navy footer, `LogoMark` and `Breadcrumbs` components, theme colour `#5141c8`.
+- Kept class names and routes; removed the old gold button variant from the pages. No API or database change.
+- Tailwind was not added (see ADR-026). Two colours differ slightly from the brief for contrast.
+- Missing for later phases: business contact and branch data for the footer (no endpoint), about and services pages (do not exist), payment page (T3), employee and admin dashboards, analytics and AI assistant endpoints (do not exist).
+- Verification: eslint clean, 112 client tests, build, screenshots at 1280px and 390px, no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 1: Home page
+
+- Home matches the reference board: hero (title, purple lead line, text, "ابدأ الحجز", "تعرّف على الخدمات"), an inline SVG illustration (laptop, checklist, calendar, clock), tinted category cards, and a three-step "how it works" section. The header has an "احجز الآن" button that goes to `/#categories` and scrolls there.
+- Data: only `GET /catalog` (name, slug, service count). Icons, tints and taglines are client presentation in `lib/categoryStyle.js` keyed by slug; an unknown slug gets a neutral fallback without a tagline.
+- New files: `styles/home.css`, `components/HeroArt.jsx`; tone tokens added to `tokens.css`; the hero rules moved from `base.css` to `home.css`.
+- Not built, on purpose: "featured services" (the API has no featured flag), "why choose us" (marketing claims nobody has supplied), the "الخدمات" and "عن المكتب" menu items (those pages do not exist).
+- Risk: the three steps describe today's flow (book, then track). When payment (T3) ships, update step text and the test.
+- Verification: eslint, prettier, 117 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 2: Category and services listing
+
+- `/c/:slug` now has a purple banner (category icon, name, tagline, service count) and a card per service (name, price, arrow button), grouped by service group, using the category's tone.
+- Search: a client-side filter over the names already loaded, shown only when a category has 6 or more services (`SEARCH_MIN_SERVICES`). It ignores Arabic letter variants (أ/إ/آ/ا, ة/ه, ى/ي), diacritics and tatweel (`lib/searchText.js`). No API change.
+- New files: `styles/catalog.css`, `lib/searchText.js` (+ test), `pages/Category.test.jsx`. `Category.jsx` rewritten.
+- Not built: required documents and descriptions on the cards (the list endpoint does not return them; they are on the service page), category filters beyond name search (no data for them).
+- Verification: eslint, prettier, 127 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-11-30 (later): Phase 2, step 3: Service page, and the quantity-price fix
+
+- Bug fixed: the booking page showed only the unit price and the success screen showed only the ticket code, so a per-unit booking (price x quantity) looked wrong in the UI although the server stored the right total.
+- Fix: a live price summary on the form (`lib/pricing.js` `estimateTotal`, a preview that mirrors the server's rules; the server stays the only place the real total is calculated) and a ticket summary on the success screen (`TicketSummary`) that shows the server's own `unitPriceHalalas`, `quantity` and `totalHalalas`.
+- Risk: the preview repeats server pricing rules. If discounts or tax are added, replace it with a server price-preview endpoint.
+- Not changed: the tracking response whitelist (T2.7) still has no price.
+- Service page redesigned: lavender header with the category icon, a details card, a required-documents checklist, and a sticky price card with the booking button (below the content on phones). A service without a usable price shows "unavailable" and no booking button, matching the server.
+- Verification: eslint, prettier, 137 client tests (mutation-checked: breaking the multiplication or the success total fails the tests), build, screenshots at 1280px and 390px, no horizontal overflow.
+
+## 2026-12-01: Phase 2, step 4: Booking form
+
+- The booking page is now a numbered steps layout: contact details, service details (only when the service has its own fields), branch cards, and an order summary beside the form (service, chosen branch, unit price, quantity, total; below the form on phones).
+- `Booking.jsx` split into `StepCard`, `BranchPicker`, `BookingSuccess` and `PriceSummary` (renamed heading "ملخص الطلب"). Logic unchanged: idempotency key, honeypot, error mapping, no price sent by the browser.
+- The header uses the service's category icon and tone (`booking-options` already returns the category).
+- Not built: "continue to payment" (no payment until T3). The email field stays required because the server requires it.
+- Risk: `.track-facts` now serves four screens (tracking, summary, success); rename it to a neutral name in a cleanup pass. `.booking-form` rules in `site.css` are no longer used by the booking page (`.booking-header` is still used by Track).
+- Verification: eslint, prettier, 140 client tests, build, screenshots at 1280px and 390px with no horizontal overflow.
+
+## 2026-12-01: Smooth scrolling and a copyable ticket code
+
+- Smooth scrolling app-wide with CSS (`scroll-behavior: smooth` on `html`, in `base.css`), plus `scroll-padding-block-start` (5rem, 8rem on phones) so the sticky header does not cover the target. Reduced-motion users keep instant jumps (the existing rule in `tokens.css`).
+- `ScrollToTop` (in `Layout`): a page change jumps to the top at once; `#section` links and moves inside the same page are left to the browser. Before this, opening another page kept the old scroll position.
+- Booking success: the card scrolls into view and the heading gets focus (the form was replaced but the page stayed scrolled to the old button).
+- `CopyCode`: the ticket code is a button; one click or tap copies it (clipboard API, with a select-and-copy fallback for http pages and older browsers, and a manual-copy message if both fail). Hint "اضغط على الكود لنسخه", then "تم نسخ الكود ✓". The hint is a live region.
+- Risk: the scroll offsets assume the header is about 68px (116px on phones). If the header gets more items, adjust them in `base.css`.
+- Verification: eslint, prettier, 153 client tests (mutation-checked), build, and a real Chromium run: animated scroll (about 20 positions), heading below the header, instant jump with reduced motion, instant page-change reset, real clipboard content.
+
+## 2026-12-01 — Frontend redesign, phase 3: ticket tracking
+
+- Restyled `/track` with the shared `.svc-head` header and a two-column layout (form beside the answer from 56rem, stacked below).
+- New `TicketTimeline` (ordered list, `aria-current="step"`, hidden state text so colour and icon are never the only signal). Steps come from `ticketTimeline(ticket)` in `lib/ticketStatus.js`: normal path received → payment → assignment → work → done; off-path for timed out / refund pending / refunded / refund failed / cancelled.
+- Decision: the timeline shows only times the T2.7 whitelist sends (createdAt, paidAt, completedAt, timedOutAt). There is no assignment or start time in the API, so those steps show no time. Inventing them would be wrong data on a customer-facing page. If wanted later, it is a server change plus a new ADR.
+- Decision: step labels are nouns ("إسناد الطلب"), never equal to a status label, so the badge and the timeline never repeat the same sentence.
+- `ticketTimes` replaced by `ticketDeadlines` (only the unpaid-expiry and the work deadline while the ticket is still in progress); the past times now live in the timeline.
+- The payment page is deliberately NOT built: it depends on T3 (Moyasar), which does not exist yet.
+- Tests: timeline steps and current marker, timeout/refund path, unpaid deadline, plus mutation check (removing `aria-current` fails 2 tests). No privacy change: the code and phone still go only in the POST body.

@@ -1,0 +1,95 @@
+/* Design tokens of Ramz (مكتبة الرمز الرقمية). The ONLY place where colours, spacing, radii, shadows and type
+   sizes are defined; every other stylesheet uses var(--name). Values come from the approved UI board.
+
+   Accessibility refinements to the brief (contrast measured against WCAG 2.2, text needs 4.5:1):
+   - Secondary text #77799B gave only 3.95:1 on the page background, so --muted is the darker #65678A (5.1:1).
+   - Success #20BF8F, warning #F4A340 and danger #E45B70 are too light for text (2.4, 2.1 and 3.5:1 on white). They are
+     used for fills, icons and borders; text on a tinted background uses the matching -ink colour (all above 4.7:1).
+   - White on indigo #7165ED is 4.4:1, so indigo is decoration only; buttons use --primary (7.1:1 with white).
+   - Form field borders use --line-strong (3.1:1 on white) as WCAG 1.4.11 asks for controls. */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --primary: #5141c8;
+  --primary-hover: #4334b0;
+  --indigo: #7165ed;
+  --navy: #171b55;
+  --lavender: #f0efff;
+
+  /* Surfaces and text */
+  --bg: #f7f7ff;
+  --surface: #ffffff;
+  --ink: #171b55;
+  --muted: #65678a;
+  --line: #e8e7f5;
+  --line-strong: #8f91b0;
+
+  /* Status: a fill colour, a soft background and an ink colour for text on that background */
+  --success: #20bf8f;
+  --success-soft: #e3f6ef;
+  --success-ink: #0b7a5a;
+  --warning: #f4a340;
+  --warning-soft: #fff2e3;
+  --warning-ink: #8a5300;
+  --danger: #e45b70;
+  --danger-soft: #fdecef;
+  --danger-ink: #b4233d;
+  --info-soft: var(--lavender);
+  --info-ink: #4b3db8;
+
+  /* Category tones (a soft background and an ink colour, both >= 4.5:1 together) */
+  --tone-purple-bg: #ece9ff;
+  --tone-purple-ink: #4334b0;
+  --tone-blue-bg: #e6eeff;
+  --tone-blue-ink: #2a48a8;
+  --tone-mint-bg: var(--success-soft);
+  --tone-mint-ink: var(--success-ink);
+  --tone-peach-bg: var(--warning-soft);
+  --tone-peach-ink: var(--warning-ink);
+
+  /* Radii (12 to 18px as in the board) */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.125rem;
+  --radius-pill: 999px;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* Shadows: two levels only, both tinted with the brand colour */
+  --shadow-sm: 0 1px 2px rgb(23 27 85 / 6%);
+  --shadow-md: 0 8px 24px rgb(81 65 200 / 10%);
+
+  /* Typography */
+  --font: Tajawal, system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(1.75rem, 4vw, 2.5rem);
+
+  /* Motion and layout */
+  --ease: 150ms ease;
+  --page-width: 80rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

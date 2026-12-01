@@ -1,0 +1,213 @@
+/* Home page: hero, category cards, steps. Tokens only; logical properties so it follows RTL. */
+
+/* Category tones: used by the category icon chips */
+.tone-purple {
+  background: var(--tone-purple-bg);
+  color: var(--tone-purple-ink);
+}
+.tone-blue {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
+}
+.tone-mint {
+  background: var(--tone-mint-bg);
+  color: var(--tone-mint-ink);
+}
+.tone-peach {
+  background: var(--tone-peach-bg);
+  color: var(--tone-peach-ink);
+}
+
+/* Hero (replaces the simple hero of base.css) */
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  background: linear-gradient(180deg, var(--lavender), var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+}
+
+@media (min-width: 56rem) {
+  .hero {
+    grid-template-columns: 1.1fr 0.9fr;
+    padding: var(--space-7) var(--space-7);
+  }
+}
+
+.hero__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.25;
+}
+
+.hero p {
+  margin: 0;
+}
+
+.hero p.hero__lead {
+  color: var(--primary);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.hero p.hero__body {
+  max-inline-size: 32rem;
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.hero .actions {
+  margin-block-start: var(--space-3);
+  gap: var(--space-4);
+}
+
+.hero__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.art {
+  display: none;
+  inline-size: 100%;
+  max-inline-size: 26rem;
+  justify-self: center;
+}
+
+@media (min-width: 40rem) {
+  .art {
+    display: block;
+  }
+}
+
+.art__blob {
+  fill: var(--tone-purple-bg);
+}
+.art__screen-frame {
+  fill: var(--indigo);
+}
+.art__screen {
+  fill: var(--surface);
+}
+.art__check {
+  fill: var(--lavender);
+  stroke: var(--indigo);
+  stroke-width: 1.5;
+}
+.art__tick {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art__line {
+  fill: var(--line);
+}
+.art__line--short {
+  fill: var(--lavender);
+}
+.art__base {
+  fill: var(--line-strong);
+  opacity: 0.45;
+}
+.art__calendar {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.art__calendar-head {
+  fill: var(--primary);
+}
+.art__day {
+  fill: var(--lavender);
+}
+.art__day--on {
+  fill: var(--primary);
+}
+.art__clock {
+  fill: var(--indigo);
+}
+.art__clock-face {
+  fill: var(--surface);
+}
+.art__hands {
+  fill: none;
+  stroke: var(--navy);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* Category cards */
+.cats {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.cat {
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+}
+
+.cat__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: var(--radius-lg);
+  margin-block-end: var(--space-1);
+}
+
+.cat h3 {
+  font-size: var(--text-lg);
+}
+
+.cat__count {
+  margin: 0;
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* Steps */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+}
+
+.steps__item {
+  gap: var(--space-2);
+}
+
+.steps__num {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.steps__item p {
+  margin: 0;
+}

@@ -29,7 +29,7 @@ describe('App', () => {
   it('shows the home page with the categories from the API', async () => {
     fakeApi({ 'GET /catalog': CATALOG });
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('احجز خدمتك إلكترونياً');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('كل خدماتك في مكان واحد');
     expect(screen.getByRole('status')).toHaveTextContent('جارٍ التحميل');
     const list = await screen.findByRole('list', { name: 'فئات الخدمات' });
     expect(list.querySelectorAll('li')).toHaveLength(2);

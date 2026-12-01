@@ -38,7 +38,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T2.4 Branch selection step showing only active branches.
 - [x] T2.5 Ticket creation: unpaid ticket, random public code, price and service name snapshots, event row. Also (ADR-024): the total is `unit price x quantity` computed on the server, and the form field definitions are snapshotted in `tickets.details`; the ticket viewer uses the snapshot.
 - [x] T2.6 Booking anti-abuse ... (done 2026-11-29): per-IP limit 20/hour, honeypot (400, nothing saved), per-phone limit 5 unpaid per 30 minutes (429 TOO_MANY_UNPAID_TICKETS), job runner `src/jobs/runner.js`, expiry job every minute (`booking/expiry.job.js`) that cancels, fails PENDING payments and writes `ticket_expired`.
-- [ ] T2.7 Ticket tracking page by code plus phone, rate limited.
+- [x] T2.7 Ticket tracking page by code plus phone, rate limited (done 2026-11-29): `POST /api/v1/track`, `modules/tracking/`, client `/track`. 10 failed lookups per IP and 10 wrong-phone attempts per code per 15 minutes, successes never counted; one 404 `TICKET_NOT_FOUND` for wrong phone and unknown code.
 
 ## M3: Payments
 

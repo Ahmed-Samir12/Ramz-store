@@ -21,3 +21,16 @@ export function halalasToRiyals(halalas) {
   const part = String(halalas % 100).padStart(2, '0');
   return `${whole}.${part}`;
 }
+
+// A moment from the server (an ISO string) as the office's local date and time: "29 نوفمبر 2026، 8:30 م".
+// Riyadh time on purpose, whatever the visitor's device says. Gregorian calendar and Latin digits, like formatSar.
+const DATE_TIME = new Intl.DateTimeFormat('ar-SA-u-nu-latn-ca-gregory', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Riyadh',
+});
+
+export function formatDateTime(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : DATE_TIME.format(date);
+}
