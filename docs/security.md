@@ -37,7 +37,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 | Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication          |
 | Prompt injection through chat               | AI has no write tools and answers only from catalog data                 |
 | Insider abuse                               | Roles, least privilege, audit log                                        |
-| XSS                                         | Pug escaping, test against raw output, nonce CSP                         |
+| XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                   |
 | CSRF                                        | Session-bound tokens on all state-changing requests                      |
 | Account takeover                            | argon2id, throttling, rotating sessions                                  |
 | PII in logs                                 | Redaction list, no query strings, no bodies                              |

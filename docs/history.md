@@ -61,11 +61,10 @@
 - Ticket details store compact field-definition snapshots and validated customer answers.
 - Pricing is calculated on the server using integer halalas and the ADR-024 quantity rules.
 - Ticket creation and the `ticket_created` event are transactional.
-- Service, group, category and branch rows are locked while a booking is created, coordinating with catalog deactivation.
+- The branch row is locked FOR SHARE while a booking is created (coordinating with branch deactivation). Service, group and category are read without a lock.
 - Added an IP rate limit, a honeypot and a per-phone unpaid-ticket limit.
 - Added Saudi mobile normalization, including Arabic-Indic digits.
 - ADR-025 proposes database-backed booking idempotency. No migration has been applied.
-- Verification: pending implementation test results.
 
 ## 2026-11-29: T2.6 anti-abuse and unpaid ticket expiry
 

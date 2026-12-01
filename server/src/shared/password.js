@@ -46,7 +46,11 @@ export async function verifyPassword(hash, plain) {
 // exist (or has no usable hash), so "unknown account" costs the same time as "wrong password".
 let dummyHash;
 export function getDummyHash() {
-  dummyHash ??= hashPassword(randomBytes(32).toString('hex'));
+  // A failed hash must not stay cached: the next call tries again.
+  dummyHash ??= hashPassword(randomBytes(32).toString('hex')).catch((err) => {
+    dummyHash = undefined;
+    throw err;
+  });
   return dummyHash;
 }
 

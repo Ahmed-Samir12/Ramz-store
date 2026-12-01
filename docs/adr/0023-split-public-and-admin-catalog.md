@@ -1,7 +1,6 @@
 # ADR-023: Split the catalog into a public module and an admin module
 
 - **Status:** Accepted, 2026-11-27. Your decision. Covers T2.1 (public catalog) and T2.2 (admin catalog) as they are after the split.
-- **Numbering:** ADR-020 and ADR-021 were never written (no files exist and nothing refers to them): the numbers are skipped, not lost. ADR-022 exists but was missing from the index; it is listed now. `history.md` already pointed at "ADR-0023" for the T2.1/T2.2 decisions: this is that record.
 - **Context:** T2.1 and T2.2 first lived together in `src/modules/catalog/`. That folder mixed anonymous, read-only, cacheable code with authenticated, writing, audited code. A change meant for one side could silently touch the other, and the public repository sat next to code that returns ids, inactive rows and `formSchema`.
 
 ## Result
@@ -68,7 +67,7 @@
 - **Pros:** the common case (an admin deactivates a branch that is really in use) is refused with a clear code.
 - **Cons:** `FOR UPDATE` only blocks other writers that also lock the row. Plain `SELECT`s (MVCC) do not wait for it.
 - **What can go wrong (real today, not only later):** `employees.service.requireActiveBranch` reads the branch with a plain `findFirst`. An employee can be created in a branch in the same instant it is deactivated: the counts run, the employee commits, the branch ends inactive with an active employee. The lock does not prevent that.
-- **TODO (M3/M4 and T1.6):** every code path that puts an employee or a ticket INTO a branch must run `SELECT id FROM branches WHERE id = $1 AND active FOR SHARE` in the same transaction before the insert/update: `employees.service` (create, change branch), ticket creation (T2.5), assignment (T4.4), admin reassignment (T4.8). Only then does `FOR UPDATE` here protect anything. If those modules choose a different mechanism (for example an advisory lock per branch), delete `lockBranch`.
+- **TODO (M3/M4 and T1.6):** every code path that puts an employee or a ticket INTO a branch must run `SELECT id FROM branches WHERE id = $1 AND active FOR SHARE` in the same transaction before the insert/update: `employees.service` (create, change branch (done)), ticket creation (T2.5 (done)), assignment (T4.4), admin reassignment (T4.8). Only then does `FOR UPDATE` here protect anything. If those modules choose a different mechanism (for example an advisory lock per branch), delete `lockBranch`.
 
 ### 8. Mount order in `app.js` is explicit and commented
 

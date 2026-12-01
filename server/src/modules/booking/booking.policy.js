@@ -12,3 +12,8 @@ export const EXPIRY_JOB_EVERY_MS = 60 * 1000;
 // Tickets cancelled per statement, so one run never holds a huge lock set after a long outage.
 export const EXPIRY_BATCH_SIZE = 500;
 export const EXPIRY_MAX_BATCHES_PER_RUN = 20;
+
+// A ticket whose customer already submitted a card (a PENDING payment with a gateway id) gets this many extra
+// minutes before it is cancelled, so a slow 3-D Secure step does not end in cancel-and-refund. After that the
+// late payment is still caught (it is refunded automatically, ADR-027).
+export const PAYMENT_GRACE_MINUTES = 15;

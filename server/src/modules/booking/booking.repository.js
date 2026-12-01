@@ -139,19 +139,31 @@ export async function countRecentUnpaidByPhone(phone, windowMinutes, db = prisma
 //   3. one `ticket_expired` event per ticket (actor SYSTEM).
 // FOR UPDATE SKIP LOCKED: two app instances running this at once never cancel the same ticket twice and never wait
 // for each other. Returns how many tickets were cancelled.
-export async function cancelExpiredUnpaid({ windowMinutes, batchSize }, db = prisma) {
+export async function cancelExpiredUnpaid(
+  { windowMinutes, batchSize, graceMinutes = 0 },
+  db = prisma,
+) {
   const rows = await db.$queryRaw`
     WITH expired AS (
       UPDATE tickets
       SET status = 'CANCELLED'::"TicketStatus"
       WHERE id IN (
-        SELECT id
-        FROM tickets
-        WHERE status = 'UNPAID'::"TicketStatus"
-          AND created_at < now() - (${windowMinutes}::int * interval '1 minute')
-        ORDER BY created_at
+        SELECT t.id
+        FROM tickets t
+        WHERE t.status = 'UNPAID'::"TicketStatus"
+          AND t.created_at < now() - (${windowMinutes}::int * interval '1 minute')
+          AND (
+            t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
+            OR NOT EXISTS (
+              SELECT 1 FROM payments p
+              WHERE p.ticket_id = t.id
+                AND p.status = 'PENDING'::"PaymentStatus"
+                AND p.gateway_id IS NOT NULL
+            )
+          )
+        ORDER BY t.created_at
         LIMIT ${batchSize}::int
-        FOR UPDATE SKIP LOCKED
+        FOR UPDATE OF t SKIP LOCKED
       )
       RETURNING id
     ),

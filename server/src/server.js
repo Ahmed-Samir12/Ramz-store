@@ -5,11 +5,13 @@ import { prisma } from './database/prisma.js';
 import { redis } from './database/redis.js';
 import { logger } from './shared/logger.js';
 import { startExpiryJob } from './modules/booking/expiry.job.js';
+import { primePasswordHashing } from './shared/password.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
   await redis.connect();
   await prisma.$queryRaw`SELECT 1`;
+  await primePasswordHashing(); // the first unknown-account login must not pay for this
 } catch (err) {
   logger.fatal({ err }, 'could not connect to the database or Redis');
   process.exit(1);
