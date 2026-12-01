@@ -165,4 +165,65 @@ describe('Track page', () => {
     expect(container.textContent).not.toContain('966501234567');
     expect(container.textContent).not.toContain('secret@example.com');
   });
+
+  it('shows the progress timeline with the current step marked', async () => {
+    const user = userEvent.setup();
+    fakeApi({ 'POST /track': { ticket: ticket('ASSIGNED') } });
+    renderTrack();
+    await fill(user);
+
+    const list = within(await screen.findByRole('region', { name: 'مراحل الطلب' })).getByRole(
+      'list',
+    );
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('.timeline__label').firstChild.textContent)).toEqual([
+      'استلام الطلب',
+      'الدفع',
+      'إسناد الطلب',
+      'تنفيذ الطلب',
+      'اكتمال الطلب',
+    ]);
+    const current = items.filter((li) => li.getAttribute('aria-current') === 'step');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent('تنفيذ الطلب');
+    expect(items[0]).toHaveTextContent('مكتملة');
+    expect(items[4]).toHaveTextContent('قادمة');
+  });
+
+  it('shows the timeout and refund path instead of the work steps', async () => {
+    const user = userEvent.setup();
+    fakeApi({
+      'POST /track': {
+        ticket: ticket('REFUND_PENDING', { timedOutAt: '2026-11-30T10:06:00.000Z' }),
+      },
+    });
+    renderTrack();
+    await fill(user);
+
+    const region = await screen.findByRole('region', { name: 'مراحل الطلب' });
+    expect(within(region).getByText(/انتهاء المهلة/)).toBeInTheDocument();
+    expect(
+      within(region)
+        .getByText(/استرداد المبلغ/)
+        .closest('li'),
+    ).toHaveAttribute('aria-current', 'step');
+    expect(within(region).queryByText(/تنفيذ الطلب/)).not.toBeInTheDocument();
+  });
+
+  it('lists the payment deadline for an unpaid ticket', async () => {
+    const user = userEvent.setup();
+    fakeApi({
+      'POST /track': {
+        ticket: ticket('UNPAID', {
+          paidAt: null,
+          dueAt: null,
+          expiresAt: '2026-11-29T10:30:00.000Z',
+        }),
+      },
+    });
+    renderTrack();
+    await fill(user);
+
+    expect(await screen.findByText('يُلغى تلقائياً إن لم يُدفع قبل')).toBeInTheDocument();
+  });
 });

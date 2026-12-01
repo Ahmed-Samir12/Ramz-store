@@ -132,3 +132,13 @@
 - `CopyCode`: the ticket code is a button; one click or tap copies it (clipboard API, with a select-and-copy fallback for http pages and older browsers, and a manual-copy message if both fail). Hint "اضغط على الكود لنسخه", then "تم نسخ الكود ✓". The hint is a live region.
 - Risk: the scroll offsets assume the header is about 68px (116px on phones). If the header gets more items, adjust them in `base.css`.
 - Verification: eslint, prettier, 153 client tests (mutation-checked), build, and a real Chromium run: animated scroll (about 20 positions), heading below the header, instant jump with reduced motion, instant page-change reset, real clipboard content.
+
+## 2026-12-01 — Frontend redesign, phase 3: ticket tracking
+
+- Restyled `/track` with the shared `.svc-head` header and a two-column layout (form beside the answer from 56rem, stacked below).
+- New `TicketTimeline` (ordered list, `aria-current="step"`, hidden state text so colour and icon are never the only signal). Steps come from `ticketTimeline(ticket)` in `lib/ticketStatus.js`: normal path received → payment → assignment → work → done; off-path for timed out / refund pending / refunded / refund failed / cancelled.
+- Decision: the timeline shows only times the T2.7 whitelist sends (createdAt, paidAt, completedAt, timedOutAt). There is no assignment or start time in the API, so those steps show no time. Inventing them would be wrong data on a customer-facing page. If wanted later, it is a server change plus a new ADR.
+- Decision: step labels are nouns ("إسناد الطلب"), never equal to a status label, so the badge and the timeline never repeat the same sentence.
+- `ticketTimes` replaced by `ticketDeadlines` (only the unpaid-expiry and the work deadline while the ticket is still in progress); the past times now live in the timeline.
+- The payment page is deliberately NOT built: it depends on T3 (Moyasar), which does not exist yet.
+- Tests: timeline steps and current marker, timeout/refund path, unpaid deadline, plus mutation check (removing `aria-current` fails 2 tests). No privacy change: the code and phone still go only in the POST body.

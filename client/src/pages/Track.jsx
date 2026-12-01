@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/http.js';
 import { Field } from '../components/Field.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { TicketTimeline } from '../components/TicketTimeline.jsx';
 import { useSubmit } from '../hooks/useSubmit.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { fieldErrors, formMessage } from '../lib/apiErrors.js';
 import { toLatinDigits } from '../lib/digits.js';
 import { formatDateTime } from '../lib/format.js';
-import { statusInfo, ticketTimes } from '../lib/ticketStatus.js';
+import { statusInfo, ticketDeadlines, ticketTimeline } from '../lib/ticketStatus.js';
 
 function TicketResult({ ticket }) {
   const heading = useRef(null);
@@ -37,13 +39,15 @@ function TicketResult({ ticket }) {
           <dt>الفرع</dt>
           <dd>{ticket.branchName}</dd>
         </div>
-        {ticketTimes(ticket).map((time) => (
-          <div key={time.label}>
-            <dt>{time.label}</dt>
-            <dd>{formatDateTime(time.value)}</dd>
+        {ticketDeadlines(ticket).map((deadline) => (
+          <div key={deadline.label}>
+            <dt>{deadline.label}</dt>
+            <dd>{formatDateTime(deadline.value)}</dd>
           </div>
         ))}
       </dl>
+
+      <TicketTimeline steps={ticketTimeline(ticket)} />
     </section>
   );
 }
@@ -78,59 +82,68 @@ export function Track() {
 
   return (
     <div className="wrap">
-      <header className="booking-header">
-        <h1>تتبع طلبك</h1>
-        <p>أدخل رقم الطلب الذي ظهر لك بعد الحجز، ورقم الجوال الذي استخدمته في الحجز.</p>
+      <header className="svc-head">
+        <span className="svc-head__icon tone-purple" aria-hidden="true">
+          <Icon name="search" size={30} />
+        </span>
+        <div>
+          <h1>تتبع طلبك</h1>
+          <p className="muted">
+            أدخل رقم الطلب الذي ظهر لك بعد الحجز، ورقم الجوال الذي استخدمته في الحجز.
+          </p>
+        </div>
       </header>
 
-      <form className="form track-form" onSubmit={handleSubmit} noValidate>
-        <Field
-          label="رقم الطلب"
-          name="publicCode"
-          value={form.publicCode}
-          onChange={update}
-          dir="ltr"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={20}
-          required
-          error={errors.publicCode}
-          hint="مثال: RZ-ABCD2345"
-        />
+      <div className="track-layout">
+        <form className="form track-form" onSubmit={handleSubmit} noValidate>
+          <Field
+            label="رقم الطلب"
+            name="publicCode"
+            value={form.publicCode}
+            onChange={update}
+            dir="ltr"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={20}
+            required
+            error={errors.publicCode}
+            hint="مثال: RZ-ABCD2345"
+          />
 
-        <Field
-          label="رقم الجوال"
-          name="phone"
-          type="tel"
-          value={form.phone}
-          onChange={update}
-          dir="ltr"
-          inputMode="tel"
-          autoComplete="tel"
-          maxLength={32}
-          required
-          error={errors.phone}
-          hint="مثال: 05xxxxxxxx أو +9665xxxxxxxx"
-        />
+          <Field
+            label="رقم الجوال"
+            name="phone"
+            type="tel"
+            value={form.phone}
+            onChange={update}
+            dir="ltr"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={32}
+            required
+            error={errors.phone}
+            hint="مثال: 05xxxxxxxx أو +9665xxxxxxxx"
+          />
 
-        {submit.error && !errors.publicCode && !errors.phone && (
-          <div className="alert" role="alert">
-            {formMessage(submit.error)}
-            {submit.error.requestId && (
-              <p>
-                رقم المتابعة: <span dir="ltr">{submit.error.requestId}</span>
-              </p>
-            )}
-          </div>
-        )}
+          {submit.error && !errors.publicCode && !errors.phone && (
+            <div className="alert" role="alert">
+              {formMessage(submit.error)}
+              {submit.error.requestId && (
+                <p>
+                  رقم المتابعة: <span dir="ltr">{submit.error.requestId}</span>
+                </p>
+              )}
+            </div>
+          )}
 
-        <button type="submit" className="btn" disabled={submit.busy}>
-          {submit.busy ? 'جارٍ البحث…' : 'عرض حالة الطلب'}
-        </button>
-      </form>
+          <button type="submit" className="btn" disabled={submit.busy}>
+            {submit.busy ? 'جارٍ البحث…' : 'عرض حالة الطلب'}
+          </button>
+        </form>
 
-      {ticket && <TicketResult ticket={ticket} />}
+        {ticket && <TicketResult ticket={ticket} />}
+      </div>
 
       <p className="muted track-help">
         لم تحجز بعد؟ <Link to="/">تصفح الخدمات</Link>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDateTime } from './format.js';
-import { TICKET_STATUS, statusInfo, ticketTimes } from './ticketStatus.js';
+import { TICKET_STATUS, statusInfo, ticketDeadlines, ticketTimeline } from './ticketStatus.js';
 
 // Every value of the server's TicketStatus enum (server/prisma/schema.prisma).
 const SERVER_STATUSES = [
@@ -37,7 +37,7 @@ describe('ticket status labels', () => {
   });
 });
 
-describe('ticketTimes', () => {
+describe('ticketDeadlines', () => {
   const base = {
     createdAt: '2026-11-29T10:00:00.000Z',
     expiresAt: null,
@@ -45,32 +45,142 @@ describe('ticketTimes', () => {
     dueAt: null,
   };
 
-  it('lists only the times that exist, in order', () => {
-    const times = ticketTimes({
-      ...base,
-      status: 'COMPLETED',
-      paidAt: '2026-11-29T10:05:00.000Z',
-      completedAt: '2026-11-29T12:00:00.000Z',
-    });
-
-    expect(times.map((t) => t.label)).toEqual(['تاريخ الطلب', 'تاريخ الدفع', 'تاريخ الاكتمال']);
+  it('lists only the deadlines that exist', () => {
+    expect(ticketDeadlines({ ...base, status: 'COMPLETED' })).toEqual([]);
   });
 
-  it('shows the deadline only while the work is open', () => {
+  it('shows the work deadline only while the work is open', () => {
     const dueAt = '2026-11-30T10:05:00.000Z';
-
-    expect(ticketTimes({ ...base, status: 'IN_PROGRESS', dueAt }).map((t) => t.label)).toContain(
+    expect(ticketDeadlines({ ...base, status: 'IN_PROGRESS', dueAt }).map((d) => d.label)).toEqual([
       'الموعد النهائي للتنفيذ',
-    );
-    expect(ticketTimes({ ...base, status: 'COMPLETED', dueAt }).map((t) => t.label)).not.toContain(
-      'الموعد النهائي للتنفيذ',
-    );
+    ]);
+    expect(ticketDeadlines({ ...base, status: 'COMPLETED', dueAt })).toEqual([]);
   });
 
   it('shows when an unpaid ticket will be cancelled', () => {
-    const times = ticketTimes({ ...base, status: 'UNPAID', expiresAt: '2026-11-29T10:30:00.000Z' });
+    const deadlines = ticketDeadlines({
+      ...base,
+      status: 'UNPAID',
+      expiresAt: '2026-11-29T10:30:00.000Z',
+    });
+    expect(deadlines.map((d) => d.label)).toEqual(['يُلغى تلقائياً إن لم يُدفع قبل']);
+  });
+});
 
-    expect(times.map((t) => t.label)).toContain('يُلغى تلقائياً إن لم يُدفع قبل');
+describe('ticketTimeline', () => {
+  const T = {
+    createdAt: '2026-11-29T10:00:00.000Z',
+    paidAt: '2026-11-29T10:05:00.000Z',
+    completedAt: '2026-11-29T12:00:00.000Z',
+    timedOutAt: '2026-11-30T10:06:00.000Z',
+  };
+  const states = (status, extra = {}) =>
+    ticketTimeline({ status, ...T, ...extra }).map((s) => `${s.key}:${s.state}`);
+
+  it('walks the normal path: the first unfinished step is the current one', () => {
+    expect(states('UNPAID', { paidAt: null })).toEqual([
+      'received:done',
+      'payment:current',
+      'assignment:upcoming',
+      'work:upcoming',
+      'done:upcoming',
+    ]);
+    expect(states('PAID_UNASSIGNED')).toEqual([
+      'received:done',
+      'payment:done',
+      'assignment:current',
+      'work:upcoming',
+      'done:upcoming',
+    ]);
+    expect(states('ASSIGNED')).toEqual([
+      'received:done',
+      'payment:done',
+      'assignment:done',
+      'work:current',
+      'done:upcoming',
+    ]);
+    expect(states('IN_PROGRESS')).toEqual(states('ASSIGNED'));
+    expect(states('COMPLETED')).toEqual([
+      'received:done',
+      'payment:done',
+      'assignment:done',
+      'work:done',
+      'done:done',
+    ]);
+  });
+
+  it('gives times only to the steps the server sent a time for, and only once they are done', () => {
+    const steps = ticketTimeline({ status: 'COMPLETED', ...T });
+    const times = Object.fromEntries(steps.map((s) => [s.key, s.time]));
+    expect(times).toEqual({
+      received: T.createdAt,
+      payment: T.paidAt,
+      assignment: null, // the tracking answer has no assignment time
+      work: null,
+      done: T.completedAt,
+    });
+    const open = ticketTimeline({ status: 'IN_PROGRESS', ...T });
+    expect(open.find((s) => s.key === 'done').time).toBeNull();
+  });
+
+  it('shows a timed-out ticket as a problem followed by the refund to come', () => {
+    expect(states('TIMED_OUT', { completedAt: null })).toEqual([
+      'received:done',
+      'payment:done',
+      'timeout:problem',
+      'refund:upcoming',
+    ]);
+  });
+
+  it('follows a refund through pending, done and failed', () => {
+    expect(states('REFUND_PENDING')).toEqual([
+      'received:done',
+      'payment:done',
+      'timeout:done',
+      'refund:current',
+    ]);
+    expect(states('REFUNDED')).toEqual([
+      'received:done',
+      'payment:done',
+      'timeout:done',
+      'refund:done',
+    ]);
+    expect(states('REFUND_FAILED')).toEqual([
+      'received:done',
+      'payment:done',
+      'timeout:done',
+      'refund:problem',
+    ]);
+  });
+
+  it('does not invent a timeout or payment step the ticket never had', () => {
+    expect(states('REFUND_PENDING', { timedOutAt: null, paidAt: null })).toEqual([
+      'received:done',
+      'refund:current',
+    ]);
+  });
+
+  it('ends a cancelled ticket early, without a payment step when it was never paid', () => {
+    expect(states('CANCELLED', { paidAt: null })).toEqual(['received:done', 'cancelled:stopped']);
+  });
+
+  it('shows only what is certain for a status it does not know', () => {
+    expect(states('SOMETHING_NEW')).toEqual(['received:done', 'payment:done']);
+  });
+
+  it('has a step for every status the server can send', () => {
+    for (const status of SERVER_STATUSES) {
+      expect(ticketTimeline({ status, ...T }).length).toBeGreaterThan(1);
+    }
+  });
+
+  it('never repeats the exact text of a status label, so the page stays unambiguous', () => {
+    const labels = Object.values(TICKET_STATUS).map((info) => info.label);
+    for (const status of SERVER_STATUSES) {
+      for (const item of ticketTimeline({ status, ...T })) {
+        expect(labels).not.toContain(item.label);
+      }
+    }
   });
 });
 
