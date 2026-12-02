@@ -245,6 +245,7 @@ model Refund {
 
   paymentId String  @unique @map("payment_id") @db.Uuid
   payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountHalalas Int? @map("amount_halalas")
 
   status          RefundStatus @default(PENDING)
   gatewayRefundId String?      @map("gateway_refund_id")

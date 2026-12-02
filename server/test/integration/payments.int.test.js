@@ -189,6 +189,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
     expect(await prisma.payment.count({ where: { ticketId: t.id, status: 'PAID' } })).toBe(1);
     expect(await prisma.refund.count({ where: { paymentId: second.id } })).toBe(1);
+    expect((await prisma.refund.findFirst()).amountHalalas).toBe(500);
   });
 
   it('a gateway payment without a local row changes nothing', async () => {
@@ -221,5 +222,31 @@ integrationDescribe('payments (M3) on a real database', () => {
     expect(await payments.reconcilePendingPayments()).toBe(1);
     expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
     expect(await payments.reconcilePendingPayments()).toBe(0);
+  });
+
+  it('a retry after a declined card still pays the ticket (no refund)', async () => {
+    const t = await ticket();
+    const { paymentId } = await payments.startPayment(t.publicCode);
+    await payments.settle(paid(paymentId, { status: 'failed' })); // attempt 1
+    expect(await payments.settle(paid(paymentId))).toBe('paid'); // attempt 2, new gateway id
+    expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
+    expect(await prisma.refund.count()).toBe(0);
+  });
+
+  it('a retry after an abandoned 3-D Secure attempt still pays the ticket', async () => {
+    const t = await ticket();
+    const { paymentId } = await payments.startPayment(t.publicCode);
+    await payments.settle(paid(paymentId, { status: 'initiated' }));
+    expect(await payments.settle(paid(paymentId))).toBe('paid');
+    expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
+  });
+
+  it('two settles of the same payment at the same instant pay once', async () => {
+    const t = await ticket();
+    const { paymentId } = await payments.startPayment(t.publicCode);
+    const g = paid(paymentId);
+    await Promise.all([payments.settle(g), payments.settle(g)]);
+    expect(await prisma.ticketEvent.count({ where: { type: 'payment_confirmed' } })).toBe(1);
+    expect(await prisma.refund.count()).toBe(0);
   });
 });

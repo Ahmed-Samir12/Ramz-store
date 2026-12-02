@@ -145,3 +145,7 @@
 ## 2026-12-01: M3 payments (Moyasar)
 
 - completed
+
+## 2026-12-02: payment review.
+
+- Found retry-after-decline refund bug, refund rows without a consumer, per-IP limiter on shared branch IPs, non-UUID metadata 500 loop
