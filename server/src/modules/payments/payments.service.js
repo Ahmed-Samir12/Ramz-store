@@ -1,6 +1,6 @@
-// Payments (M3, ADR-006, ADR-027). Moyasar's API is the only source of truth: a query string, a form callback or a
-// webhook body never decides anything by itself. Every path (return page, webhook, reconciliation) ends in settle(),
-// which is idempotent: whichever comes first wins, the others change nothing.
+// Payments (M3, ADR-006, ADR-027, ADR-028). Moyasar's API is the only source of truth: a query string, a form
+// callback or a webhook body never decides anything by itself. Every path (return page, webhook, reconciliation)
+// ends in settle(), which is idempotent: whichever comes first wins, the others change nothing.
 import { config } from '../../config.js';
 import { runInTransaction } from '../../database/prisma.js';
 import { AppError } from '../../shared/errors.js';
@@ -67,7 +67,7 @@ export async function startPayment(publicCode) {
 export async function recordGatewayPayment(publicCode, paymentId, gatewayPaymentId) {
   const local = await repo.findPaymentOfTicket(paymentId, publicCode);
   if (!local) throw notFound();
-  if (local.gatewayId) return;
+  if (local.gatewayId) return; // a later attempt is handled by settle() (one row per attempt, ADR-028)
 
   // Never store an id the browser made up: it must be a real Moyasar payment that carries our payment id.
   const gp = await gateway.getPayment(gatewayPaymentId).catch((err) => {
@@ -136,6 +136,10 @@ export async function reconcilePendingPayments() {
 
 // ---- settle: T3.4 and T3.6 ----------------------------------------------------------------------------------------
 // Outcome: 'paid' | 'pending' | 'failed' | 'refund' (money taken but it cannot pay the ticket) | 'unknown' | 'duplicate'.
+//
+// ADR-028: the Moyasar form can make several gateway payments for one local payment (retry after a decline or an
+// abandoned 3-D Secure). Each gateway payment id gets its own local row, and each is settled on its own. Only money
+// that cannot pay the ticket (already paid, cancelled, wrong amount) becomes a refund.
 
 export async function settle(gp, event = null) {
   return runInTransaction(async (tx) => {
@@ -151,16 +155,22 @@ export async function settle(gp, event = null) {
       return 'unknown';
     }
 
+    // Lock order: ticket first, then payment(s).
     const ticket = await repo.lockTicketById(ref.ticketId, tx);
-    const payment = await repo.lockPayment(ref.id, tx);
+    if (!ticket) return 'unknown';
+    let payment = await repo.lockPayment(ref.id, tx);
+    if (!payment) return 'unknown';
 
-    // A second gateway payment against the same local payment.
-    if (payment.gatewayId && payment.gatewayId !== gp.id) {
-      if (gp.status !== 'paid') return 'pending';
-      const extra = await repo.createExtraPayment(ticket.id, gp.id, gp.amount, tx);
-      await refundAndRecord(tx, ticket, extra.id, 'payment_duplicate');
-      return ticket.status === 'UNPAID' ? 'pending' : 'refund';
+    // Find the local row of THIS gateway attempt. The ticket lock already serialises every settle of this ticket,
+    // so locking a second payment row here cannot deadlock.
+    const known = await repo.findPaymentByGatewayId(gp.id, tx);
+    if (known && known.id !== payment.id) {
+      payment = await repo.lockPayment(known.id, tx);
+    } else if (payment.gatewayId && payment.gatewayId !== gp.id) {
+      const attempt = await repo.createAttemptPayment(ticket.id, gp.id, payment.amountHalalas, tx);
+      payment = attempt ? await repo.lockPayment(attempt.id, tx) : null;
     }
+    if (!payment) return 'unknown';
 
     switch (gp.status) {
       case 'paid':
@@ -171,7 +181,8 @@ export async function settle(gp, event = null) {
         await attachGatewayId(tx, payment, gp.id, () =>
           repo.markPaymentFailed(payment.id, gp.id, tx),
         );
-        return 'failed';
+        // This attempt failed, but another attempt may already have paid the ticket.
+        return (await repo.hasPaidPayment(ticket.id, tx)) ? 'paid' : 'failed';
       default: // initiated, authorized, verified ...: not finished yet
         if (!payment.gatewayId)
           await attachGatewayId(tx, payment, gp.id, () => repo.setGatewayId(payment.id, gp.id, tx));
@@ -194,6 +205,7 @@ async function settlePaid(tx, ticket, payment, gp) {
     await repo.markPaymentPaid(payment.id, gp.id, tx);
     if ((await repo.markTicketPaid(ticket.id, tx)) !== 1)
       throw new Error('ticket changed while locked');
+    await repo.failOtherPendingPayments(ticket.id, payment.id, tx); // abandoned attempts stop being polled
     await repo.addEvent(
       ticket.id,
       'payment_confirmed',
@@ -206,31 +218,32 @@ async function settlePaid(tx, ticket, payment, gp) {
   }
 
   // Money arrived but cannot pay this ticket: wrong amount, or the ticket was cancelled. Keep it as the ticket's
-  // payment (no other PAID exists) and refund it.
+  // payment (no other PAID exists) and refund what was actually charged.
   if (!ticketAlreadyPaid && (ticket.status === 'UNPAID' || ticket.status === 'CANCELLED')) {
     const type = ticket.status === 'UNPAID' ? 'payment_mismatch' : 'payment_after_cancel';
     await repo.markPaymentPaid(payment.id, gp.id, tx);
     if (ticket.status === 'UNPAID') await repo.cancelTicket(ticket.id, tx);
-    await refundAndRecord(tx, ticket, payment.id, type);
+    await refundAndRecord(tx, ticket, payment.id, type, gp.amount);
     return 'refund';
   }
 
   // The ticket is already paid by another payment: this one is a duplicate charge.
   await repo.markPaymentFailed(payment.id, gp.id, tx);
-  await refundAndRecord(tx, ticket, payment.id, 'payment_duplicate');
+  await refundAndRecord(tx, ticket, payment.id, 'payment_duplicate', gp.amount);
   return ticket.status === 'CANCELLED' ? 'refund' : 'paid';
 }
 
-async function refundAndRecord(tx, ticket, paymentId, type) {
-  await repo.requestRefund(paymentId, tx);
-  await repo.addEvent(ticket.id, type, { paymentId }, tx);
+// ADR-028: the refund row and the event both carry the amount that was actually charged.
+async function refundAndRecord(tx, ticket, paymentId, type, amountHalalas) {
+  await repo.requestRefund(paymentId, amountHalalas, tx);
+  await repo.addEvent(ticket.id, type, { paymentId, amountHalalas }, tx);
   logger.error(
     { event: type, paymentId },
     'money received that cannot pay the ticket: refund queued',
   );
 }
 
-// gateway_id is unique: never let a second row claim an id that an extra-payment row already holds.
+// gateway_id is unique: never let a second row claim an id that another row already holds.
 async function attachGatewayId(tx, payment, gatewayId, write) {
   const owner = await repo.findPaymentByGatewayId(gatewayId, tx);
   if (!owner || owner.id === payment.id) await write();

@@ -79,6 +79,16 @@ describe('createEmployee', () => {
     });
   });
 
+  it('locks the branch before creating an employee', async () => {
+    await service.createEmployee(ADMIN_ID, input);
+
+    expect(mocks.repo.findActiveBranch).toHaveBeenCalledWith(input.branchId, mocks.tx);
+
+    expect(mocks.repo.findActiveBranch.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.repo.createEmployee.mock.invocationCallOrder[0],
+    );
+  });
+
   it('makes a different password every time', async () => {
     const a = await service.createEmployee(ADMIN_ID, input);
     const b = await service.createEmployee(ADMIN_ID, input);

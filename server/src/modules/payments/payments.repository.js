@@ -1,6 +1,6 @@
 import { prisma } from '../../database/prisma.js';
 
-// Lock order everywhere in this module: ticket first, then payment. The expiry job does the same
+// Lock order everywhere in this module: ticket first, then payment(s). The expiry job does the same
 // (tickets FOR UPDATE SKIP LOCKED, then payments), so the two can never deadlock.
 
 export async function lockTicketByCode(publicCode, cutoffMinutes, db = prisma) {
@@ -112,16 +112,29 @@ export function markPaymentFailed(paymentId, gatewayId, db = prisma) {
   `;
 }
 
-// A second gateway payment made against the same local payment (rare: two submits). It gets its own row so its
-// refund can be tracked.
-export async function createExtraPayment(ticketId, gatewayId, amountHalalas, db = prisma) {
+// ADR-028: one local row per gateway attempt. The Moyasar form lets a customer retry (declined card, abandoned
+// 3-D Secure) and every attempt carries the same metadata.payment_id, so a new gateway id gets its own PENDING row.
+// ON CONFLICT: a gateway id is unique; if it already has a row, return that row.
+export async function createAttemptPayment(ticketId, gatewayId, amountHalalas, db = prisma) {
   const rows = await db.$queryRaw`
     INSERT INTO payments (id, ticket_id, gateway_id, amount_halalas, status)
-    VALUES (gen_random_uuid(), ${ticketId}, ${gatewayId}, ${amountHalalas}, 'FAILED'::"PaymentStatus")
+    VALUES (gen_random_uuid(), ${ticketId}, ${gatewayId}, ${amountHalalas}, 'PENDING'::"PaymentStatus")
     ON CONFLICT (gateway_id) DO NOTHING
     RETURNING id
   `;
   return rows[0] ?? findPaymentByGatewayId(gatewayId, db);
+}
+
+// After a ticket is paid, its other attempts can never pay it. Failing them stops reconciliation from polling
+// them for 24 hours. If such an attempt still completes later, settle() treats it as a duplicate and refunds it.
+export function failOtherPendingPayments(ticketId, keepPaymentId, db = prisma) {
+  return db.$executeRaw`
+    UPDATE payments
+    SET status = 'FAILED'::"PaymentStatus"
+    WHERE ticket_id = ${ticketId}
+      AND id <> ${keepPaymentId}::uuid
+      AND status = 'PENDING'::"PaymentStatus"
+  `;
 }
 
 // T3.4: the ONLY place in M3 that moves a ticket to paid. Database clock; conditional on UNPAID.
@@ -145,9 +158,11 @@ export function addEvent(ticketId, type, data, db = prisma) {
   return db.ticketEvent.create({ data: { ticketId, type, actorType: 'SYSTEM', data } });
 }
 
-export function requestRefund(paymentId, db = prisma) {
+// ADR-028: the refund row stores the amount that was actually CHARGED (gp.amount), which differs from the ticket
+// price on a wrong-amount payment. The refund worker (T4.10) must refuse a row whose amount is null.
+export function requestRefund(paymentId, amountHalalas, db = prisma) {
   return db.$executeRaw`
-    INSERT INTO refunds (payment_id) VALUES (${paymentId}::uuid)
+    INSERT INTO refunds (payment_id, amount_halalas) VALUES (${paymentId}::uuid, ${amountHalalas})
     ON CONFLICT (payment_id) DO NOTHING
   `;
 }
