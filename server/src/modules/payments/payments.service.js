@@ -14,6 +14,7 @@ import {
   RECONCILE_BATCH,
   REUSE_PENDING_MINUTES,
 } from './payments.policy.js';
+import * as tickets from '../tickets/tickets.repository.js';
 
 const fail = (status, code) => new AppError(code, { status, code, expose: true });
 const notFound = () => fail(404, 'TICKET_NOT_FOUND'); // same answer as /track: no hint which part was wrong
@@ -203,17 +204,14 @@ async function settlePaid(tx, ticket, payment, gp) {
   // The normal case: the money pays the ticket.
   if (ticket.status === 'UNPAID' && amountOk && !ticketAlreadyPaid) {
     await repo.markPaymentPaid(payment.id, gp.id, tx);
-    if ((await repo.markTicketPaid(ticket.id, tx)) !== 1)
-      throw new Error('ticket changed while locked');
-    await repo.failOtherPendingPayments(ticket.id, payment.id, tx); // abandoned attempts stop being polled
-    await repo.addEvent(
-      ticket.id,
-      'payment_confirmed',
-      { paymentId: payment.id, amountHalalas: gp.amount },
-      tx,
-    );
+    const moved = await tickets.markPaid(tx, ticket.id, {
+      paymentId: payment.id,
+      amountHalalas: gp.amount,
+    });
+    if (!moved) throw new Error('ticket changed while locked');
+    await repo.failOtherPendingPayments(ticket.id, payment.id, tx);
+    // (the separate repo.addEvent('payment_confirmed', ...) call is gone: markPaid writes that event)
     await repo.queueBookingConfirmation(ticket, tx);
-    // M4 (T3.4 step 5): after commit, call assignPendingForBranch. The sweeper (T4.5) covers a missed call.
     return 'paid';
   }
 
@@ -222,7 +220,9 @@ async function settlePaid(tx, ticket, payment, gp) {
   if (!ticketAlreadyPaid && (ticket.status === 'UNPAID' || ticket.status === 'CANCELLED')) {
     const type = ticket.status === 'UNPAID' ? 'payment_mismatch' : 'payment_after_cancel';
     await repo.markPaymentPaid(payment.id, gp.id, tx);
-    if (ticket.status === 'UNPAID') await repo.cancelTicket(ticket.id, tx);
+    if (ticket.status === 'UNPAID') {
+      await tickets.cancel(tx, ticket.id, { reason: 'payment_mismatch', amountHalalas: gp.amount });
+    }
     await refundAndRecord(tx, ticket, payment.id, type, gp.amount);
     return 'refund';
   }

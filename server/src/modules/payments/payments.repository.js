@@ -137,23 +137,6 @@ export function failOtherPendingPayments(ticketId, keepPaymentId, db = prisma) {
   `;
 }
 
-// T3.4: the ONLY place in M3 that moves a ticket to paid. Database clock; conditional on UNPAID.
-// (T4.1 moves this into tickets.repository.js as markPaid.)
-export function markTicketPaid(ticketId, db = prisma) {
-  return db.$executeRaw`
-    UPDATE tickets
-    SET status = 'PAID_UNASSIGNED'::"TicketStatus", paid_at = now(), due_at = now() + interval '24 hours'
-    WHERE id = ${ticketId} AND status = 'UNPAID'::"TicketStatus"
-  `;
-}
-
-export function cancelTicket(ticketId, db = prisma) {
-  return db.$executeRaw`
-    UPDATE tickets SET status = 'CANCELLED'::"TicketStatus"
-    WHERE id = ${ticketId} AND status = 'UNPAID'::"TicketStatus"
-  `;
-}
-
 export function addEvent(ticketId, type, data, db = prisma) {
   return db.ticketEvent.create({ data: { ticketId, type, actorType: 'SYSTEM', data } });
 }
