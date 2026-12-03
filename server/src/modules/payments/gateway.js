@@ -1,7 +1,8 @@
 // Every Moyasar call lives in this one file. Tests replace it with vi.mock, so no test touches the network.
 // Only the fields we use leave this file: no card data, no customer data.
-// Verified against docs.moyasar.com (2026-12): Basic auth with the secret key, GET /payments/:id, amounts in halalas.
-// VERIFY before relying on it: the metadata filter of the list endpoint (findPaymentByLocalId) and the refund body.
+// ADR-030: payments are created through PAYMENT INTENTS. The intent locks amount, currency, description and
+// callback_url on the server. `metadata` and `given_id` are chosen by the BROWSER at fulfilment, so they are never
+// used to link a payment to our row: our payment id travels in the (locked) description instead.
 import { config } from '../../config.js';
 
 export class GatewayError extends Error {
@@ -38,15 +39,45 @@ async function request(method, path, body) {
   return res.json();
 }
 
-// paymentId = OUR payments.id, sent to Moyasar as metadata.payment_id when the form was created.
+// The description ends with OUR payment id (see describePayment in payments.policy.js). Strict: a payment whose
+// description does not end in a UUID is treated as not ours (paymentId null), never as an error.
+const TRAILING_UUID =
+  /([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\s*$/i;
+
+export function paymentIdFromDescription(description) {
+  const match = TRAILING_UUID.exec(String(description ?? ''));
+  return match ? match[1].toLowerCase() : null;
+}
+
 function toPayment(p) {
   return {
     id: p.id,
     status: p.status, // initiated | paid | failed | authorized | captured | refunded | voided | verified
     amount: p.amount,
     currency: p.currency,
-    paymentId: p.metadata?.payment_id ?? null,
+    paymentId: paymentIdFromDescription(p.description),
   };
+}
+
+// Server side, secret key: approves ONE charge of exactly this amount before any card is collected.
+// The browser gets only the client_secret (single use). It expires one hour after creation.
+export async function createIntent({ amountHalalas, currency, description, callbackUrl }) {
+  const body = await request('POST', '/payment_intents', {
+    amount: amountHalalas,
+    currency,
+    description,
+    callback_url: callbackUrl,
+  });
+  // Trust but verify: Moyasar must have stored exactly what we asked for.
+  if (
+    !body?.id ||
+    typeof body.client_secret !== 'string' ||
+    body.amount !== amountHalalas ||
+    body.currency !== currency
+  ) {
+    throw new GatewayError(502, 'GATEWAY_BAD_RESPONSE');
+  }
+  return { id: body.id, clientSecret: body.client_secret };
 }
 
 // null when Moyasar does not know the id (for example a forged ?id= on the return page).
@@ -57,14 +88,6 @@ export async function getPayment(gatewayPaymentId) {
     if (err instanceof GatewayError && err.status === 404) return null;
     throw err;
   }
-}
-
-// For a local payment whose browser never told us the gateway id. Prefers a paid one if there are several.
-export async function findPaymentByLocalId(paymentId) {
-  const query = new URLSearchParams({ 'metadata[payment_id]': paymentId });
-  const body = await request('GET', `/payments?${query}`);
-  const found = (body?.payments ?? []).map(toPayment).filter((p) => p.paymentId === paymentId);
-  return found.find((p) => p.status === 'paid') ?? found[0] ?? null;
 }
 
 // Used by the refund worker (T4.10). The worker must call getPayment first: Moyasar has no idempotency key for refunds.

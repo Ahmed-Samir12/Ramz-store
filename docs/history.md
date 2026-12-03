@@ -154,3 +154,16 @@
 
 - Added `modules/tickets/` (transition table + single-writer repository), `shared/ticket-status.js`, the guard test and the integration test. Payments now move tickets through it. Decision: Start is required before Complete (open to change).
 - Open: T4.2 to T4.11. The batch expiry statement stays in `booking.repository.js` as a documented exception.
+
+## 2026-12-03 (later): M3 review and payment intents (ADR-030)
+
+- Reviewed the payment module against Moyasar's current docs. Foundation kept (one idempotent settle(), API re-fetch,
+  lock order, refund of money that cannot pay the ticket). Findings: browser-controlled amount and metadata; a
+  non-UUID metadata value caused a 500 webhook retry loop; per-IP limiter vs shared branch IPs; webhook dedupe could
+  swallow the only useful retry; reconciliation could starve; payment CSP also covered the return page; setup webhook
+  events were rejected.
+- Changed: payments now use payment intents (server-fixed amount, our id in the locked description), one row per
+  attempt (max 5), per-session limiter, narrower CSP, `client_secret` redaction, `MOYASAR_ALLOW_LIVE` launch gate.
+  Migration `payment_intent_id`. No change to the ticket or refund tables.
+- Blockers before real money: T4.9 (timeout sweeper) and T4.10 (refund worker) do not exist, so queued refunds are
+  not paid out. Moyasar.js >= 2.3.0 script URLs and the CSP origins must be verified in a real browser.

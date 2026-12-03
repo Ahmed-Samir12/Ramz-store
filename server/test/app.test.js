@@ -124,4 +124,11 @@ describe('serving the built React app', () => {
     expect(pay).not.toContain('unsafe-inline');
     expect(home).not.toContain('moyasar');
   });
+
+  it('the return page does not get the Moyasar policy', async () => {
+    const app = createApp({ clientDistDir: dist });
+    const csp = (await request(app).get('/pay/RZ-ABCD2345/return').set('Accept', 'text/html'))
+      .headers['content-security-policy'];
+    expect(csp).not.toContain('moyasar');
+  });
 });

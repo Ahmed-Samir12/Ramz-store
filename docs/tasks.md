@@ -42,12 +42,13 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 ## M3: Payments
 
-- [ ] T3.1 Moyasar adapter behind a gateway interface (createPayment with `given_id`, getPayment, verifyWebhook, refund) using Moyasar test keys. "createPayment with given_id not used: the form creates the payment; our id travels in metadata (ADR-027)".
-- [ ] T3.2 Payment page with the Moyasar embedded form (CSP updated for it) and a return page that only shows the status fetched from the Moyasar API.
-- [ ] T3.3 Webhook endpoint: constant-time `secret_token` check, re-fetch from the API, deduplication, amount, currency and ticket match, idempotent processing. Mounted before the JSON parser; CSRF-exempt under `/webhooks/`. Tests: wrong token, replayed event, body claiming paid while the API says otherwise.
-- [ ] T3.4 Payment success transaction: payment paid, ticket `paid_unassigned`, `paid_at` and `due_at` set, event written, then assignment triggered.
-- [ ] T3.5 Reconciliation job for payments stuck in pending.
-- [ ] T3.6 Failed or expired payment handling: ticket cancelled, client can start a new booking.
+- [x] T3.1 Moyasar adapter behind a gateway interface (createPayment with `given_id`, getPayment, verifyWebhook, refund) using Moyasar test keys. "createPayment with given_id not used: the form creates the payment; our id travels in metadata (ADR-027)".
+- [x] T3.2 Payment page with the Moyasar embedded form (CSP updated for it) and a return page that only shows the status fetched from the Moyasar API.
+- [x] T3.3 Webhook endpoint: constant-time `secret_token` check, re-fetch from the API, deduplication, amount, currency and ticket match, idempotent processing. Mounted before the JSON parser; CSRF-exempt under `/webhooks/`. Tests: wrong token, replayed event, body claiming paid while the API says otherwise.
+- [x] T3.4 Payment success transaction: payment paid, ticket `paid_unassigned`, `paid_at` and `due_at` set, event written, then assignment triggered.
+- [x] T3.5 Reconciliation job for payments stuck in pending.
+- [x] T3.6 Failed or expired payment handling: ticket cancelled, client can start a new booking.
+- [x] T3.7 Launch gate: real browser test of the pay page with the Moyasar sandbox (CSP console clean), then T4.9 and T4.10, then `MOYASAR_ALLOW_LIVE=true`.
 
 ## M4: Ticket workflow and availability
 

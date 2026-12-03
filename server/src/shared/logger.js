@@ -38,6 +38,10 @@ const redactPaths = [
   '*.customerEmail',
   '*.idempotencyKey',
   '*.publicCode',
+  'clientSecret',
+  'client_secret',
+  '*.clientSecret',
+  '*.client_secret',
 ];
 
 // Prisma error messages repeat the request data (for example a phone number),

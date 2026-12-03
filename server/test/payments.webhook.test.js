@@ -59,4 +59,14 @@ describe('POST /webhooks/moyasar', () => {
     expect(tokensMatch('abc', 'abcd')).toBe(false);
     expect(tokensMatch(undefined, 'abc')).toBe(false);
   });
+
+  it('answers a verification event that carries no payment, without processing it', async () => {
+    const res = await post({
+      id: 'evt-v',
+      type: 'webhook_verification',
+      secret_token: config.moyasar.webhookSecret,
+    });
+    expect(res.status).toBe(200);
+    expect(service.handleWebhook).not.toHaveBeenCalled();
+  });
 });

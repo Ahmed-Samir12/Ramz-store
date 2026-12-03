@@ -1,6 +1,6 @@
 # ADR-025: Booking idempotency key on tickets
 
-- **Status:** Proposed. No migration is approved or applied.
+- **Status:** Accepted and implemented (migration `ticket_idempotency`, 2026-11-29). The conflict code is `IDEMPOTENCY_CONFLICT`.
 - **Context:** A customer may submit a booking, lose the network response, and retry. Without idempotency, the server may create two unpaid tickets for the same action.
 - **Decision proposed:** Add a nullable UUID `idempotency_key` column to `tickets` and a unique index. New booking requests send the key in an `Idempotency-Key` header. Existing tickets keep NULL, so this does not require backfilling old records.
 - **No Customer table:** customer information remains in the existing ticket snapshots.

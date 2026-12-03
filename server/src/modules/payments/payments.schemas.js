@@ -21,6 +21,10 @@ export const webhookBody = z
     type: z.string().min(1).max(60),
     secret_token: z.string().max(500),
     live: z.boolean().optional(),
-    data: z.object({ id: z.string().min(1).max(100) }).loose(),
+    // optional: setup events such as `webhook_verification` carry no payment
+    data: z
+      .object({ id: z.string().min(1).max(100) })
+      .loose()
+      .optional(),
   })
   .loose();

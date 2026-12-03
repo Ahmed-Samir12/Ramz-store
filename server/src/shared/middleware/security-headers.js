@@ -7,6 +7,9 @@ import helmet from 'helmet';
 const MOYASAR_CDN = 'https://cdn.moyasar.com';
 const MOYASAR_API = 'https://api.moyasar.com';
 
+// Only the pay page itself: /pay/<code>. The return page /pay/<code>/return never shows a card form.
+const PAYMENT_PAGE = /^\/pay\/RZ-[2-9A-HJKMNP-Z]{8}\/?$/i;
+
 function helmetFor(config, extra = {}) {
   const add = (name) => extra[name] ?? [];
   return helmet({
@@ -47,7 +50,7 @@ export function securityHeaders(config) {
   });
 
   function contentPolicy(req, res, next) {
-    return (req.path.startsWith('/pay/') ? payment : strict)(req, res, next);
+    return (PAYMENT_PAGE.test(req.path) ? payment : strict)(req, res, next);
   }
 
   function permissionsPolicy(req, res, next) {

@@ -30,21 +30,29 @@ export async function lockTicketById(ticketId, db = prisma) {
   return rows[0] ?? null;
 }
 
-export async function findReusablePayment(ticketId, minutes, db = prisma) {
-  const rows = await db.$queryRaw`
-    SELECT id FROM payments
-    WHERE ticket_id = ${ticketId}
-      AND status = 'PENDING'::"PaymentStatus"
-      AND gateway_id IS NULL
-      AND created_at > now() - (${minutes}::int * interval '1 minute')
-    ORDER BY created_at DESC
-    LIMIT 1
-  `;
-  return rows[0] ?? null;
-}
-
 export function createPayment(ticketId, amountHalalas, db = prisma) {
   return db.payment.create({ data: { ticketId, amountHalalas }, select: { id: true } });
+}
+
+export async function countAttempts(ticketId, db = prisma) {
+  const rows =
+    await db.$queryRaw`SELECT count(*)::int AS count FROM payments WHERE ticket_id = ${ticketId}`;
+  return rows[0].count;
+}
+
+export function setIntentId(paymentId, intentId, db = prisma) {
+  return db.$executeRaw`
+    UPDATE payments SET gateway_intent_id = ${intentId}
+    WHERE id = ${paymentId}::uuid AND gateway_intent_id IS NULL
+  `;
+}
+
+// An attempt whose intent could not be created: nothing was ever charged, so it can only be PENDING with no gateway id.
+export function failUnusedPayment(paymentId, db = prisma) {
+  return db.$executeRaw`
+    UPDATE payments SET status = 'FAILED'::"PaymentStatus"
+    WHERE id = ${paymentId}::uuid AND status = 'PENDING'::"PaymentStatus" AND gateway_id IS NULL
+  `;
 }
 
 // Which ticket a payment belongs to (no lock: only used to find what to lock).
@@ -176,11 +184,14 @@ export async function recordWebhookEvent(eventId, type, db = prisma) {
   return rows.length === 1;
 }
 
+// Only payments whose gateway id we know (the browser reported it, or a webhook/return page attached it).
+// Abandoned page opens (no gateway id) used to fill the 20-row batch and starve real payments.
 export function listPaymentsToReconcile({ olderThanMinutes, limit }, db = prisma) {
   return db.$queryRaw`
     SELECT id, gateway_id AS "gatewayId"
     FROM payments
     WHERE status = 'PENDING'::"PaymentStatus"
+      AND gateway_id IS NOT NULL
       AND created_at < now() - (${olderThanMinutes}::int * interval '1 minute')
       AND created_at > now() - interval '24 hours'
     ORDER BY created_at

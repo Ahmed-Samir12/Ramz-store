@@ -227,6 +227,7 @@ model Payment {
   ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
   gatewayId     String?       @unique @map("gateway_id")
+  gatewayIntentId String?       @unique @map("gateway_intent_id")
   amountHalalas Int           @map("amount_halalas")
   currency      String        @default("SAR")
   status        PaymentStatus @default(PENDING)
