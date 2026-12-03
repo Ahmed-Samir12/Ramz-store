@@ -36,6 +36,8 @@ const schema = z
       .regex(/^sk_(test|live)_[A-Za-z0-9]+$/, 'must start with sk_test_ or sk_live_')
       .optional(),
     MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    // Live keys stay blocked in production until the refund worker (T4.10) exists. Set deliberately.
+    MOYASAR_ALLOW_LIVE: z.enum(['true', 'false']).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -86,6 +88,19 @@ const schema = z
           message: 'test and live keys are mixed',
         });
       }
+    }
+
+    if (
+      env.NODE_ENV === 'production' &&
+      env.MOYASAR_SECRET_KEY?.startsWith('sk_live_') &&
+      env.MOYASAR_ALLOW_LIVE !== 'true'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MOYASAR_ALLOW_LIVE'],
+        message:
+          'live Moyasar keys are blocked until the refund worker (T4.10) is done: set true on purpose',
+      });
     }
   });
 

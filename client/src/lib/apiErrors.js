@@ -56,6 +56,7 @@ const CODE_MESSAGES = {
   TICKET_NOT_PAYABLE: 'لا يمكن دفع هذا الطلب حالياً. تواصل مع الفرع.',
   PAYMENTS_UNAVAILABLE: 'الدفع الإلكتروني غير متاح حالياً. حاول مرة أخرى لاحقاً.',
   PAYMENT_GATEWAY_UNAVAILABLE: 'تعذّر الاتصال ببوابة الدفع الآن. حاول مرة أخرى بعد قليل.',
+  TOO_MANY_PAYMENT_ATTEMPTS: 'تجاوزت عدد محاولات الدفع المسموحة لهذا الطلب. تواصل مع الفرع.',
 };
 
 export function describeIssue(issue) {

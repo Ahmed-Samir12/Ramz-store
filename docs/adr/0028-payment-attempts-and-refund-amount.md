@@ -7,3 +7,7 @@
 - **Cons:** several payment rows per ticket, so reports must count `status = PAID`; one extra migration.
 - **What can go wrong:** the refund worker (T4.10) is still missing, so refund rows are not yet paid out; a late payment after cancellation is only caught if its webhook arrives, until the daily settlement diff exists.
 - **Revisit when:** moving to Moyasar Invoices or the token flow.
+
+- **Update (ADR-030, 2026-12-03):** the review found that two statements above were not true in the code (the limiter
+  was keyed by IP, the CSP applied to `/pay/*`, and metadata was not UUID-checked). They are now: per-session limiter,
+  CSP on `/pay/<code>` only, and linking by the intent's locked description instead of metadata.

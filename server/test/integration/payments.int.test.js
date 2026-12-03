@@ -4,11 +4,12 @@ import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { expireUnpaidTickets } from '../../src/modules/booking/booking.service.js';
 import * as payments from '../../src/modules/payments/payments.service.js';
+import { GatewayError } from '../../src/modules/payments/gateway.js'; // the mocked class
 import { resetDb } from '../helpers/db.js';
 
 const gw = vi.hoisted(() => ({
   getPayment: vi.fn(),
-  findPaymentByLocalId: vi.fn(),
+  createIntent: vi.fn(),
   refundPayment: vi.fn(),
 }));
 vi.mock('../../src/modules/payments/gateway.js', () => ({
@@ -87,37 +88,71 @@ integrationDescribe('payments (M3) on a real database', () => {
     vi.clearAllMocks();
     await resetDb();
     ctx = await setup();
+    gw.createIntent.mockImplementation(async () => ({
+      id: randomUUID(),
+      clientSecret: 'pi_secret_test',
+    }));
   });
 
-  it('starts a payment with the server price and reuses it on reload', async () => {
+  it('the pay page is a read: it shows the price and creates no payment row', async () => {
     const t = await ticket();
     const a = await payments.startPayment(t.publicCode);
-    const b = await payments.startPayment(t.publicCode);
-
-    expect(b.paymentId).toBe(a.paymentId);
-    expect(a.form).toMatchObject({
-      amountHalalas: 500,
-      currency: 'SAR',
-      metadata: { payment_id: a.paymentId },
-    });
+    expect(a.form).toMatchObject({ amountHalalas: 500, currency: 'SAR' });
     expect(JSON.stringify(a)).not.toContain('sk_');
-    expect(await prisma.payment.count()).toBe(1);
+    expect(await prisma.payment.count()).toBe(0);
+    expect(gw.createIntent).not.toHaveBeenCalled();
+  });
+
+  it('an intent takes the price from the database and binds our payment id in the description', async () => {
+    const t = await ticket();
+    const out = await payments.createPaymentIntent(t.publicCode);
+
+    const call = gw.createIntent.mock.calls[0][0];
+    expect(call).toMatchObject({ amountHalalas: 500, currency: 'SAR' });
+    expect(call.description).toContain(out.paymentId);
+    expect(call.callbackUrl).toContain(`/pay/${t.publicCode}/return`);
+    expect(out.clientSecret).toMatch(/^pi_secret_/);
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: out.paymentId } });
+    expect(row).toMatchObject({
+      amountHalalas: 500,
+      status: 'PENDING',
+      gatewayIntentId: out.intentId,
+    });
+    expect(JSON.stringify(row)).not.toContain('pi_secret_'); // the secret is never stored
+  });
+
+  it('a gateway failure fails the attempt and answers 503', async () => {
+    const t = await ticket();
+    gw.createIntent.mockRejectedValue(new GatewayError(500));
+    await expect(payments.createPaymentIntent(t.publicCode)).rejects.toMatchObject({
+      status: 503,
+      code: 'PAYMENT_GATEWAY_UNAVAILABLE',
+    });
+    expect((await prisma.payment.findFirstOrThrow()).status).toBe('FAILED');
+  });
+
+  it('caps the attempts per ticket', async () => {
+    const t = await ticket();
+    for (let i = 0; i < 5; i += 1) await payments.createPaymentIntent(t.publicCode);
+    await expect(payments.createPaymentIntent(t.publicCode)).rejects.toMatchObject({
+      code: 'TOO_MANY_PAYMENT_ATTEMPTS',
+    });
   });
 
   it('refuses to start near the end of the window, and for a paid or cancelled ticket', async () => {
     const late = await ticket({ createdAt: ago(28) });
-    await expect(payments.startPayment(late.publicCode)).rejects.toMatchObject({
+    await expect(payments.createPaymentIntent(late.publicCode)).rejects.toMatchObject({
       code: 'TICKET_EXPIRED',
     });
     const cancelled = await ticket({ status: 'CANCELLED' });
-    await expect(payments.startPayment(cancelled.publicCode)).rejects.toMatchObject({
+    await expect(payments.createPaymentIntent(cancelled.publicCode)).rejects.toMatchObject({
       code: 'TICKET_EXPIRED',
     });
   });
 
   it('a verified paid payment settles the ticket once, even if the webhook comes twice', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     const g = paid(paymentId);
     gw.getPayment.mockResolvedValue(g);
 
@@ -147,7 +182,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('a wrong amount never pays the ticket: it is cancelled and the money refunded', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
 
     expect(await payments.settle(paid(paymentId, { amount: 100 }))).toBe('refund');
     expect(await statusOf(t.id)).toBe('CANCELLED');
@@ -156,7 +191,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('a payment that arrives after the ticket expired is refunded', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     await prisma.ticket.update({ where: { id: t.id }, data: { status: 'CANCELLED' } });
     await prisma.payment.update({ where: { id: paymentId }, data: { status: 'FAILED' } });
 
@@ -170,7 +205,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('a failed payment leaves the ticket unpaid so the customer can try again', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
 
     expect(await payments.settle(paid(paymentId, { status: 'failed' }))).toBe('failed');
     expect(await statusOf(t.id)).toBe('UNPAID');
@@ -214,19 +249,41 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('reconciliation settles a pending payment whose webhook never arrived', async () => {
     const t = await ticket();
+    const gatewayId = randomUUID();
     const payment = await prisma.payment.create({
-      data: { ticketId: t.id, amountHalalas: 500, createdAt: ago(11) },
+      data: { ticketId: t.id, amountHalalas: 500, gatewayId, createdAt: ago(11) },
     });
-    gw.findPaymentByLocalId.mockResolvedValue(paid(payment.id));
+    gw.getPayment.mockResolvedValue(paid(payment.id, { id: gatewayId }));
 
     expect(await payments.reconcilePendingPayments()).toBe(1);
     expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
     expect(await payments.reconcilePendingPayments()).toBe(0);
   });
 
+  it('a webhook delivered while the payment was still initiated does not block its retry', async () => {
+    const t = await ticket();
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
+    const g = paid(paymentId);
+    gw.getPayment.mockResolvedValueOnce({ ...g, status: 'initiated' });
+    await payments.handleWebhook({
+      eventId: 'evt-9',
+      type: 'payment_paid',
+      gatewayPaymentId: g.id,
+    });
+    expect(await statusOf(t.id)).toBe('UNPAID');
+
+    gw.getPayment.mockResolvedValue(g);
+    await payments.handleWebhook({
+      eventId: 'evt-9',
+      type: 'payment_paid',
+      gatewayPaymentId: g.id,
+    }); // Moyasar retry
+    expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
+  });
+
   it('a retry after a declined card still pays the ticket (no refund)', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     await payments.settle(paid(paymentId, { status: 'failed' })); // attempt 1
     expect(await payments.settle(paid(paymentId))).toBe('paid'); // attempt 2, new gateway id
     expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
@@ -235,7 +292,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('a retry after an abandoned 3-D Secure attempt still pays the ticket', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     await payments.settle(paid(paymentId, { status: 'initiated' }));
     expect(await payments.settle(paid(paymentId))).toBe('paid');
     expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
@@ -243,7 +300,7 @@ integrationDescribe('payments (M3) on a real database', () => {
 
   it('two settles of the same payment at the same instant pay once', async () => {
     const t = await ticket();
-    const { paymentId } = await payments.startPayment(t.publicCode);
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     const g = paid(paymentId);
     await Promise.all([payments.settle(g), payments.settle(g)]);
     expect(await prisma.ticketEvent.count({ where: { type: 'payment_confirmed' } })).toBe(1);

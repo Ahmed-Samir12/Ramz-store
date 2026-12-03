@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/http.js';
 
-// Moyasar's form library. Copy the exact version from docs.moyasar.com ("Your first payment" page) and keep the
-// server CSP (security-headers.js) in step with its origin. Card data goes straight to Moyasar, never to our server.
-const MOYASAR_VERSION = '1.15.0'; // VERIFY against the docs before going live
+// ADR-030: payment INTENTS need Moyasar.js >= 2.3.0.
+// VERIFY BEFORE GOING LIVE: copy the exact script and stylesheet URLs from docs.moyasar.com ("Basic integration",
+// intents section). I did not invent them: if the path is wrong the form shows the "could not load" message.
+// The origin must match MOYASAR_CDN in server/src/shared/middleware/security-headers.js (the CSP).
+const MOYASAR_VERSION = '2.3.0';
 const BASE = `https://cdn.moyasar.com/mpf/${MOYASAR_VERSION}`;
 
-export function PaymentForm({ form, publicCode, paymentId }) {
+export function PaymentForm({ form, publicCode }) {
   const container = useRef(null);
+  const paymentId = useRef(null); // our payment id, returned with the intent
   const [state, setState] = useState('loading'); // loading | ready | failed
 
   useEffect(() => {
@@ -24,22 +27,30 @@ export function PaymentForm({ form, publicCode, paymentId }) {
       if (cancelled || !window.Moyasar || !element) return;
       window.Moyasar.init({
         element,
-        amount: form.amountHalalas, // halalas, from the server
+        amount: form.amountHalalas, // display only: the intent locks the real amount, currency and callback
         currency: form.currency,
-        description: form.description,
+        description: publicCode,
         publishable_api_key: form.publishableKey,
         callback_url: form.callbackUrl,
-        metadata: form.metadata,
         methods: ['creditcard'],
         supported_networks: ['mada', 'visa', 'mastercard'],
         language: 'ar',
+        use_payment_intent: true,
+        // Runs when the customer presses pay: the intent is created NOW (it expires 1 hour after creation).
+        on_initiating: async () => {
+          const intent = await api.post('/payments/intent', { publicCode });
+          paymentId.current = intent.paymentId;
+          return {
+            payment_intent: { id: intent.intentId, client_secret: intent.clientSecret },
+          };
+        },
         // Tell our server which gateway payment this is BEFORE the 3-D Secure redirect, so reconciliation can find
         // it even if the customer never comes back. It must never block the payment.
         on_completed: async (payment) => {
           try {
             await api.post('/payments/gateway-id', {
               publicCode,
-              paymentId,
+              paymentId: paymentId.current,
               gatewayPaymentId: payment.id,
             });
           } catch {
@@ -60,7 +71,7 @@ export function PaymentForm({ form, publicCode, paymentId }) {
       style.remove();
       element?.replaceChildren();
     };
-  }, [form, publicCode, paymentId]);
+  }, [form, publicCode]);
 
   return (
     <div>

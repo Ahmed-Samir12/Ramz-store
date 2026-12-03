@@ -74,11 +74,7 @@ export function Pay() {
               بيانات البطاقة
             </h2>
             <p className="muted">تتم عملية الدفع عبر بوابة ميسّر الآمنة، ولا نحفظ بيانات بطاقتك.</p>
-            <PaymentForm
-              form={state.data.form}
-              publicCode={code}
-              paymentId={state.data.paymentId}
-            />
+            <PaymentForm form={state.data.form} publicCode={code} />
           </section>
 
           <aside className="booking-aside" aria-labelledby="pay-summary">

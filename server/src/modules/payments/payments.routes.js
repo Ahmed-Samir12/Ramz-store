@@ -1,32 +1,41 @@
 import express, { Router } from 'express';
+import { ipKeyGenerator } from 'express-rate-limit';
 import { config } from '../../config.js';
 import { createLimiter } from '../../shared/middleware/rate-limit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import * as controller from './payments.controller.js';
 import { gatewayIdBody, startBody, statusBody, webhookBody } from './payments.schemas.js';
 
-// Customer endpoints, mounted at /api/v1 (after rate limit, session and CSRF). The return page polls status every
-// 5 seconds for up to 2 minutes, so the limit is generous.
+// Branch offices share one IP, so the main limit is per SESSION (the browser that booked). The per-IP limit is only a
+// high ceiling. The intent route is stricter: it creates a row and calls Moyasar.
+const bySession = (req) => req.session?.id ?? ipKeyGenerator(req.ip);
+
 export function paymentsRouter(useRedis = !config.isTest) {
   const router = Router();
-  const limiter = createLimiter(
-    { name: 'payments', windowMs: 15 * 60 * 1000, limit: 120 },
+  const ip = createLimiter({ name: 'payments-ip', windowMs: 15 * 60 * 1000, limit: 600 }, useRedis);
+  const session = createLimiter(
+    { name: 'payments', windowMs: 15 * 60 * 1000, limit: 120, keyGenerator: bySession },
+    useRedis,
+  );
+  const intents = createLimiter(
+    { name: 'payment-intent', windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: bySession },
     useRedis,
   );
 
-  router.post('/payments/start', limiter, validate({ body: startBody }), controller.start);
+  router.post('/payments/start', ip, session, validate({ body: startBody }), controller.start);
+  router.post('/payments/intent', ip, intents, validate({ body: startBody }), controller.intent);
   router.post(
     '/payments/gateway-id',
-    limiter,
+    ip,
+    session,
     validate({ body: gatewayIdBody }),
     controller.recordGatewayId,
   );
-  router.post('/payments/status', limiter, validate({ body: statusBody }), controller.status);
+  router.post('/payments/status', ip, session, validate({ body: statusBody }), controller.status);
   return router;
 }
 
-// Server-to-server. Mounted in app.js BEFORE the global 20 KB JSON parser, session and CSRF: it has its own body
-// limit and proves itself with the shared token plus a re-fetch from Moyasar.
+// webhookRouter stays exactly as it is.
 export function webhookRouter(useRedis = !config.isTest) {
   const router = Router();
   router.post(

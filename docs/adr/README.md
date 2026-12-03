@@ -30,6 +30,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [024](0024-visual-form-builder-and-quantity-field.md)    | Visual form builder, stable field names, system `quantity` field  | Accepted              |
 | [025](0025-booking-idempotency-proposal.md)              | Booking idempotency key on tickets                                | Accepted              |
 | [026](0026-design-system-tokens-and-plain-css.md)        | Design system as CSS tokens in plain CSS                          | Accepted              |
-| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP | Accepted              |     | Accepted |
+| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP | Accepted              |
 | [028](0028-payment-attempts-and-refund-amount.md)        | One payment row per gateway attempt, refund amount                | Accepted              |
 | [029](0029-ticket-state-machine-single-writer.md)        | Ticket status has one writer                                      | Accepted              |
+| [030](0030-payment-intents.md)                           | Payments through Moyasar payment intents                          | Accepted              |

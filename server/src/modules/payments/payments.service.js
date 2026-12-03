@@ -9,10 +9,11 @@ import { UNPAID_TTL_MINUTES } from '../booking/booking.policy.js';
 import * as gateway from './gateway.js';
 import * as repo from './payments.repository.js';
 import {
+  MAX_PAYMENT_ATTEMPTS_PER_TICKET,
   PAYMENT_START_CUTOFF_MINUTES,
   RECONCILE_AFTER_MINUTES,
   RECONCILE_BATCH,
-  REUSE_PENDING_MINUTES,
+  describePayment,
 } from './payments.policy.js';
 import * as tickets from '../tickets/tickets.repository.js';
 
@@ -25,32 +26,29 @@ function gatewayUnavailable(err) {
   return err;
 }
 
-// ---- T3.2: start a payment ---------------------------------------------------------------------------------------
+function assertPayable(ticket) {
+  if (!ticket) throw notFound();
+  if (ticket.status === 'CANCELLED') throw fail(409, 'TICKET_EXPIRED');
+  if (ticket.status !== 'UNPAID') throw fail(409, 'TICKET_ALREADY_PAID');
+  if (ticket.pastCutoff) throw fail(409, 'TICKET_EXPIRED');
+  if (!ticket.branchActive) throw fail(409, 'TICKET_NOT_PAYABLE');
+}
+
+// ---- T3.2: the pay page (a READ: no payment row, no call to Moyasar) ----------------------------------------------
 
 export async function startPayment(publicCode) {
   if (!config.moyasar.enabled) throw fail(503, 'PAYMENTS_UNAVAILABLE');
 
   return runInTransaction(async (tx) => {
     const ticket = await repo.lockTicketByCode(publicCode, PAYMENT_START_CUTOFF_MINUTES, tx);
-    if (!ticket) throw notFound();
-    if (ticket.status === 'CANCELLED') throw fail(409, 'TICKET_EXPIRED');
-    if (ticket.status !== 'UNPAID') throw fail(409, 'TICKET_ALREADY_PAID');
-    if (ticket.pastCutoff) throw fail(409, 'TICKET_EXPIRED');
-    if (!ticket.branchActive) throw fail(409, 'TICKET_NOT_PAYABLE');
-
-    const payment =
-      (await repo.findReusablePayment(ticket.id, REUSE_PENDING_MINUTES, tx)) ??
-      (await repo.createPayment(ticket.id, ticket.priceHalalas, tx));
+    assertPayable(ticket);
 
     return {
-      paymentId: payment.id,
       form: {
         publishableKey: config.moyasar.publishableKey, // the publishable key only: never the secret
-        amountHalalas: ticket.priceHalalas,
+        amountHalalas: ticket.priceHalalas, // display only: the intent locks the real amount
         currency: 'SAR',
-        description: `طلب ${ticket.publicCode}`,
         callbackUrl: `${config.baseUrl}/pay/${ticket.publicCode}/return`,
-        metadata: { payment_id: payment.id }, // our id, nothing personal
       },
       ticket: {
         publicCode: ticket.publicCode,
@@ -61,6 +59,42 @@ export async function startPayment(publicCode) {
       },
     };
   });
+}
+
+// ---- ADR-030: one payment intent per click on "pay" ---------------------------------------------------------------
+// The price comes from the DATABASE. Moyasar then refuses any other amount for this intent, so the browser cannot
+// pay a different sum. The network call is outside any transaction (no lock is held while Moyasar is slow).
+
+export async function createPaymentIntent(publicCode) {
+  if (!config.moyasar.enabled) throw fail(503, 'PAYMENTS_UNAVAILABLE');
+
+  const attempt = await runInTransaction(async (tx) => {
+    const ticket = await repo.lockTicketByCode(publicCode, PAYMENT_START_CUTOFF_MINUTES, tx);
+    assertPayable(ticket);
+    if ((await repo.countAttempts(ticket.id, tx)) >= MAX_PAYMENT_ATTEMPTS_PER_TICKET) {
+      throw fail(429, 'TOO_MANY_PAYMENT_ATTEMPTS');
+    }
+    const payment = await repo.createPayment(ticket.id, ticket.priceHalalas, tx);
+    return {
+      paymentId: payment.id,
+      amountHalalas: ticket.priceHalalas,
+      publicCode: ticket.publicCode,
+    };
+  });
+
+  try {
+    const intent = await gateway.createIntent({
+      amountHalalas: attempt.amountHalalas,
+      currency: 'SAR',
+      description: describePayment(attempt.publicCode, attempt.paymentId),
+      callbackUrl: `${config.baseUrl}/pay/${attempt.publicCode}/return`,
+    });
+    await repo.setIntentId(attempt.paymentId, intent.id);
+    return { paymentId: attempt.paymentId, intentId: intent.id, clientSecret: intent.clientSecret };
+  } catch (err) {
+    await repo.failUnusedPayment(attempt.paymentId).catch(() => {});
+    throw gatewayUnavailable(err);
+  }
 }
 
 // ---- the form's on_completed: remember which gateway payment belongs to our payment -------------------------------
@@ -74,7 +108,7 @@ export async function recordGatewayPayment(publicCode, paymentId, gatewayPayment
   const gp = await gateway.getPayment(gatewayPaymentId).catch((err) => {
     throw gatewayUnavailable(err);
   });
-  if (!gp || gp.paymentId !== paymentId) throw notFound();
+  if (!gp || gp.paymentId !== paymentId.toLowerCase()) throw notFound();
 
   await runInTransaction(async (tx) => {
     if (!(await repo.findPaymentByGatewayId(gp.id, tx)))
@@ -123,9 +157,7 @@ export async function reconcilePendingPayments() {
   let settled = 0;
   for (const row of rows) {
     try {
-      const gp = row.gatewayId
-        ? await gateway.getPayment(row.gatewayId)
-        : await gateway.findPaymentByLocalId(row.id);
+      const gp = await gateway.getPayment(row.gatewayId); // listPaymentsToReconcile only returns rows with a gateway id
       if (gp && (await settle(gp)) !== 'pending') settled += 1;
     } catch (err) {
       logger.warn({ code: err?.code, paymentId: row.id }, 'reconcile: could not check a payment');
@@ -145,7 +177,10 @@ export async function reconcilePendingPayments() {
 export async function settle(gp, event = null) {
   return runInTransaction(async (tx) => {
     // The event row is inside the transaction: if settling fails, the row rolls back and Moyasar's retry is processed.
-    if (event && !(await repo.recordWebhookEvent(event.id, event.type, tx))) return 'duplicate';
+
+    // The event row is an AUDIT record only. Replays are harmless because every step below is conditional, and a
+    // retry must never be skipped: the first delivery may have seen the payment still `initiated` (ADR-030).
+    if (event) await repo.recordWebhookEvent(event.id, event.type, tx);
 
     const ref = gp.paymentId ? await repo.findPaymentTicketId(gp.paymentId, tx) : null;
     if (!ref) {

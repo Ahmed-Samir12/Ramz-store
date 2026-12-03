@@ -50,7 +50,7 @@ export async function moyasarWebhook(req, res) {
     logger.warn({ event: 'webhook_wrong_mode' }, 'moyasar webhook from the other mode ignored');
     return res.json({ received: true });
   }
-  if (body.type.startsWith('payment_')) {
+  if (body.type.startsWith('payment_') && body.data?.id) {
     await payments.handleWebhook({
       eventId: body.id,
       type: body.type,
@@ -58,4 +58,10 @@ export async function moyasarWebhook(req, res) {
     });
   }
   res.json({ received: true }); // 2xx only after the transaction committed; any error -> 500 -> Moyasar retries
+}
+
+// POST /api/v1/payments/intent  { publicCode }  -> { paymentId, intentId, clientSecret }
+// The client_secret is a credential for ONE payment of the server-set amount. Never log it (logger redacts it).
+export async function intent(req, res) {
+  res.json(await payments.createPaymentIntent(ownCode(req)));
 }
