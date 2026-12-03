@@ -1,7 +1,5 @@
 import { prisma } from '../../database/prisma.js';
-
-// The statuses that count as "open work" (the same definition as the glossary in requirements.md).
-export const OPEN_TICKET_STATUSES = ['ASSIGNED', 'IN_PROGRESS'];
+import { OPEN_TICKET_STATUSES } from '../../shared/ticket-status.js';
 
 // What an admin screen may see. No passwordHash, ever.
 const employeeSelect = {

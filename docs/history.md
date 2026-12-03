@@ -149,3 +149,8 @@
 ## 2026-12-02: payment review.
 
 - Found retry-after-decline refund bug, refund rows without a consumer, per-IP limiter on shared branch IPs, non-UUID metadata 500 loop
+
+## 2026-12-03: M4 starts (T4.1)
+
+- Added `modules/tickets/` (transition table + single-writer repository), `shared/ticket-status.js`, the guard test and the integration test. Payments now move tickets through it. Decision: Start is required before Complete (open to change).
+- Open: T4.2 to T4.11. The batch expiry statement stays in `booking.repository.js` as a documented exception.

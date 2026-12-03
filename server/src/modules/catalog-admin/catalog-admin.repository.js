@@ -1,5 +1,5 @@
 import { prisma } from '../../database/prisma.js';
-import { OPEN_TICKET_STATUSES } from '../employees/employees.repository.js';
+import { UNFINISHED_PAID_STATUSES } from '../../shared/ticket-status.js';
 
 // Admin reads and writes for the catalog (T2.2). Unlike the public repository, these queries return
 // inactive rows too, and include `id`. Every query lists its fields explicitly: `select` for what comes
@@ -226,6 +226,6 @@ export function countActiveEmployees(branchId, db = prisma) {
 // A ticket that is paid but not finished still belongs to a branch: waiting, assigned or in progress.
 export function countUnfinishedTickets(branchId, db = prisma) {
   return db.ticket.count({
-    where: { branchId, status: { in: ['PAID_UNASSIGNED', ...OPEN_TICKET_STATUSES] } },
+    where: { branchId, status: { in: UNFINISHED_PAID_STATUSES } },
   });
 }
