@@ -23,6 +23,10 @@ import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { trackingRouter } from './modules/tracking/tracking.routes.js';
 import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
+import {
+  availabilityAdminRouter,
+  presenceRouter,
+} from './modules/availability/availability.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -82,6 +86,7 @@ export function createApp({
   //    test/module-boundaries.test.js).
   app.use('/api/v1', csrfRouter);
   app.use('/api/v1', staffRouter(useRedis));
+  app.use('/api/v1/staff', presenceRouter(useRedis)); // after staffRouter: login, logout, me are answered there first
 
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
@@ -90,6 +95,7 @@ export function createApp({
 
   app.use('/api/v1/admin', employeesAdminRouter);
   app.use('/api/v1/admin', catalogAdminRouter);
+  app.use('/api/v1/admin', availabilityAdminRouter(useRedis));
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

@@ -33,6 +33,14 @@ Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the sec
 | `npm run db:studio`                                 | Browse the data in Prisma Studio                                             |
 | `npm run audit:deps`                                | Dependency audit                                                             |
 
+## Moyasar webhook
+
+1. Generate a secret (32+ characters): `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` and set `MOYASAR_WEBHOOK_SECRET`.
+2. Moyasar dashboard (test mode for test keys, live mode for live keys; each has its own list): Settings, Webhooks, add `https://YOUR-DOMAIN/webhooks/moyasar` with the same secret. Events: `payment_paid`, `payment_failed` (plus `payment_refunded` once T4.10 exists).
+3. Local development: tunnel to port 3000 (`cloudflared tunnel --url http://localhost:3000`), never to the Vite port 5173.
+4. Check: `curl -i -X POST <url> -H 'Content-Type: application/json' -d '{"id":"evt-test","type":"webhook_verification","secret_token":"<secret>"}'` answers 200; a wrong token answers 401 and logs `webhook_bad_token`.
+5. In production the reverse proxy must forward `/webhooks/` to the app.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.

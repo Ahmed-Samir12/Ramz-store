@@ -1,0 +1,40 @@
+import { logger } from '../../shared/logger.js';
+import * as repo from './assignment.repository.js';
+import { assignPendingForBranch } from './assignment.service.js';
+
+// What payments, presence and the job call. Two guarantees:
+//  1. It NEVER throws: a payment must not fail because assignment failed (the job retries within a minute).
+//  2. Requests for the same branch are merged: if a run is already going, the caller joins it, and ONE more pass runs
+//     afterwards. A burst of 50 payments needs 2 passes, not 50 transactions waiting on one lock (the pool has 10).
+const running = new Map(); // branchId -> { again, promise }
+
+export function requestAssignment(branchId) {
+  const current = running.get(branchId);
+  if (current) {
+    current.again = true;
+    return current.promise;
+  }
+
+  const entry = { again: false, promise: null };
+  entry.promise = (async () => {
+    try {
+      do {
+        entry.again = false;
+        await assignPendingForBranch(branchId);
+      } while (entry.again);
+    } catch (err) {
+      logger.error({ err, branchId }, 'assignment failed; the next trigger or job retries');
+    } finally {
+      running.delete(branchId); // no await between the loop check and here, so no request can be lost
+    }
+  })();
+  running.set(branchId, entry);
+  return entry.promise;
+}
+
+// The one-minute job: every branch that has a paid ticket waiting.
+export async function drainWaitingBranches() {
+  const rows = await repo.listBranchesWithWaitingTickets();
+  for (const { branchId } of rows) await requestAssignment(branchId);
+  return rows.length;
+}

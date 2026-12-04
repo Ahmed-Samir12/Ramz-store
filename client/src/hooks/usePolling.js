@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/http.js';
+
+// Loads a GET path now and then every `intervalMs`, KEEPING the last answer while the next one loads.
+//   const { data, error } = usePolling('/admin/availability', 15_000);
+// - Never two requests at once. Waits while the tab is hidden and refreshes the moment it is visible again.
+// - A failed refresh keeps the old data and sets `error` (the page can say "could not update").
+// - 401 and 403 stop the polling: the session is gone, hammering the server will not bring it back.
+export function usePolling(path, intervalMs) {
+  const [state, setState] = useState({ data: undefined, error: undefined });
+
+  useEffect(() => {
+    let stopped = false;
+    let inFlight = false;
+    let timer;
+
+    async function tick() {
+      clearTimeout(timer);
+      if (stopped || inFlight) return;
+      if (document.hidden) {
+        timer = setTimeout(tick, intervalMs);
+        return;
+      }
+      inFlight = true;
+      try {
+        const data = await api.get(path);
+        if (!stopped) setState({ data, error: undefined });
+      } catch (error) {
+        if (error.status === 401 || error.status === 403) stopped = true;
+        if (!stopped || error.status === 401 || error.status === 403) {
+          setState((old) => ({ data: old.data, error }));
+        }
+      } finally {
+        inFlight = false;
+      }
+      if (!stopped) timer = setTimeout(tick, intervalMs);
+    }
+
+    const onVisible = () => {
+      if (!document.hidden) tick();
+    };
+
+    tick();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [path, intervalMs]);
+
+  return state;
+}

@@ -8,6 +8,7 @@ import './styles/base.css';
 import './styles/site.css';
 import './styles/home.css';
 import './styles/catalog.css';
+import './styles/availability.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

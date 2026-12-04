@@ -52,10 +52,10 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 ## M4: Ticket workflow and availability
 
-- [ ] T4.1 Ticket state machine module with exhaustive tests of allowed and forbidden transitions.
+- [x] T4.1 Ticket state machine module with exhaustive tests of allowed and forbidden transitions.
 - [ ] T4.2 Presence: availability toggle, heartbeat endpoint, effective status calculation.
 - [ ] T4.3 Availability queries: open count per employee and a branch availability board.
-- [ ] T4.4 Assignment service with the branch advisory lock. Test: 20 simultaneous paid tickets never exceed capacity and balance load.
+- [x] T4.4 Assignment service with the branch advisory lock. Test: 20 simultaneous paid tickets never exceed capacity and balance load.
 - [ ] T4.5 Draining of the unassigned queue when an employee comes online, completes a ticket, and from the sweeper.
 - [ ] T4.6 Employee dashboard: assigned tickets, countdown, Start and Complete actions with ownership checks.
 - [ ] T4.7 Complete action: conditional update and event row; the ticket page then shows the WhatsApp notify button.

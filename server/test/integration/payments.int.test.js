@@ -306,4 +306,62 @@ integrationDescribe('payments (M3) on a real database', () => {
     expect(await prisma.ticketEvent.count({ where: { type: 'payment_confirmed' } })).toBe(1);
     expect(await prisma.refund.count()).toBe(0);
   });
+
+  it('gateway outages do not use up the attempts', async () => {
+    const t = await ticket();
+    gw.createIntent.mockRejectedValue(new GatewayError(500));
+    for (let i = 0; i < 6; i += 1) {
+      await expect(payments.createPaymentIntent(t.publicCode)).rejects.toMatchObject({
+        status: 503,
+      });
+    }
+    gw.createIntent.mockResolvedValue({ id: randomUUID(), clientSecret: 'pi_secret_x' });
+    await expect(payments.createPaymentIntent(t.publicCode)).resolves.toBeTruthy();
+  });
+
+  it('a confirmed payment hands the ticket to an online employee of the branch', async () => {
+    const employee = await prisma.employee.create({
+      data: {
+        email: 'sara@ramz.test',
+        fullName: 'سارة',
+        passwordHash: 'x',
+        role: 'EMPLOYEE',
+        branchId: ctx.branch.id,
+        lastSeenAt: new Date(),
+      },
+    });
+    const t = await ticket();
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
+
+    expect(await payments.settle(paid(paymentId))).toBe('paid');
+
+    const row = await prisma.ticket.findUniqueOrThrow({ where: { id: t.id } });
+    expect(row.status).toBe('ASSIGNED');
+    expect(row.employeeId).toBe(employee.id);
+  });
+
+  it('with nobody online the ticket stays PAID_UNASSIGNED and the payment still succeeds', async () => {
+    const t = await ticket();
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
+    expect(await payments.settle(paid(paymentId))).toBe('paid');
+    expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
+  });
+
+  it('a duplicate or replayed settle does not assign twice', async () => {
+    await prisma.employee.create({
+      data: {
+        email: 'sara@ramz.test',
+        fullName: 'سارة',
+        passwordHash: 'x',
+        role: 'EMPLOYEE',
+        branchId: ctx.branch.id,
+        lastSeenAt: new Date(),
+      },
+    });
+    const t = await ticket();
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
+    const g = paid(paymentId);
+    await Promise.all([payments.settle(g), payments.settle(g)]);
+    expect(await prisma.ticketEvent.count({ where: { ticketId: t.id, type: 'assigned' } })).toBe(1);
+  });
 });

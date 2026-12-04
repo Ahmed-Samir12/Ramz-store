@@ -16,6 +16,7 @@ export function AdminLayout() {
         <NavLink to="/admin/services">الخدمات</NavLink>
         <NavLink to="/admin/categories">التصنيفات والمجموعات</NavLink>
         <NavLink to="/admin/branches">الفروع</NavLink>
+        <NavLink to="/admin/availability">الحضور</NavLink>
         <span className="admin-nav__spacer" />
         <span className="muted">{staff.fullName}</span>
         <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>

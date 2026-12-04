@@ -69,4 +69,10 @@ describe('POST /webhooks/moyasar', () => {
     expect(res.status).toBe(200);
     expect(service.handleWebhook).not.toHaveBeenCalled();
   });
+
+  it('ignores a payment event whose id is not a GUID, with 200 and no processing', async () => {
+    const res = await post(event({ data: { id: '../../admin' } }));
+    expect(res.status).toBe(200);
+    expect(service.handleWebhook).not.toHaveBeenCalled();
+  });
 });
