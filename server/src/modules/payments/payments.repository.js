@@ -19,7 +19,8 @@ export async function lockTicketByCode(publicCode, cutoffMinutes, db = prisma) {
 
 export async function lockTicketById(ticketId, db = prisma) {
   const rows = await db.$queryRaw`
-    SELECT t.id, t.public_code AS "publicCode", t.status::text AS status, t.price_halalas AS "priceHalalas",
+        SELECT t.id, t.public_code AS "publicCode", t.status::text AS status, t.price_halalas AS "priceHalalas",
+           t.branch_id AS "branchId",
            t.customer_name AS "customerName", t.customer_email AS "customerEmail",
            t.service_name_snapshot AS "serviceName", b.name_ar AS "branchName"
     FROM tickets t
@@ -34,9 +35,15 @@ export function createPayment(ticketId, amountHalalas, db = prisma) {
   return db.payment.create({ data: { ticketId, amountHalalas }, select: { id: true } });
 }
 
+// Attempts that really reached the gateway or the customer. An attempt whose intent could not be created
+// (Moyasar down) never counted: an outage must not lock a customer out of paying.
 export async function countAttempts(ticketId, db = prisma) {
-  const rows =
-    await db.$queryRaw`SELECT count(*)::int AS count FROM payments WHERE ticket_id = ${ticketId}`;
+  const rows = await db.$queryRaw`
+    SELECT count(*)::int AS count
+    FROM payments
+    WHERE ticket_id = ${ticketId}
+      AND NOT (status = 'FAILED'::"PaymentStatus" AND gateway_intent_id IS NULL AND gateway_id IS NULL)
+  `;
   return rows[0].count;
 }
 

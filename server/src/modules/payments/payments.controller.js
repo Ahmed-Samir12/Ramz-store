@@ -4,6 +4,8 @@ import { AppError, UnauthorizedError } from '../../shared/errors.js';
 import { logger } from '../../shared/logger.js';
 import * as payments from './payments.service.js';
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // The payment endpoints serve only codes this browser booked (booking.controller keeps the last five in the session).
 function ownCode(req) {
   const { publicCode } = req.validated.body;
@@ -51,6 +53,14 @@ export async function moyasarWebhook(req, res) {
     return res.json({ received: true });
   }
   if (body.type.startsWith('payment_') && body.data?.id) {
+    if (!GUID.test(body.data.id)) {
+      // Not a Moyasar payment id: answer 200 so it is not retried, and never use it in a URL or a query.
+      logger.warn(
+        { event: 'webhook_bad_payment_id' },
+        'moyasar webhook with a malformed payment id ignored',
+      );
+      return res.json({ received: true });
+    }
     await payments.handleWebhook({
       eventId: body.id,
       type: body.type,

@@ -3,5 +3,5 @@
 export function landing(staff, from) {
   if (staff.mustChangePassword) return '/staff/change-password';
   if (typeof from === 'string' && from.startsWith('/admin') && !from.startsWith('//')) return from;
-  return staff.role === 'ADMIN' ? '/admin' : '/';
+  return staff.role === 'ADMIN' ? '/admin' : '/staff';
 }

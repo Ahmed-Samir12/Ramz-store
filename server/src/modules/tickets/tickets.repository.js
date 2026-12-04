@@ -1,5 +1,3 @@
-import { prisma } from '../../database/prisma.js';
-
 // The ONLY place that changes tickets.status (ADR-005, ADR-029). test/tickets.guard.test.js fails if any other
 // file does. STEPS is what each function does; test/ticket-state.test.js checks every step against the table.
 export const STEPS = Object.freeze({
@@ -131,5 +129,3 @@ export async function retryRefund(db, ticketId, actor, data) {
   `;
   return recorded(db, moved, ticketId, 'refund_retried', actor, data);
 }
-
-export { prisma as _client }; // not for use: lets tests check the module loads without a transaction

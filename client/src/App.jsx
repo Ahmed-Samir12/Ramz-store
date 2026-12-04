@@ -18,6 +18,9 @@ import { Booking } from './pages/Booking.jsx';
 import { Track } from './pages/Track.jsx';
 import { Pay } from './pages/Pay.jsx';
 import { PayReturn } from './pages/PayReturn.jsx';
+import { RequireEmployee } from './auth/RequireEmployee.jsx';
+import { AvailabilityPage } from './pages/admin/AvailabilityPage.jsx';
+import { StaffHome } from './pages/staff/StaffHome.jsx';
 
 // The pages of the site. Add each new page here.
 // Staff and admin pages are guarded in the browser for convenience, but the server always decides who may do what.
@@ -38,6 +41,9 @@ export function App() {
           <Route element={<StaffArea />}>
             <Route path="staff/login" element={<Login />} />
             <Route path="staff/change-password" element={<ChangePassword />} />
+            <Route path="staff" element={<RequireEmployee />}>
+              <Route index element={<StaffHome />} />
+            </Route>
             <Route path="admin" element={<RequireAdmin />}>
               <Route element={<AdminLayout />}>
                 <Route index element={<Navigate to="services" replace />} />
@@ -46,6 +52,7 @@ export function App() {
                 <Route path="services/new" element={<ServiceEditor />} />
                 <Route path="services/:id" element={<ServiceEditor />} />
                 <Route path="branches" element={<BranchesPage />} />
+                <Route path="availability" element={<AvailabilityPage />} />
               </Route>
             </Route>
           </Route>

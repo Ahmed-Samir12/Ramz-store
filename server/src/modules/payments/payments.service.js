@@ -16,6 +16,7 @@ import {
   describePayment,
 } from './payments.policy.js';
 import * as tickets from '../tickets/tickets.repository.js';
+import { requestAssignment } from '../tickets/assignment.trigger.js';
 
 const fail = (status, code) => new AppError(code, { status, code, expose: true });
 const notFound = () => fail(404, 'TICKET_NOT_FOUND'); // same answer as /track: no hint which part was wrong
@@ -175,59 +176,69 @@ export async function reconcilePendingPayments() {
 // that cannot pay the ticket (already paid, cancelled, wrong amount) becomes a refund.
 
 export async function settle(gp, event = null) {
-  return runInTransaction(async (tx) => {
-    // The event row is inside the transaction: if settling fails, the row rolls back and Moyasar's retry is processed.
-
-    // The event row is an AUDIT record only. Replays are harmless because every step below is conditional, and a
-    // retry must never be skipped: the first delivery may have seen the payment still `initiated` (ADR-030).
-    if (event) await repo.recordWebhookEvent(event.id, event.type, tx);
-
-    const ref = gp.paymentId ? await repo.findPaymentTicketId(gp.paymentId, tx) : null;
-    if (!ref) {
-      logger.warn(
-        { event: 'payment_without_local_row' },
-        'gateway payment has no matching local payment',
-      );
-      return 'unknown';
-    }
-
-    // Lock order: ticket first, then payment(s).
-    const ticket = await repo.lockTicketById(ref.ticketId, tx);
-    if (!ticket) return 'unknown';
-    let payment = await repo.lockPayment(ref.id, tx);
-    if (!payment) return 'unknown';
-
-    // Find the local row of THIS gateway attempt. The ticket lock already serialises every settle of this ticket,
-    // so locking a second payment row here cannot deadlock.
-    const known = await repo.findPaymentByGatewayId(gp.id, tx);
-    if (known && known.id !== payment.id) {
-      payment = await repo.lockPayment(known.id, tx);
-    } else if (payment.gatewayId && payment.gatewayId !== gp.id) {
-      const attempt = await repo.createAttemptPayment(ticket.id, gp.id, payment.amountHalalas, tx);
-      payment = attempt ? await repo.lockPayment(attempt.id, tx) : null;
-    }
-    if (!payment) return 'unknown';
-
-    switch (gp.status) {
-      case 'paid':
-        return settlePaid(tx, ticket, payment, gp);
-      case 'failed':
-      case 'voided':
-        if (payment.status === 'PAID') return 'paid';
-        await attachGatewayId(tx, payment, gp.id, () =>
-          repo.markPaymentFailed(payment.id, gp.id, tx),
-        );
-        // This attempt failed, but another attempt may already have paid the ticket.
-        return (await repo.hasPaidPayment(ticket.id, tx)) ? 'paid' : 'failed';
-      default: // initiated, authorized, verified ...: not finished yet
-        if (!payment.gatewayId)
-          await attachGatewayId(tx, payment, gp.id, () => repo.setGatewayId(payment.id, gp.id, tx));
-        return payment.status === 'PAID' ? 'paid' : 'pending';
-    }
-  });
+  const after = { assignBranchId: null }; // set inside the transaction, used only after it COMMITS
+  const outcome = await runInTransaction((tx) => settleInTx(tx, gp, event, after));
+  // T3.4 step 5. Awaited so tests are deterministic. It never throws, and each pass is bounded by the 5 s lock
+  // timeout. Every path (return page, webhook, reconciliation) goes through settle, so all of them trigger it.
+  if (after.assignBranchId !== null) await requestAssignment(after.assignBranchId);
+  return outcome;
 }
 
-async function settlePaid(tx, ticket, payment, gp) {
+async function settleInTx(tx, gp, event, after) {
+  // The event row is an AUDIT record only. Replays are harmless because every step below is conditional, and a
+  // retry must never be skipped: the first delivery may have seen the payment still `initiated` (ADR-030).
+  if (event) await repo.recordWebhookEvent(event.id, event.type, tx);
+
+  const ref = gp.paymentId ? await repo.findPaymentTicketId(gp.paymentId, tx) : null;
+  if (!ref) {
+    logger.warn(
+      { event: 'payment_without_local_row' },
+      'gateway payment has no matching local payment',
+    );
+    return 'unknown';
+  }
+
+  // Lock order: ticket first, then payment(s).
+  const ticket = await repo.lockTicketById(ref.ticketId, tx);
+  if (!ticket) return 'unknown';
+
+  // A paid ticket nobody has taken yet: always ask for assignment after this commit. It repairs a trigger that was
+  // skipped because another settle held the ticket lock (SKIP LOCKED) and costs nothing when it is already assigned.
+
+  if (ticket.status === 'PAID_UNASSIGNED') after.assignBranchId = ticket.branchId;
+  let payment = await repo.lockPayment(ref.id, tx);
+  if (!payment) return 'unknown';
+
+  // Find the local row of THIS gateway attempt. The ticket lock already serialises every settle of this ticket,
+  // so locking a second payment row here cannot deadlock.
+  const known = await repo.findPaymentByGatewayId(gp.id, tx);
+  if (known && known.id !== payment.id) {
+    payment = await repo.lockPayment(known.id, tx);
+  } else if (payment.gatewayId && payment.gatewayId !== gp.id) {
+    const attempt = await repo.createAttemptPayment(ticket.id, gp.id, payment.amountHalalas, tx);
+    payment = attempt ? await repo.lockPayment(attempt.id, tx) : null;
+  }
+  if (!payment) return 'unknown';
+
+  switch (gp.status) {
+    case 'paid':
+      return settlePaid(tx, ticket, payment, gp, after);
+    case 'failed':
+    case 'voided':
+      if (payment.status === 'PAID') return 'paid';
+      await attachGatewayId(tx, payment, gp.id, () =>
+        repo.markPaymentFailed(payment.id, gp.id, tx),
+      );
+      // This attempt failed, but another attempt may already have paid the ticket.
+      return (await repo.hasPaidPayment(ticket.id, tx)) ? 'paid' : 'failed';
+    default: // initiated, authorized, verified ...: not finished yet
+      if (!payment.gatewayId)
+        await attachGatewayId(tx, payment, gp.id, () => repo.setGatewayId(payment.id, gp.id, tx));
+      return payment.status === 'PAID' ? 'paid' : 'pending';
+  }
+}
+
+async function settlePaid(tx, ticket, payment, gp, after) {
   if (payment.status === 'PAID') return ticket.status === 'CANCELLED' ? 'refund' : 'paid'; // already done
 
   const amountOk =
@@ -245,8 +256,8 @@ async function settlePaid(tx, ticket, payment, gp) {
     });
     if (!moved) throw new Error('ticket changed while locked');
     await repo.failOtherPendingPayments(ticket.id, payment.id, tx);
-    // (the separate repo.addEvent('payment_confirmed', ...) call is gone: markPaid writes that event)
     await repo.queueBookingConfirmation(ticket, tx);
+    after.assignBranchId = ticket.branchId; // assignment runs after COMMIT (see settle)
     return 'paid';
   }
 

@@ -14,13 +14,13 @@ An employee is **online** when the account is active, the preference is `availab
 
 ## Status shown
 
-| Status      | Rule                                                   |
-| ----------- | ------------------------------------------------------ |
-| Idle        | online and 0 open tickets                              |
-| Busy        | online and open tickets between 1 and capacity minus 1 |
-| At capacity | online and open tickets at or above capacity           |
-| Away        | preference is `away`                                   |
-| Offline     | no heartbeat for 3 minutes, or logged out              |
+| Status      | Rule                                                                  |
+| ----------- | --------------------------------------------------------------------- |
+| Idle        | online and 0 open tickets                                             |
+| Busy        | online and open tickets between 1 and capacity minus 1                |
+| At capacity | online and open tickets at or above capacity                          |
+| Away        | preference is `away`                                                  |
+| Offline     | no heartbeat for 3 minutes (checked first, so it also wins over Away) |
 
 ## Algorithm
 

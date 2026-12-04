@@ -167,3 +167,11 @@
   Migration `payment_intent_id`. No change to the ticket or refund tables.
 - Blockers before real money: T4.9 (timeout sweeper) and T4.10 (refund worker) do not exist, so queued refunds are
   not paid out. Moyasar.js >= 2.3.0 script URLs and the CSP origins must be verified in a real browser.
+
+## 2026-12-03 (later):
+
+- payment review (intents, T4.1 fit). Fixes: gateway answer validation, outages no longer use up attempts, webhook GUID check, PaymentForm failed state and SRI hook. T4.4 assignment service, trigger after payment commit, one-minute drain job."
+
+## 2026-12-04:
+
+- T4.2 presence (heartbeat, toggle), T4.3 availability board. Trigger on coming online. Admin banner for tickets unassigned over 15 minutes. Employee home page created (placeholder for T4.6)

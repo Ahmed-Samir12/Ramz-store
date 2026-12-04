@@ -7,6 +7,7 @@ import { logger } from './shared/logger.js';
 import { startExpiryJob } from './modules/booking/expiry.job.js';
 import { primePasswordHashing } from './shared/password.js';
 import { startReconcileJob } from './modules/payments/reconcile.job.js';
+import { startAssignmentJob } from './modules/tickets/assignment.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -33,8 +34,11 @@ if (config.isProduction && !config.moyasar.enabled) {
   logger.warn('Moyasar keys are not set: customers cannot pay.');
 }
 
-// Background jobs. Each returns a function that stops it.
-const stopJobs = [startExpiryJob(), ...(config.moyasar.enabled ? [startReconcileJob()] : [])];
+const stopJobs = [
+  startExpiryJob(),
+  startAssignmentJob(),
+  ...(config.moyasar.enabled ? [startReconcileJob()] : []),
+];
 
 server.headersTimeout = 15_000; // protects against very slow clients
 server.requestTimeout = 30_000;

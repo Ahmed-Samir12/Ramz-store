@@ -50,6 +50,15 @@ export function paymentIdFromDescription(description) {
 }
 
 function toPayment(p) {
+  // A malformed answer must never look like "paid with another amount" (that would cancel and refund).
+  if (
+    typeof p?.id !== 'string' ||
+    typeof p?.status !== 'string' ||
+    typeof p?.currency !== 'string' ||
+    !Number.isSafeInteger(p?.amount)
+  ) {
+    throw new GatewayError(502, 'GATEWAY_BAD_RESPONSE');
+  }
   return {
     id: p.id,
     status: p.status, // initiated | paid | failed | authorized | captured | refunded | voided | verified

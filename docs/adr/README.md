@@ -34,3 +34,5 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [028](0028-payment-attempts-and-refund-amount.md)        | One payment row per gateway attempt, refund amount                | Accepted              |
 | [029](0029-ticket-state-machine-single-writer.md)        | Ticket status has one writer                                      | Accepted              |
 | [030](0030-payment-intents.md)                           | Payments through Moyasar payment intents                          | Accepted              |
+| [031](0031-assignment-locking.md)                        | Assignment locking and the deactivation contract                  | Accepted              |
+| [032](0032-presence-and-availability-board.md)           | Presence, status function, availability board                     | Accepted              |

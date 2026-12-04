@@ -1,0 +1,38 @@
+/* Presence badges and the employee status card. Tokens only; logical properties so it follows RTL. */
+.presence {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.presence--ok {
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+.presence--info {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+.presence--warn {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.presence--muted {
+  background: var(--lavender);
+  color: var(--muted);
+}
+
+.presence-card {
+  max-inline-size: 26rem;
+  align-items: flex-start;
+}
+
+.presence-card h2 {
+  font-size: var(--text-lg);
+}
+
+.presence-card p {
+  margin: 0;
+}
