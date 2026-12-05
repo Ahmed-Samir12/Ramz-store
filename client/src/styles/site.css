@@ -197,6 +197,36 @@
   font-size: 0.9rem;
 }
 
+/* Minimal M4 admin overview counters. */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-5);
+}
+
+.stat-card {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-card h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.stat-card p {
+  margin: var(--space-2) 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .alert {
   margin: 0;
   padding: 0.75rem 1rem;

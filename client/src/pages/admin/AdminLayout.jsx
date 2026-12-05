@@ -13,6 +13,9 @@ export function AdminLayout() {
   return (
     <div className="wrap">
       <nav className="admin-nav" aria-label="قائمة الإدارة">
+        <NavLink to="/admin" end>
+          نظرة عامة
+        </NavLink>
         <NavLink to="/admin/services">الخدمات</NavLink>
         <NavLink to="/admin/categories">التصنيفات والمجموعات</NavLink>
         <NavLink to="/admin/branches">الفروع</NavLink>

@@ -8,6 +8,7 @@ import { startExpiryJob } from './modules/booking/expiry.job.js';
 import { primePasswordHashing } from './shared/password.js';
 import { startReconcileJob } from './modules/payments/reconcile.job.js';
 import { startAssignmentJob } from './modules/tickets/assignment.job.js';
+import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -37,6 +38,7 @@ if (config.isProduction && !config.moyasar.enabled) {
 const stopJobs = [
   startExpiryJob(),
   startAssignmentJob(),
+  startTimeoutJob(),
   ...(config.moyasar.enabled ? [startReconcileJob()] : []),
 ];
 

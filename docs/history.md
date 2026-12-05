@@ -175,3 +175,15 @@
 ## 2026-12-04:
 
 - T4.2 presence (heartbeat, toggle), T4.3 availability board. Trigger on coming online. Admin banner for tickets unassigned over 15 minutes. Employee home page created (placeholder for T4.6)
+
+## 2026-12-05: M4 audit and T4.9
+
+- Audit of M4 against the code: T4.1, T4.4, T4.2, T4.3 done; T4.5 done except the hook after complete (T4.7); T4.9 to T4.11, T4.6 to T4.8 open. `tasks.md` corrected (T4.2, T4.3 ticked; T3.7 unticked, it is a launch gate that still needs T4.9, T4.10 and the real-browser test).
+- T4.9 added: `tickets/timeout.{policy,repository,service,job}.js`, started from `server.js`. One transaction per ticket, SKIP LOCKED, note with employee id and name, refund row and email queued in the same transaction, assignment requested after commit (ADR-033).
+- Noted for T4.10: refunds also come from `settle()` for tickets that are CANCELLED or PAID, so the worker must read the `refunds` table, not ticket status.
+
+## 2026-12-05 (later): two integration tests exceeded the 5 s default
+
+- `availability.int.test.js` (30 parallel heartbeats) and `timeout.int.test.js` (3 sweepers x 30 tickets) failed with `TestTimeoutError`, not with an assertion. Cause: the work is serialized by design (one employee row lock; one transaction per ticket) and the default budget is 5 s.
+- Fix: a 30 s budget on those two tests only, and bulk seeding in the sweeper test (3 queries instead of 60). Assertions unchanged.
+- Watch for: if "Unable to start a transaction in the given time" ever appears, the pool (10) or `maxWait` (5 s) is the real limit and the heartbeat should stop taking a row lock.

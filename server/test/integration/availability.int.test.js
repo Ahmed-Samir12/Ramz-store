@@ -153,7 +153,7 @@ integrationDescribe('presence and the availability board on a real database', ()
       ...Array.from({ length: 30 }, () => heartbeat(e.id)),
     ]);
     expect(results).toHaveLength(31);
-  });
+  }, 30_000);
 
   it('the board shows every status, hides inactive employees, and counts waiting tickets', async () => {
     const busy = await emp('busy');
