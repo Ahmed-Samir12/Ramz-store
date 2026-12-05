@@ -3,8 +3,7 @@ import { api } from '../api/http.js';
 
 // ADR-030: payment INTENTS need Moyasar.js >= 2.3.0. The origin must match MOYASAR_CDN in
 // server/src/shared/middleware/security-headers.js (the CSP).
-const MOYASAR_VERSION = '2.3.0';
-const BASE = `https://cdn.moyasar.com/mpf/${MOYASAR_VERSION}`;
+const BASE = `https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.1/dist`;
 
 // Subresource Integrity: paste "sha384-..." here. Empty = no check (NOT acceptable for production).
 //   curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A
@@ -30,7 +29,7 @@ export function PaymentForm({ form, publicCode }) {
       style.crossOrigin = 'anonymous';
     }
     const script = document.createElement('script');
-    script.src = `${BASE}/moyasar.js`;
+    script.src = `${BASE}/moyasar.umd.min.js`;
     if (SCRIPT_SRI) {
       script.integrity = SCRIPT_SRI;
       script.crossOrigin = 'anonymous';

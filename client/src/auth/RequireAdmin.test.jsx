@@ -45,7 +45,7 @@ describe('RequireAdmin', () => {
     });
     renderAt('/admin');
     expect(await screen.findByRole('navigation', { name: 'قائمة الإدارة' })).toBeInTheDocument();
-    expect(await screen.findByText('لا توجد خدمات بعد.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'نظرة عامة' })).toBeInTheDocument();
   });
 
   it('shows an error with retry when the session check fails (not "logged out")', async () => {

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { RequireAdmin } from './auth/RequireAdmin.jsx';
 import { StaffArea } from './auth/StaffArea.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
@@ -20,6 +20,7 @@ import { Pay } from './pages/Pay.jsx';
 import { PayReturn } from './pages/PayReturn.jsx';
 import { RequireEmployee } from './auth/RequireEmployee.jsx';
 import { AvailabilityPage } from './pages/admin/AvailabilityPage.jsx';
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage.jsx';
 import { StaffHome } from './pages/staff/StaffHome.jsx';
 
 // The pages of the site. Add each new page here.
@@ -46,7 +47,7 @@ export function App() {
             </Route>
             <Route path="admin" element={<RequireAdmin />}>
               <Route element={<AdminLayout />}>
-                <Route index element={<Navigate to="services" replace />} />
+                <Route index element={<AdminOverviewPage />} />
                 <Route path="categories" element={<CategoriesPage />} />
                 <Route path="services" element={<ServicesPage />} />
                 <Route path="services/new" element={<ServiceEditor />} />
