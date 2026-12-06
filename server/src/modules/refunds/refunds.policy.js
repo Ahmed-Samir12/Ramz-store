@@ -33,3 +33,6 @@ export function judge(gp, amountHalalas) {
   if (gp.status === 'paid' || gp.status === 'captured') return 'refund';
   return { stop: `GATEWAY_STATUS_${String(gp.status).toUpperCase()}`.slice(0, 60) };
 }
+
+// The admin queue lists at most this many rows per group (a longer queue is itself the alarm).
+export const QUEUE_LIMIT = 200;

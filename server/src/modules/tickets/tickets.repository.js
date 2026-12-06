@@ -96,12 +96,12 @@ export async function markTimedOut(db, ticketId, data) {
   return recorded(db, moved, ticketId, 'timed_out', SYSTEM, data);
 }
 
-export async function markRefundPending(db, ticketId, data) {
+export async function markRefundPending(db, ticketId, data, actor = SYSTEM) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.markRefundPending.to}::"TicketStatus"
     WHERE id = ${ticketId} AND status = ${STEPS.markRefundPending.from[0]}::"TicketStatus"
   `;
-  return recorded(db, moved, ticketId, 'refund_requested', SYSTEM, data);
+  return recorded(db, moved, ticketId, 'refund_requested', actor, data);
 }
 
 export async function markRefunded(db, ticketId, data, actor = SYSTEM) {

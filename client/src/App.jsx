@@ -20,6 +20,7 @@ import { Pay } from './pages/Pay.jsx';
 import { PayReturn } from './pages/PayReturn.jsx';
 import { RequireEmployee } from './auth/RequireEmployee.jsx';
 import { AvailabilityPage } from './pages/admin/AvailabilityPage.jsx';
+import { RefundsPage } from './pages/admin/RefundsPage.jsx';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage.jsx';
 import { StaffHome } from './pages/staff/StaffHome.jsx';
 
@@ -54,6 +55,7 @@ export function App() {
                 <Route path="services/:id" element={<ServiceEditor />} />
                 <Route path="branches" element={<BranchesPage />} />
                 <Route path="availability" element={<AvailabilityPage />} />
+                <Route path="refunds" element={<RefundsPage />} />
               </Route>
             </Route>
           </Route>

@@ -65,6 +65,7 @@ export async function ticketIdOfPayment(paymentId, db = prisma) {
 export async function lockTicketOfRefund(refundId, db = prisma) {
   const rows = await db.$queryRaw`
     SELECT t.id,
+           t.status::text AS status,
            t.public_code AS "publicCode",
            t.customer_name AS "customerName",
            t.customer_email AS "customerEmail",
@@ -83,7 +84,8 @@ export async function lockTicketOfRefund(refundId, db = prisma) {
 // Locks the refund row (last in the lock order). Returns null when it is gone.
 export async function lockRefund(refundId, db = prisma) {
   const rows = await db.$queryRaw`
-    SELECT id, status FROM refunds WHERE id = ${refundId} FOR UPDATE
+    SELECT id, status, payment_id AS "paymentId", amount_halalas AS "amountHalalas"
+    FROM refunds WHERE id = ${refundId} FOR UPDATE
   `;
   return rows[0] ?? null;
 }
@@ -118,10 +120,10 @@ export function scheduleRetry(refundId, errorCode, delayMinutes, db = prisma) {
 }
 
 // For refunds whose ticket does not move (a duplicate charge, a payment after cancellation). Ids and amounts only.
-export function addEvent(ticketId, type, data, db = prisma) {
+export function addEvent(ticketId, type, data, db = prisma, actor = { type: 'SYSTEM', id: null }) {
   return db.$executeRaw`
-    INSERT INTO ticket_events (ticket_id, type, actor_type, data)
-    VALUES (${ticketId}, ${type}, 'SYSTEM', ${JSON.stringify(data)}::jsonb)
+    INSERT INTO ticket_events (ticket_id, type, actor_type, actor_id, data)
+    VALUES (${ticketId}, ${type}, ${actor.type}, ${actor.id}, ${JSON.stringify(data)}::jsonb)
   `;
 }
 
@@ -138,5 +140,73 @@ export function queueRefundedEmail(ticket, amountHalalas, db = prisma) {
     INSERT INTO email_outbox (kind, to_email, ticket_id, template_data)
     VALUES ('TICKET_REFUNDED'::"EmailKind", ${ticket.customerEmail}, ${ticket.id}, ${data}::jsonb)
     ON CONFLICT (ticket_id, kind) DO NOTHING
+  `;
+}
+
+// ---- the admin queue (T4.10 part 2, ADR-035) ----------------------------------------------------------------------
+// No customer data: an admin fixing money needs the code, the amount and why it failed, not a name or a phone.
+
+// Every refund the worker gave up on, whatever state its ticket is in. A duplicate charge or a late payment is
+// refunded without moving its ticket, so a queue of REFUND_FAILED tickets alone would never show that money.
+export function listFailedRefunds(limit, db = prisma) {
+  return db.$queryRaw`
+    SELECT r.id AS "refundId",
+           r.amount_halalas AS "amountHalalas",
+           r.attempts,
+           r.last_error_code AS "lastErrorCode",
+           r.created_at AS "createdAt",
+           t.id AS "ticketId",
+           t.public_code AS "ticketCode",
+           t.status::text AS "ticketStatus",
+           t.service_name_snapshot AS "serviceName",
+           b.name_ar AS "branchName",
+           t.timed_out_at AS "timedOutAt"
+    FROM refunds r
+    JOIN payments p ON p.id = r.payment_id
+    JOIN tickets t ON t.id = p.ticket_id
+    JOIN branches b ON b.id = t.branch_id
+    WHERE r.status = 'FAILED'::"RefundStatus"
+    ORDER BY r.created_at, r.id
+    LIMIT ${limit}::int
+  `;
+}
+
+// TIMED_OUT is a stop on the way to REFUND_PENDING that the sweeper passes through in ONE transaction, so a ticket
+// still sitting here has no refund row: it timed out without a PAID payment (ADR-033), or someone edited the data.
+export function listTimedOutWithoutRefund(limit, db = prisma) {
+  return db.$queryRaw`
+    SELECT t.id AS "ticketId",
+           t.public_code AS "ticketCode",
+           t.service_name_snapshot AS "serviceName",
+           b.name_ar AS "branchName",
+           t.price_halalas AS "priceHalalas",
+           t.timed_out_at AS "timedOutAt",
+           (SELECT p.amount_halalas FROM payments p
+             WHERE p.ticket_id = t.id AND p.status = 'PAID'::"PaymentStatus") AS "paidAmountHalalas"
+    FROM tickets t
+    JOIN branches b ON b.id = t.branch_id
+    WHERE t.status = 'TIMED_OUT'::"TicketStatus"
+      AND NOT EXISTS (
+        SELECT 1 FROM refunds r JOIN payments p ON p.id = r.payment_id WHERE p.ticket_id = t.id
+      )
+    ORDER BY t.timed_out_at, t.id
+    LIMIT ${limit}::int
+  `;
+}
+
+// First in the lock order. Returns null when the ticket does not exist.
+export async function lockTicket(ticketId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id, status::text AS status FROM tickets WHERE id = ${ticketId} FOR UPDATE
+  `;
+  return rows[0] ?? null;
+}
+
+// FAILED -> PENDING with a fresh set of attempts. Conditional: a row that is not FAILED is left alone (returns 0).
+export function resetRefund(refundId, db = prisma) {
+  return db.$executeRaw`
+    UPDATE refunds
+    SET status = 'PENDING'::"RefundStatus", attempts = 0, next_attempt_at = now(), last_error_code = NULL
+    WHERE id = ${refundId} AND status = 'FAILED'::"RefundStatus"
   `;
 }

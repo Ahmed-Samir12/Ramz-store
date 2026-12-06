@@ -38,3 +38,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [032](0032-presence-and-availability-board.md)           | Presence, status function, availability board                     | Accepted              |
 | [033](0033-deadline-sweeper.md)                          | Deadline sweeper                                                  | Accepted              |
 | [034](0034-refund-worker.md)                             | Refund worker: lease, fetch first, bounded retries                | Accepted              |
+| [035](0035-admin-refund-queue.md)                        | Admin refund queue: failed refunds of any ticket, retry, queue    | Accepted              |

@@ -110,6 +110,8 @@ and `history.md` ticked honestly, and a PR description (what, why, how tested, w
 
 ### Task 2: admin refund queue (`feat/T4.10-admin-refund-queue`)
 
+> **As built (2026-12-06):** the list is keyed on FAILED refund rows (any ticket state), and the two actions are `POST /admin/refunds/:refundId/retry` and `POST /admin/tickets/:ticketId/queue-refund`. See ADR-035. The text below is the original plan.
+
 - **API** (all behind `requireStaff -> requirePasswordChanged -> requireAdmin`, a per-staff limiter, CSRF from `app.js`,
   zod on params): `GET /api/v1/admin/refunds` and `POST /api/v1/admin/refunds/:ticketId/retry`.
 - **List** returns two groups, no customer data (ticket code, service name, branch, amount, attempts, last error code,

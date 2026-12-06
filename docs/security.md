@@ -28,6 +28,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - Audit log of staff views of client data (M7/M8).
 - Backups with a tested restore, alerts, PDPL retention and deletion (M8).
 
+- **done** Admin refund actions (T4.10, ADR-035): admin only, CSRF, per-admin rate limit, audit row in the same transaction, no customer data in the list, and no call to Moyasar from the action (the refund worker always fetches first).
+
 ## Threat list (short)
 
 | Threat                                      | Main defence                                                             |

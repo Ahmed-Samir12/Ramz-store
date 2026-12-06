@@ -193,3 +193,10 @@
 - Audited M4 against the code (`docs/plans/m4-completion-plan.md`). T4.9 (sweeper) and the T4.10 worker (PR #41, ADR-034) are implemented to the brief; `tasks.md` and the ADR index were behind and are fixed. The dead `open-decisions.md` link was removed from `docs/README.md`.
 - Proved the refund worker tests can fail: eight deliberate breakages (no part-refund guard, no ticket ownership check, no lease, refunding without judging the fetched payment, email without a ticket move, attempt not counted at claim, null amount sent, no stop after the last attempt) each turned at least one test red; all reverted.
 - Still open in M4: T4.5 drain on complete, T4.6, T4.7, T4.8, T4.10 admin queue, T4.11. Review items B4, H1, H2, H3, H4 are confirmed open in the code and are planned after M4.
+
+## 2026-12-06 (later): T4.10 part 2, the admin refund queue (ADR-035)
+
+- `modules/refunds/` gained routes, controller, schemas and `refunds.admin.service.js`; client page `/admin/refunds`. Two actions: retry a FAILED refund (ticket back to `REFUND_PENDING` when it was `REFUND_FAILED`, refund reset with attempts 0), and queue a refund for a `TIMED_OUT` ticket that has a PAID payment. Both audited, in one transaction, no Moyasar call.
+- Found while designing: a failed refund for a duplicate charge or a late payment leaves its ticket in another state, so a queue of `REFUND_FAILED` tickets would have hidden that money. The queue is keyed on the refund row instead.
+- `tickets.markRefundPending` takes an optional actor, like `markRefunded`. New `test/helpers/fixtures.js` for integration tests.
+- Testing note: the three admin routers mounted before a new one carry their own guards and hide a missing guard; the integration test stubs them (the removed `requireAdmin` first slipped through, then turned the test red).

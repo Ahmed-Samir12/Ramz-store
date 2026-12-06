@@ -48,7 +48,7 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
 - **Normal:** a timed-out ticket goes `TIMED_OUT -> REFUND_PENDING`, the worker refunds, the ticket becomes `REFUNDED` and a `TICKET_REFUNDED` email row is queued (the email worker is T5.4).
 - **Watch:** error logs with `event: refund_failed` (a refund that needs a person: the ticket is `REFUND_FAILED`, the refund row has a `last_error_code`) and warnings with `event: refund_retry` (a burst of `HTTP_401` means a wrong key and burns attempts for every refund).
 - **Codes that need a person, not a retry:** `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_CURRENCY_NOT_SAR`, `GATEWAY_STATUS_*`, `GATEWAY_PAYMENT_MISMATCH`, `AMOUNT_MISSING`, `NO_GATEWAY_ID`.
-- **Until the admin queue exists (T4.10, second part)** a `REFUND_FAILED` ticket can only be repaired with SQL. Check the payment in the Moyasar dashboard first.
+- **The queue:** admin page `/admin/refunds` (API `GET /admin/refunds`). It lists every FAILED refund (whatever its ticket state) with the reason code, and timed-out tickets that have no refund row. **Retry** puts the refund back in front of the worker (attempts reset to 0); it is safe even if you already refunded in the Moyasar dashboard, because the worker fetches the payment first and records the refund as done. For `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_PAYMENT_MISMATCH` and the other "needs a person" codes, look at the payment in the dashboard first. A timed-out ticket with no PAID payment cannot be queued: find the money in Moyasar by hand.
 
 ## Troubleshooting
 
