@@ -22,7 +22,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 ## Required in later milestones
 
 - Staff login: argon2id, throttling, session regeneration after login, CSRF token re-issue (T1.4).
-- Ownership and branch checks in services, with tests that try to read other users' tickets (T1.5, T2.7, T4.6).
+- ~~Ownership and branch checks in services, with tests that try to read other users' tickets (T1.5, T2.7, T4.6).~~ **done** for T4.6 (ADR-036): every employee ticket query filters on the logged-in employee, another employee gets the same 404 as for an unknown code, the customer phone is selected only for a completed ticket and each view is audited (`ticket.contact_viewed`), the email is never sent to an employee.
 - Payment webhook: constant-time `secret_token` check, re-fetch from the Moyasar API, amount and currency check, deduplication (T3.3).
 - File uploads, if any: type and size validation, private storage, malware scanning.
 - Audit log of staff views of client data (M7/M8).

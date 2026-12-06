@@ -24,7 +24,7 @@ An employee is **online** when the account is active, the preference is `availab
 
 ## Algorithm
 
-1. Triggers: payment confirmed, an employee comes online, an employee completes a ticket, and a sweeper job once a minute.
+1. Triggers: payment confirmed, an employee comes online, an employee completes a ticket (`POST /staff/tickets/:code/complete`, after the commit), a deadline timeout that frees an employee, and a job once a minute.
 2. Open a transaction and take `pg_advisory_xact_lock` on the branch id. This serializes assignment within a branch.
 3. Load the unassigned paid tickets of that branch, oldest first (or just the triggering ticket).
 4. Candidates: active employees of that branch who are online and have fewer open tickets than their capacity.

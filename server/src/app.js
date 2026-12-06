@@ -28,6 +28,7 @@ import {
   presenceRouter,
 } from './modules/availability/availability.routes.js';
 import { refundsAdminRouter } from './modules/refunds/refunds.routes.js';
+import { staffTicketsRouter } from './modules/staff-tickets/staff-tickets.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -88,6 +89,7 @@ export function createApp({
   app.use('/api/v1', csrfRouter);
   app.use('/api/v1', staffRouter(useRedis));
   app.use('/api/v1/staff', presenceRouter(useRedis)); // after staffRouter: login, logout, me are answered there first
+  app.use('/api/v1/staff/tickets', staffTicketsRouter(useRedis));
 
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/database/prisma.js';
+import { generateTicketCode } from '../../src/modules/booking/ticket-code.js';
 import * as catalog from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { hashPassword } from '../../src/shared/password.js';
 
@@ -89,7 +90,7 @@ export function createTicket(ctx, over = {}) {
   const unpaid = status === 'UNPAID' || status === 'CANCELLED';
   return prisma.ticket.create({
     data: {
-      publicCode: `RZ-FIX${String(next()).padStart(5, '0')}`,
+      publicCode: generateTicketCode(), // a real, valid code (the routes validate its format)
       serviceId: ctx.service.id,
       serviceNameSnapshot: 'تصوير',
       priceHalalas: 500,

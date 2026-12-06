@@ -200,3 +200,10 @@
 - Found while designing: a failed refund for a duplicate charge or a late payment leaves its ticket in another state, so a queue of `REFUND_FAILED` tickets would have hidden that money. The queue is keyed on the refund row instead.
 - `tickets.markRefundPending` takes an optional actor, like `markRefunded`. New `test/helpers/fixtures.js` for integration tests.
 - Testing note: the three admin routers mounted before a new one carry their own guards and hide a missing guard; the integration test stubs them (the removed `requireAdmin` first slipped through, then turned the test red).
+
+## 2026-12-06 (later): T4.6 + T4.7 employee tickets (ADR-036)
+
+- New `modules/staff-tickets/`: `GET /staff/tickets`, `GET /staff/tickets/:code`, `POST /staff/tickets/:code/start` and `/complete`. Ownership is in every query; another employee's code is the same 404 as an unknown code. The phone appears only on a completed ticket and each view writes `ticket.contact_viewed`. Complete requests assignment for the branch after the commit (T4.5 done).
+- `shared/whatsapp.js` (T5.1) and the notify button on the completed ticket page. "Mark as notified" (T5.2) and reminders (T5.3) stay open.
+- Client: `StaffLayout` (owns the heartbeat, as ADR-032 asked), dashboard with `Countdown` driven by the server clock, `/staff/tickets/:code` page. `ticketCode` regex moved to `shared/schemas.js` (the payments schema imports it).
+- Testing note: the presence router mounted before the new one carries its own guards; the integration test stubs it (removing `requireEmployee` turned the guard test red).

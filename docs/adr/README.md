@@ -39,3 +39,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [033](0033-deadline-sweeper.md)                          | Deadline sweeper                                                  | Accepted              |
 | [034](0034-refund-worker.md)                             | Refund worker: lease, fetch first, bounded retries                | Accepted              |
 | [035](0035-admin-refund-queue.md)                        | Admin refund queue: failed refunds of any ticket, retry, queue    | Accepted              |
+| [036](0036-employee-tickets.md)                          | Employee tickets: list, Start, Complete, WhatsApp button          | Accepted              |

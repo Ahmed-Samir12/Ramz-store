@@ -12,7 +12,7 @@
 - **What can go wrong:**
   - **Logout does not end presence.** A logged-out employee stays assignable for up to 3 minutes. Fix: clear `last_seen_at` on logout (touches the auth module; not done here).
   - **Hidden tabs.** Browsers delay timers, worst case about 2 minutes. If employees flicker to offline, raise `ONLINE_WINDOW_SECONDS` to 240 (one constant, used by assignment and the board).
-  - **The heartbeat lives only on the employee home page.** When T4.6 adds more pages, move `usePresence` into a layout around all staff pages, or the heartbeat stops when the employee navigates away.
+  - **(Done 2026-12-06, ADR-036: `usePresence` now lives in `StaffLayout`, so the heartbeat continues on the ticket page.)** **The heartbeat lives only on the employee home page.** When T4.6 adds more pages, move `usePresence` into a layout around all staff pages, or the heartbeat stops when the employee navigates away.
   - **The global limiter (600 per 15 min per IP, counted before login)** also counts heartbeats and board polling. A branch with 10 employees is about 150 heartbeats per 15 minutes plus customers. Watch for 429s; the fix is a session-keyed limit for authenticated routes.
   - `ONLINE_WINDOW_SECONDS` is the only definition of online. Do not write a second one.
 - **Revisit when:** T4.6 adds more staff pages, the admin routers are consolidated (ADR-023 decision 5), or the board needs to be instant (server-sent events).

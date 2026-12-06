@@ -57,8 +57,8 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T4.3 Availability queries: open count per employee and a branch availability board.
 - [x] T4.4 Assignment service with the branch advisory lock. Test: 20 simultaneous paid tickets never exceed capacity and balance load.
 - [x] T4.5 Draining of the unassigned queue when an employee comes online, completes a ticket, and from the sweeper.
-- [ ] T4.6 Employee dashboard: assigned tickets, countdown, Start and Complete actions with ownership checks.
-- [ ] T4.7 Complete action: conditional update and event row; the ticket page then shows the WhatsApp notify button.
+- [x] T4.6 Employee dashboard: assigned tickets with a countdown from the server clock, ticket page with the customer's answers, Start and Complete with ownership checks (ADR-036).
+- [x] T4.7 Complete action: conditional update and event row (`due_at > now()` in SQL); the completed ticket page shows the WhatsApp notify button (ADR-036).
 - [ ] T4.8 Admin reassignment with reason, original `due_at` kept, audited.
 - [x] T4.9 Deadline sweeper with `SKIP LOCKED`; timed-out note includes employee name and ID, or "unassigned" (ADR-033).
 - [x] T4.10 Refund worker per ADR-008 (ADR-034: lease, fetch first, `judge()`, backoff, `REFUND_FAILED`) and the admin refund queue (ADR-035: failed refunds of any ticket, timed-out tickets without a refund, retry and queue actions, audited).
@@ -66,8 +66,8 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 ## M5: Notifications
 
-- [ ] T5.1 WhatsApp click-to-chat link builder: normalize Saudi numbers to international format and URL-encode the Arabic message. Tests: `05x`, `5x`, `+966`, invalid inputs.
-- [ ] T5.2 Notify button on the completed ticket page and a Mark as notified action recording `notified_at`, `notified_by` and a `client_notified` event.
+- [x] T5.1 WhatsApp click-to-chat link builder (`shared/whatsapp.js`; phones are normalized at booking by `shared/phone.js`). Tests: `05x`, `5x`, `+966`, invalid inputs (booking.phone.test.js) and the link builder (whatsapp.test.js).
+- [ ] T5.2 Notify button on the completed ticket page (done, ADR-036) and a Mark as notified action recording `notified_at`, `notified_by` and a `client_notified` event (open: the write must live in `tickets.repository.js`).
 - [ ] T5.3 Reminders: completed-but-not-notified tickets highlighted on the employee dashboard, and an admin report of notification delay.
 - [ ] T5.4 Email outbox and worker: timeout, refund and booking notices queued in the same transaction as the state change, sent with retries and backoff. Test: a crash between state change and send still yields exactly one email.
 - [ ] T5.5 Resend adapter with the sending domain verified (SPF and DKIM) and a DMARC record, plus Arabic templates for booking confirmation, timed out and refunded. Bounce and complaint events flagged to admins.
