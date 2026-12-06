@@ -3,6 +3,7 @@ import {
   createIntent,
   getPayment,
   paymentIdFromDescription,
+  refundPayment,
 } from '../src/modules/payments/gateway.js';
 
 const ID = '8f2c1d4e-7a3b-4c9d-8e1f-2a3b4c5d6e7f';
@@ -83,5 +84,25 @@ describe('gateway', () => {
         callbackUrl: 'https://x.sa',
       }),
     ).rejects.toMatchObject({ code: 'GATEWAY_BAD_RESPONSE' });
+  });
+
+  it('reports how much Moyasar has already returned (0 when the field is missing)', async () => {
+    reply({ id: 'p1', status: 'paid', amount: 500, currency: 'SAR', refunded: 200 });
+    expect((await getPayment('p1')).refundedHalalas).toBe(200);
+    reply({ id: 'p2', status: 'paid', amount: 500, currency: 'SAR' });
+    expect((await getPayment('p2')).refundedHalalas).toBe(0);
+    reply({ id: 'p3', status: 'paid', amount: 500, currency: 'SAR', refunded: 'lots' });
+    expect((await getPayment('p3')).refundedHalalas).toBe(0);
+  });
+
+  it('refunds with the secret key, for the given amount only, and returns the payment', async () => {
+    reply({ id: 'p1', status: 'refunded', amount: 500, currency: 'SAR', refunded: 500 });
+    const result = await refundPayment('p1', 500);
+    expect(result).toMatchObject({ id: 'p1', status: 'refunded', refundedHalalas: 500 });
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toMatch(/\/payments\/p1\/refund$/);
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toMatch(/^Basic /);
+    expect(JSON.parse(options.body)).toEqual({ amount: 500 });
   });
 });

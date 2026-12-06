@@ -1,4 +1,5 @@
 import { prisma } from '../../src/database/prisma.js';
+import { idle } from '../../src/modules/tickets/assignment.trigger.js';
 
 function assertTestDatabase() {
   const testUrl = process.env.TEST_DATABASE_URL;
@@ -20,6 +21,10 @@ function assertTestDatabase() {
 
 export async function resetDb() {
   assertTestDatabase();
+
+  // Background assignment runs (heartbeat, payment, sweeper triggers) must finish first: their last
+  // transaction can otherwise deadlock with the TRUNCATE below (SQLSTATE 40P01).
+  await idle();
 
   await prisma.$executeRaw`
     TRUNCATE TABLE

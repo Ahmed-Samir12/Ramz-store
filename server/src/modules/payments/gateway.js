@@ -64,6 +64,8 @@ function toPayment(p) {
     status: p.status, // initiated | paid | failed | authorized | captured | refunded | voided | verified
     amount: p.amount,
     currency: p.currency,
+    // Moyasar raises this when money is returned, in full or in part (T4.10). Missing means nothing returned.
+    refundedHalalas: Number.isSafeInteger(p.refunded) && p.refunded > 0 ? p.refunded : 0,
     paymentId: paymentIdFromDescription(p.description),
   };
 }
@@ -99,7 +101,6 @@ export async function getPayment(gatewayPaymentId) {
   }
 }
 
-// Used by the refund worker (T4.10). The worker must call getPayment first: Moyasar has no idempotency key for refunds.
 export async function refundPayment(gatewayPaymentId, amountHalalas) {
   return toPayment(
     await request('POST', `/payments/${encodeURIComponent(gatewayPaymentId)}/refund`, {

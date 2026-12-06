@@ -7,7 +7,7 @@ vi.mock('../src/modules/tickets/assignment.repository.js', () => ({
   listBranchesWithWaitingTickets: vi.fn(async () => []),
 }));
 
-const { requestAssignment } = await import('../src/modules/tickets/assignment.trigger.js');
+const { idle, requestAssignment } = await import('../src/modules/tickets/assignment.trigger.js');
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -39,5 +39,26 @@ describe('requestAssignment', () => {
     svc.assignPendingForBranch.mockResolvedValue([]);
     await requestAssignment(3);
     expect(svc.assignPendingForBranch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('idle (used by the test database reset)', () => {
+  it('resolves at once when nothing runs, and waits for a run that is in flight', async () => {
+    await idle();
+
+    let release;
+    svc.assignPendingForBranch.mockImplementation(() => new Promise((r) => (release = r)));
+    requestAssignment(9);
+    let finished = false;
+    const waiting = idle().then(() => {
+      finished = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished).toBe(false);
+
+    release();
+    await waiting;
+    expect(finished).toBe(true);
   });
 });
