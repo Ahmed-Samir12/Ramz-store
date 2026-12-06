@@ -213,3 +213,8 @@
 - `GET /admin/tickets` and `POST /admin/tickets/:ticketId/reassign` (`modules/tickets/admin-tickets.*`), `tickets.reassign` in the single writer (conditional on status, current owner and `due_at > now()`; never writes `due_at`; clears `started_at`), `/admin/tickets` page with a move form. Reasons are codes plus an optional 200-character note. `fromEmployeeId` makes two admins on the same screen have one winner.
 - Race tests (real Postgres, loops): against complete (30), the sweeper around the deadline (20), deactivation of the target (20), automatic assignment (20). Removing the target row lock made the deactivation race fail in the first two iterations, three runs out of three.
 - `STEPS` got a `keeps` list for the status-preserving step; the 100-pair transition test is unchanged. `usePolling` returns `reload()`.
+
+## 2026-12-07 (later): T4.11 complete versus timeout race test
+
+- `test/integration/complete-timeout.race.int.test.js`: 50 races (complete against two sweepers, a few ms before the deadline), a variant after the deadline (complete must always fail), a stale-sweeper variant and a three-sweepers-one-ticket variant. 12 runs in a row passed. Red when `due_at > now()` is removed from complete, and when the sweeper stops re-checking the status.
+- The first version failed 2 runs in 5 with `completed_at == due_at`: a millisecond-rounding artifact of the assertion, not a race. Documented in ADR-033.
