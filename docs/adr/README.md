@@ -37,3 +37,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [031](0031-assignment-locking.md)                        | Assignment locking and the deactivation contract                  | Accepted              |
 | [032](0032-presence-and-availability-board.md)           | Presence, status function, availability board                     | Accepted              |
 | [033](0033-deadline-sweeper.md)                          | Deadline sweeper                                                  | Accepted              |
+| [034](0034-refund-worker.md)                             | Refund worker: lease, fetch first, bounded retries                | Accepted              |

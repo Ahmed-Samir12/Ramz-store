@@ -60,8 +60,8 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [ ] T4.6 Employee dashboard: assigned tickets, countdown, Start and Complete actions with ownership checks.
 - [ ] T4.7 Complete action: conditional update and event row; the ticket page then shows the WhatsApp notify button.
 - [ ] T4.8 Admin reassignment with reason, original `due_at` kept, audited.
-- [ ] T4.9 Deadline sweeper with `SKIP LOCKED`; timed-out note includes employee name and ID, or "unassigned".
-- [ ] T4.10 Refund worker per ADR-008 (fetch the payment first, skip if already refunded) and the `refund_failed` admin queue.
+- [x] T4.9 Deadline sweeper with `SKIP LOCKED`; timed-out note includes employee name and ID, or "unassigned" (ADR-033).
+- [ ] T4.10 Refund worker per ADR-008 and the `refund_failed` admin queue. Worker done (ADR-034, 2026-12-06: lease, fetch first, `judge()`, backoff, `REFUND_FAILED`); the admin queue and the retry action are still open.
 - [ ] T4.11 Race test: completion and timeout at the same instant produce exactly one outcome.
 
 ## M5: Notifications

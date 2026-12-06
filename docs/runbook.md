@@ -41,6 +41,15 @@ Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the sec
 4. Check: `curl -i -X POST <url> -H 'Content-Type: application/json' -d '{"id":"evt-test","type":"webhook_verification","secret_token":"<secret>"}'` answers 200; a wrong token answers 401 and logs `webhook_bad_token`.
 5. In production the reverse proxy must forward `/webhooks/` to the app.
 
+## Refunds (ADR-034)
+
+The refund worker runs every minute, only when Moyasar keys are set. It never refunds without fetching the payment first and never retries a refund blindly after a timeout.
+
+- **Normal:** a timed-out ticket goes `TIMED_OUT -> REFUND_PENDING`, the worker refunds, the ticket becomes `REFUNDED` and a `TICKET_REFUNDED` email row is queued (the email worker is T5.4).
+- **Watch:** error logs with `event: refund_failed` (a refund that needs a person: the ticket is `REFUND_FAILED`, the refund row has a `last_error_code`) and warnings with `event: refund_retry` (a burst of `HTTP_401` means a wrong key and burns attempts for every refund).
+- **Codes that need a person, not a retry:** `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_CURRENCY_NOT_SAR`, `GATEWAY_STATUS_*`, `GATEWAY_PAYMENT_MISMATCH`, `AMOUNT_MISSING`, `NO_GATEWAY_ID`.
+- **Until the admin queue exists (T4.10, second part)** a `REFUND_FAILED` ticket can only be repaired with SQL. Check the payment in the Moyasar dashboard first.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.

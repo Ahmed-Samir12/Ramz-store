@@ -187,3 +187,9 @@
 - `availability.int.test.js` (30 parallel heartbeats) and `timeout.int.test.js` (3 sweepers x 30 tickets) failed with `TestTimeoutError`, not with an assertion. Cause: the work is serialized by design (one employee row lock; one transaction per ticket) and the default budget is 5 s.
 - Fix: a 30 s budget on those two tests only, and bulk seeding in the sweeper test (3 queries instead of 60). Assertions unchanged.
 - Watch for: if "Unable to start a transaction in the given time" ever appears, the pool (10) or `maxWait` (5 s) is the real limit and the heartbeat should stop taking a row lock.
+
+## 2026-12-06: M4 completion plan; T4.9 and the T4.10 worker confirmed done
+
+- Audited M4 against the code (`docs/plans/m4-completion-plan.md`). T4.9 (sweeper) and the T4.10 worker (PR #41, ADR-034) are implemented to the brief; `tasks.md` and the ADR index were behind and are fixed. The dead `open-decisions.md` link was removed from `docs/README.md`.
+- Proved the refund worker tests can fail: eight deliberate breakages (no part-refund guard, no ticket ownership check, no lease, refunding without judging the fetched payment, email without a ticket move, attempt not counted at claim, null amount sent, no stop after the last attempt) each turned at least one test red; all reverted.
+- Still open in M4: T4.5 drain on complete, T4.6, T4.7, T4.8, T4.10 admin queue, T4.11. Review items B4, H1, H2, H3, H4 are confirmed open in the code and are planned after M4.
