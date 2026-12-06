@@ -41,6 +41,13 @@ Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the sec
 4. Check: `curl -i -X POST <url> -H 'Content-Type: application/json' -d '{"id":"evt-test","type":"webhook_verification","secret_token":"<secret>"}'` answers 200; a wrong token answers 401 and logs `webhook_bad_token`.
 5. In production the reverse proxy must forward `/webhooks/` to the app.
 
+## Unpaid ticket expiry (ADR-038)
+
+The expiry job cancels unpaid tickets after 30 minutes. A ticket whose customer already submitted a card (a payment with a gateway id) gets 15 more minutes, then the job **asks Moyasar** about that payment before deciding; it never fails such a payment itself.
+
+- **Normal:** Moyasar says paid -> the ticket becomes paid; failed or unknown -> cancelled; still `initiated` -> cancelled, the payment stays `PENDING` and reconciliation refunds it if it succeeds later.
+- **Watch:** warnings `event: expiry_gateway_unavailable` (Moyasar could not be asked; the ticket waits for the next run. A steady stream means Moyasar is down or the keys are wrong) and errors `event: expiry_paid_payment_unmatched` (Moyasar took money for a payment we could not match to a local row; the ticket stays unpaid. Look up the ticket's payments in the Moyasar dashboard and refund or pay it by hand).
+
 ## Refunds (ADR-034)
 
 The refund worker runs every minute, only when Moyasar keys are set. It never refunds without fetching the payment first and never retries a refund blindly after a timeout.

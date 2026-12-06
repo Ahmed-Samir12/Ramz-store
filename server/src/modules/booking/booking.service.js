@@ -4,10 +4,14 @@ import { AppError, ConflictError, NotFoundError, ValidationError } from '../../s
 import { logger } from '../../shared/logger.js';
 import { totalHalalas } from '../../shared/money.js';
 import { normalizeSaudiMobile } from '../../shared/phone.js';
+import * as gateway from '../payments/gateway.js';
+import { settle } from '../payments/payments.service.js';
 import * as repo from './booking.repository.js';
 import {
   EXPIRY_BATCH_SIZE,
   EXPIRY_MAX_BATCHES_PER_RUN,
+  GATEWAY_CHECKS_PER_RUN,
+  MONEY_TAKEN,
   MAX_UNPAID_PER_PHONE,
   UNPAID_TTL_MINUTES,
   PAYMENT_GRACE_MINUTES,
@@ -275,16 +279,67 @@ export async function createBooking(input, idempotencyKey) {
   return result.created ? result : replay(result.existing, fingerprint);
 }
 
+// B4 (ADR-038): a payment that has a gateway id is never failed, and its ticket never cancelled, on our own say-so.
+// For every ticket past the window AND the payment grace that still has such a PENDING payment, ask Moyasar about each of
+// them (network calls, outside any transaction) and run the one idempotent settle() on the answer: a payment that was
+// paid pays the ticket, a failed one is failed. Returns the ids of the tickets that may now be cancelled: every payment
+// was asked about and answered (or is unknown to Moyasar). A gateway error or a database error leaves the ticket for
+// the next run; nothing about it changes.
+async function askGatewayAboutStalePayments() {
+  const rows = await repo.listTicketsAwaitingGateway({
+    windowMinutes: UNPAID_TTL_MINUTES,
+    graceMinutes: PAYMENT_GRACE_MINUTES,
+    limit: GATEWAY_CHECKS_PER_RUN,
+  });
+
+  const gatewayIdsOf = new Map();
+  for (const { ticketId, gatewayId } of rows) {
+    gatewayIdsOf.set(ticketId, [...(gatewayIdsOf.get(ticketId) ?? []), gatewayId]);
+  }
+
+  const asked = [];
+  for (const [ticketId, gatewayIds] of gatewayIdsOf) {
+    try {
+      let unmatchedMoney = false;
+      for (const gatewayId of gatewayIds) {
+        const gp = await gateway.getPayment(gatewayId); // null: Moyasar does not know it, so it cannot be paid
+        if (!gp) continue;
+        const outcome = await settle(gp);
+        // Money taken that settle could not tie to a local row: cancelling would leave it with no refund. Keep the
+        // ticket for a human (the payment stays PENDING) instead of guessing.
+        if (outcome === 'unknown' && MONEY_TAKEN.has(gp.status)) unmatchedMoney = true;
+      }
+      if (unmatchedMoney) {
+        logger.error(
+          { event: 'expiry_paid_payment_unmatched', ticketId },
+          'Moyasar reports money taken for a payment settle could not match; the ticket is not cancelled',
+        );
+        continue;
+      }
+      asked.push(ticketId);
+    } catch (err) {
+      logger.warn(
+        { event: 'expiry_gateway_unavailable', code: err?.code, ticketId },
+        'could not ask the gateway about a payment; the ticket is not cancelled this run',
+      );
+    }
+  }
+  return asked;
+}
+
 // The expiry job's work: cancel UNPAID tickets older than UNPAID_TTL_MINUTES. Returns how many were cancelled.
+// First the gateway is asked about payments it must not be guessed about (above), then the batch cancel runs.
 // After an outage there can be a backlog: keep going in batches, but stop after a fixed number so one run is bounded.
 export async function expireUnpaidTickets() {
   let total = 0;
+  const askedTicketIds = await askGatewayAboutStalePayments();
 
   for (let batch = 0; batch < EXPIRY_MAX_BATCHES_PER_RUN; batch += 1) {
     const cancelled = await repo.cancelExpiredUnpaid({
       windowMinutes: UNPAID_TTL_MINUTES,
       batchSize: EXPIRY_BATCH_SIZE,
       graceMinutes: PAYMENT_GRACE_MINUTES,
+      askedTicketIds,
     });
 
     total += cancelled;

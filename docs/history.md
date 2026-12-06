@@ -218,3 +218,10 @@
 
 - `test/integration/complete-timeout.race.int.test.js`: 50 races (complete against two sweepers, a few ms before the deadline), a variant after the deadline (complete must always fail), a stale-sweeper variant and a three-sweepers-one-ticket variant. 12 runs in a row passed. Red when `due_at > now()` is removed from complete, and when the sweeper stops re-checking the status.
 - The first version failed 2 runs in 5 with `completed_at == due_at`: a millisecond-rounding artifact of the assertion, not a race. Documented in ADR-033.
+
+## 2026-12-07 (later): review item B4, the expiry job asks Moyasar (ADR-038)
+
+- Confirmed in the code: `cancelExpiredUnpaid` cancelled a ticket 45 minutes after creation and failed its gateway-identified PENDING payments without asking Moyasar; reconciliation then ignored the FAILED row. Fixed: the job asks Moyasar about those payments first (outside any transaction) and settles the answer; a gateway error keeps the ticket; such payments are never failed by us and stay PENDING for reconciliation.
+- Added a guard: money Moyasar took that settle() cannot match (outcome `unknown`) keeps the ticket and logs `expiry_paid_payment_unmatched`, instead of cancelling with no refund row.
+- 10 regression tests, 6 of which failed against the old code (checked by running them against HEAD's booking module). The unmatched-money test goes red when the guard is disabled. The M3 grace test in `payments.int.test.js` relied on expiry not calling the gateway and inherited a mock from an earlier test; it now sets Moyasar's answer explicitly.
+- `npm run check`: lint clean, 875 tests passed.
