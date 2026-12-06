@@ -6,6 +6,10 @@ export const STEPS = Object.freeze({
   assign: { from: ['PAID_UNASSIGNED'], to: 'ASSIGNED' },
   start: { from: ['ASSIGNED'], to: 'IN_PROGRESS' },
   complete: { from: ['IN_PROGRESS'], to: 'COMPLETED' },
+  // An admin gives an open ticket to another employee (T4.8). From IN_PROGRESS the status really changes (back to
+  // ASSIGNED, so the new person starts it knowingly). From ASSIGNED it stays ASSIGNED: that is not a transition, so it
+  // is listed apart in `keeps` (ticket-state.test.js checks both lists).
+  reassign: { from: ['IN_PROGRESS'], keeps: ['ASSIGNED'], to: 'ASSIGNED' },
   markTimedOut: { from: ['PAID_UNASSIGNED', 'ASSIGNED', 'IN_PROGRESS'], to: 'TIMED_OUT' },
   markRefundPending: { from: ['TIMED_OUT'], to: 'REFUND_PENDING' },
   markRefunded: { from: ['REFUND_PENDING', 'REFUND_FAILED'], to: 'REFUNDED' },
@@ -81,6 +85,24 @@ export async function complete(db, ticketId, employeeId) {
       AND due_at > now()
   `;
   return recorded(db, moved, ticketId, 'completed', { type: 'EMPLOYEE', id: employeeId }, {});
+}
+
+// Open ticket -> another employee, deadline untouched (ADR-037). Conditional on the status, on the CURRENT owner (the one
+// the admin saw: a second admin acting on a stale screen gets false) and on `due_at > now()`: after the deadline the
+// sweeper owns the ticket. `started_at` is cleared because the new employee has not started. `due_at` is never written.
+// The caller holds the branch lock and the row locks (reassign.service.js); this statement is the last guard.
+export async function reassign(db, ticketId, fromEmployeeId, toEmployeeId, actor, data) {
+  const [a] = STEPS.reassign.from;
+  const [b] = STEPS.reassign.keeps;
+  const moved = await db.$executeRaw`
+    UPDATE tickets
+    SET status = ${STEPS.reassign.to}::"TicketStatus", employee_id = ${toEmployeeId}, assigned_at = now(), started_at = NULL
+    WHERE id = ${ticketId}
+      AND employee_id = ${fromEmployeeId}
+      AND (status = ${a}::"TicketStatus" OR status = ${b}::"TicketStatus")
+      AND due_at > now()
+  `;
+  return recorded(db, moved, ticketId, 'reassigned', actor, data);
 }
 
 // Any open state -> TIMED_OUT, only when the deadline has passed. `data` carries the employee id and name, or

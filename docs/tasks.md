@@ -59,7 +59,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T4.5 Draining of the unassigned queue when an employee comes online, completes a ticket, and from the sweeper.
 - [x] T4.6 Employee dashboard: assigned tickets with a countdown from the server clock, ticket page with the customer's answers, Start and Complete with ownership checks (ADR-036).
 - [x] T4.7 Complete action: conditional update and event row (`due_at > now()` in SQL); the completed ticket page shows the WhatsApp notify button (ADR-036).
-- [ ] T4.8 Admin reassignment with reason, original `due_at` kept, audited.
+- [x] T4.8 Admin reassignment with a reason code, original `due_at` kept, audited, race-safe against complete, the sweeper, another admin and a deactivation (ADR-037).
 - [x] T4.9 Deadline sweeper with `SKIP LOCKED`; timed-out note includes employee name and ID, or "unassigned" (ADR-033).
 - [x] T4.10 Refund worker per ADR-008 (ADR-034: lease, fetch first, `judge()`, backoff, `REFUND_FAILED`) and the admin refund queue (ADR-035: failed refunds of any ticket, timed-out tickets without a refund, retry and queue actions, audited).
 - [ ] T4.11 Race test: completion and timeout at the same instant produce exactly one outcome.

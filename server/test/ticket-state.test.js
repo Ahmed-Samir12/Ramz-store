@@ -45,4 +45,10 @@ describe('ticket state machine', () => {
       }
     }
   });
+
+  it('a step may also KEEP a status (not a transition), and only the reassignment does', () => {
+    const keepers = Object.entries(STEPS).filter(([, step]) => step.keeps);
+    expect(keepers.map(([name]) => name)).toEqual(['reassign']);
+    for (const [, step] of keepers) expect(step.keeps).toEqual([step.to]);
+  });
 });

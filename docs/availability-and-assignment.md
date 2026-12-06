@@ -36,7 +36,7 @@ An employee is **online** when the account is active, the preference is `availab
 
 - Employee goes away or offline while holding tickets: tickets stay with them, the admin sees a warning, the deadline is unchanged.
 - Employee deactivated: an admin must reassign open tickets first; the admin screen blocks deactivation until then.
-- Admin reassignment: requires a reason, keeps the original `due_at`, is written to the event log.
+- Admin reassignment (`POST /admin/tickets/:ticketId/reassign`, ADR-037): requires a reason code, keeps the original `due_at`, is written to the event log and the audit log. Only `ASSIGNED` and `IN_PROGRESS` tickets before their deadline, only to an active employee of the same branch; an `IN_PROGRESS` ticket goes back to `ASSIGNED`. A full target is allowed with a warning.
 - Everyone at capacity or away: tickets wait and are assigned as soon as capacity frees up or someone comes online.
 - Two payments at the same instant: the advisory lock makes them assign one after the other, so capacity is never exceeded.
 - Timeout while unassigned: the note says "unassigned" and the client is refunded as usual.

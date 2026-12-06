@@ -21,6 +21,7 @@ import { PayReturn } from './pages/PayReturn.jsx';
 import { RequireEmployee } from './auth/RequireEmployee.jsx';
 import { AvailabilityPage } from './pages/admin/AvailabilityPage.jsx';
 import { RefundsPage } from './pages/admin/RefundsPage.jsx';
+import { AdminTicketsPage } from './pages/admin/AdminTicketsPage.jsx';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage.jsx';
 import { StaffHome } from './pages/staff/StaffHome.jsx';
 import { StaffLayout } from './pages/staff/StaffLayout.jsx';
@@ -61,6 +62,7 @@ export function App() {
                 <Route path="branches" element={<BranchesPage />} />
                 <Route path="availability" element={<AvailabilityPage />} />
                 <Route path="refunds" element={<RefundsPage />} />
+                <Route path="tickets" element={<AdminTicketsPage />} />
               </Route>
             </Route>
           </Route>

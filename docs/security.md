@@ -30,6 +30,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 
 - **done** Admin refund actions (T4.10, ADR-035): admin only, CSRF, per-admin rate limit, audit row in the same transaction, no customer data in the list, and no call to Moyasar from the action (the refund worker always fetches first).
 
+- **done** Admin ticket reassignment (T4.8, ADR-037): admin only, CSRF, per-admin rate limit, strict body (no status, no deadline, no branch), one transaction in the global lock order, optimistic owner check, audit row and event in the same transaction, no customer data in the list or the event, one answer for every ineligible target.
+
 ## Threat list (short)
 
 | Threat                                      | Main defence                                                             |

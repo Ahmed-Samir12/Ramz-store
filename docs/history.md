@@ -207,3 +207,9 @@
 - `shared/whatsapp.js` (T5.1) and the notify button on the completed ticket page. "Mark as notified" (T5.2) and reminders (T5.3) stay open.
 - Client: `StaffLayout` (owns the heartbeat, as ADR-032 asked), dashboard with `Countdown` driven by the server clock, `/staff/tickets/:code` page. `ticketCode` regex moved to `shared/schemas.js` (the payments schema imports it).
 - Testing note: the presence router mounted before the new one carries its own guards; the integration test stubs it (removing `requireEmployee` turned the guard test red).
+
+## 2026-12-07: T4.8 admin reassignment (ADR-037)
+
+- `GET /admin/tickets` and `POST /admin/tickets/:ticketId/reassign` (`modules/tickets/admin-tickets.*`), `tickets.reassign` in the single writer (conditional on status, current owner and `due_at > now()`; never writes `due_at`; clears `started_at`), `/admin/tickets` page with a move form. Reasons are codes plus an optional 200-character note. `fromEmployeeId` makes two admins on the same screen have one winner.
+- Race tests (real Postgres, loops): against complete (30), the sweeper around the deadline (20), deactivation of the target (20), automatic assignment (20). Removing the target row lock made the deactivation race fail in the first two iterations, three runs out of three.
+- `STEPS` got a `keeps` list for the status-preserving step; the 100-pair transition test is unchanged. `usePolling` returns `reload()`.
