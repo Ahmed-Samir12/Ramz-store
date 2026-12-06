@@ -32,6 +32,14 @@ export function requestAssignment(branchId) {
   return entry.promise;
 }
 
+// For tests: resolves when no assignment run is in flight. A trigger is fire-and-forget by design, so a test that
+// resets the database must wait for it, or the next TRUNCATE can deadlock with the run's last transaction.
+export async function idle() {
+  while (running.size > 0) {
+    await Promise.all([...running.values()].map((entry) => entry.promise));
+  }
+}
+
 // The one-minute job: every branch that has a paid ticket waiting.
 export async function drainWaitingBranches() {
   const rows = await repo.listBranchesWithWaitingTickets();

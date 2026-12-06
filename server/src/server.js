@@ -9,6 +9,7 @@ import { primePasswordHashing } from './shared/password.js';
 import { startReconcileJob } from './modules/payments/reconcile.job.js';
 import { startAssignmentJob } from './modules/tickets/assignment.job.js';
 import { startTimeoutJob } from './modules/tickets/timeout.job.js';
+import { startRefundJob } from './modules/refunds/refunds.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -39,7 +40,7 @@ const stopJobs = [
   startExpiryJob(),
   startAssignmentJob(),
   startTimeoutJob(),
-  ...(config.moyasar.enabled ? [startReconcileJob()] : []),
+  ...(config.moyasar.enabled ? [startReconcileJob(), startRefundJob()] : []),
 ];
 
 server.headersTimeout = 15_000; // protects against very slow clients

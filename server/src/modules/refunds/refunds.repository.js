@@ -1,0 +1,142 @@
+import { prisma } from '../../database/prisma.js';
+import { LEASE_MINUTES, MAX_ATTEMPTS } from './refunds.policy.js';
+
+// Reads, locks and writes of the refund worker. This file never changes ticket status: tickets.repository.js does
+// (ADR-029). Lock order, always: ticket -> payment -> refund (the same as settle() and the sweeper).
+
+// Picks ONE due refund and leases it, in one statement. SKIP LOCKED: two workers (or two app instances) never get
+// the same row. attempts is counted NOW, before Moyasar is called, so a crash during the call still counts.
+export async function claimNext(db = prisma) {
+  const rows = await db.$queryRaw`
+    UPDATE refunds
+    SET attempts = attempts + 1,
+        next_attempt_at = now() + (${LEASE_MINUTES}::int * interval '1 minute')
+    WHERE id = (
+      SELECT id FROM refunds
+      WHERE status = 'PENDING'::"RefundStatus"
+        AND next_attempt_at <= now()
+        AND attempts < ${MAX_ATTEMPTS}::int
+      ORDER BY next_attempt_at, id
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id, attempts
+  `;
+  return rows[0] ?? null;
+}
+
+// Refunds whose attempts are used up and whose lease has ended: the process died during the last attempt.
+export function listExhausted(db = prisma) {
+  return db.$queryRaw`
+    SELECT id FROM refunds
+    WHERE status = 'PENDING'::"RefundStatus"
+      AND attempts >= ${MAX_ATTEMPTS}::int
+      AND next_attempt_at <= now()
+    ORDER BY id
+    LIMIT 50
+  `;
+}
+
+// Everything one attempt needs (no locks).
+export async function loadForAttempt(refundId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT r.id,
+           r.status,
+           r.amount_halalas AS "amountHalalas",
+           p.id AS "paymentId",
+           p.gateway_id AS "gatewayId",
+           p.ticket_id AS "ticketId"
+    FROM refunds r
+    JOIN payments p ON p.id = r.payment_id
+    WHERE r.id = ${refundId}
+  `;
+  return rows[0] ?? null;
+}
+
+// Which ticket does a payment of OURS belong to? Used to check that the Moyasar payment is really this ticket's.
+export async function ticketIdOfPayment(paymentId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT ticket_id AS "ticketId" FROM payments WHERE id = ${paymentId}::uuid
+  `;
+  return rows[0]?.ticketId ?? null;
+}
+
+// Locks the ticket of a refund (first in the lock order) and returns what the email and the event need.
+export async function lockTicketOfRefund(refundId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT t.id,
+           t.public_code AS "publicCode",
+           t.customer_name AS "customerName",
+           t.customer_email AS "customerEmail",
+           t.service_name_snapshot AS "serviceName",
+           b.name_ar AS "branchName"
+    FROM refunds r
+    JOIN payments p ON p.id = r.payment_id
+    JOIN tickets t ON t.id = p.ticket_id
+    JOIN branches b ON b.id = t.branch_id
+    WHERE r.id = ${refundId}
+    FOR UPDATE OF t
+  `;
+  return rows[0] ?? null;
+}
+
+// Locks the refund row (last in the lock order). Returns null when it is gone.
+export async function lockRefund(refundId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id, status FROM refunds WHERE id = ${refundId} FOR UPDATE
+  `;
+  return rows[0] ?? null;
+}
+
+// The three ways a PENDING refund leaves PENDING. All are conditional: a row someone else already finished is
+// left alone and the call returns 0.
+//
+// ADR-034: Moyasar answers a refund with the PAYMENT (no separate refund id), so gateway_refund_id holds the
+// gateway payment id. The database requires a value for SUCCEEDED rows.
+export function markSucceeded(refundId, gatewayRefundId, db = prisma) {
+  return db.$executeRaw`
+    UPDATE refunds
+    SET status = 'SUCCEEDED'::"RefundStatus", gateway_refund_id = ${gatewayRefundId}, last_error_code = NULL
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+  `;
+}
+
+export function markFailed(refundId, errorCode, db = prisma) {
+  return db.$executeRaw`
+    UPDATE refunds
+    SET status = 'FAILED'::"RefundStatus", last_error_code = ${errorCode}
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+  `;
+}
+
+export function scheduleRetry(refundId, errorCode, delayMinutes, db = prisma) {
+  return db.$executeRaw`
+    UPDATE refunds
+    SET next_attempt_at = now() + (${delayMinutes}::int * interval '1 minute'), last_error_code = ${errorCode}
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+  `;
+}
+
+// For refunds whose ticket does not move (a duplicate charge, a payment after cancellation). Ids and amounts only.
+export function addEvent(ticketId, type, data, db = prisma) {
+  return db.$executeRaw`
+    INSERT INTO ticket_events (ticket_id, type, actor_type, data)
+    VALUES (${ticketId}, ${type}, 'SYSTEM', ${JSON.stringify(data)}::jsonb)
+  `;
+}
+
+// ADR-014: queued in the SAME transaction as the state change. Only what the template needs.
+export function queueRefundedEmail(ticket, amountHalalas, db = prisma) {
+  const data = JSON.stringify({
+    customerName: ticket.customerName,
+    publicCode: ticket.publicCode,
+    serviceName: ticket.serviceName,
+    branchName: ticket.branchName,
+    amountHalalas,
+  });
+  return db.$executeRaw`
+    INSERT INTO email_outbox (kind, to_email, ticket_id, template_data)
+    VALUES ('TICKET_REFUNDED'::"EmailKind", ${ticket.customerEmail}, ${ticket.id}, ${data}::jsonb)
+    ON CONFLICT (ticket_id, kind) DO NOTHING
+  `;
+}
