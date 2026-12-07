@@ -18,10 +18,16 @@ export function ticketsAdminRouter(useRedis = !config.isTest) {
   const router = Router();
   router.use(requireStaff, requirePasswordChanged, requireAdmin);
 
-  router.get('/tickets', limiterFor('admin-tickets-read', READ_LIMIT, useRedis), controller.list);
+  const read = limiterFor('admin-tickets-read', READ_LIMIT, useRedis);
+  const act = limiterFor('admin-tickets-act', ACT_LIMIT, useRedis);
+  const params = validate({ params: ticketIdParams });
+
+  router.get('/tickets', read, controller.list);
+  router.get('/tickets/:ticketId/contact', read, params, controller.contact);
+  router.post('/tickets/:ticketId/notified', act, params, controller.notified);
   router.post(
     '/tickets/:ticketId/reassign',
-    limiterFor('admin-tickets-act', ACT_LIMIT, useRedis),
+    act,
     validate({ params: ticketIdParams, body: reassignBody }),
     controller.reassign,
   );

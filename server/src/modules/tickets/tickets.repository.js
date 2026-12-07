@@ -143,6 +143,31 @@ export async function markRefundFailed(db, ticketId, data) {
   return recorded(db, moved, ticketId, 'refund_failed', SYSTEM, data);
 }
 
+// ---- not a status change ------------------------------------------------------------------------------------------
+// The ticket stays COMPLETED, so this is not in STEPS (that table lists transitions only; ticket-state.test.js walks
+// it). It lives here because this file is the only one allowed to write the tickets table (tickets.guard.test.js).
+
+// Records that the customer was told on WhatsApp (ADR-012, T5.2, ADR-039). Trust-based: the system cannot see the
+// message. Only once per ticket: `notified_at IS NULL` makes a second call (a double click, a second tab, a concurrent
+// request) move nothing, and the caller then reads the first notification. `ownerId` limits it to the employee who
+// holds (and therefore completed) the ticket; admins pass null. The event carries no customer data.
+export async function markNotified(db, ticketId, actor, { ownerId = null } = {}) {
+  const moved =
+    ownerId === null
+      ? await db.$executeRaw`
+          UPDATE tickets SET notified_at = now(), notified_by_id = ${actor.id}
+          WHERE id = ${ticketId} AND status = 'COMPLETED'::"TicketStatus" AND notified_at IS NULL
+        `
+      : await db.$executeRaw`
+          UPDATE tickets SET notified_at = now(), notified_by_id = ${actor.id}
+          WHERE id = ${ticketId}
+            AND employee_id = ${ownerId}
+            AND status = 'COMPLETED'::"TicketStatus"
+            AND notified_at IS NULL
+        `;
+  return recorded(db, moved, ticketId, 'client_notified', actor, {});
+}
+
 // An admin retries a failed refund (T4.10).
 export async function retryRefund(db, ticketId, actor, data) {
   const moved = await db.$executeRaw`

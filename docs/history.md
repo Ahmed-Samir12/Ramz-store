@@ -230,3 +230,8 @@
 
 - `docs/plans/m5-notifications-plan.md`: M5 state checked against the code, the email worker design (at-least-once with Resend idempotency keys), threat model, and the product owner's eight decisions (section 8). Baseline before M5: 875 server tests, 229 client tests, all green.
 - T5.1 finished: the WhatsApp link builder normalizes every Saudi mobile spelling itself and strips control and bidi characters from the message (ADR-036 update). Message content unchanged by decision: name, service, code, branch.
+
+## 2026-12-07 (later): T5.2 mark as notified (ADR-039)
+
+- `tickets.markNotified` (single writer, not a status step), `tickets/notification.{repository,service}.js`, employee and admin routes, admin contact view (product decision 2: admins see the phone of a completed ticket, audited). Client: separate confirm button and "notified by" line on the employee ticket page; the admin buttons come with the T5.3 report page.
+- Found while testing: removing the `COMPLETED` condition from the UPDATE left the HTTP tests green, because the service re-checks the status and the 409 rolls the write back. The SQL guards are therefore tested on the repository directly; removing any of the three conditions (status, owner, not yet notified) turns them red.

@@ -49,9 +49,13 @@ export async function readMine(employeeId, publicCode, db = prisma) {
            t.due_at AS "dueAt",
            t.assigned_at AS "assignedAt",
            t.started_at AS "startedAt",
-           t.completed_at AS "completedAt"
+           t.completed_at AS "completedAt",
+           t.notified_at AS "notifiedAt",
+           t.notified_by_id AS "notifiedById",
+           e.full_name AS "notifiedByName"
     FROM tickets t
     JOIN branches b ON b.id = t.branch_id
+    LEFT JOIN employees e ON e.id = t.notified_by_id
     WHERE t.public_code = ${publicCode} AND t.employee_id = ${employeeId}
   `;
   return rows[0] ?? null;

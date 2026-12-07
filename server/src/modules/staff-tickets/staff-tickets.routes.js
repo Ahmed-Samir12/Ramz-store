@@ -27,5 +27,6 @@ export function staffTicketsRouter(useRedis = !config.isTest) {
   router.get('/:code', read, params, controller.get);
   router.post('/:code/start', act, params, controller.start);
   router.post('/:code/complete', act, params, controller.complete);
+  router.post('/:code/notified', act, params, controller.notified);
   return router;
 }

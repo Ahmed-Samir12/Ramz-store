@@ -18,6 +18,7 @@ export function StaffTicket() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingNotify, setConfirmingNotify] = useState(false);
 
   async function act(action) {
     setBusy(true);
@@ -29,6 +30,7 @@ export function StaffTicket() {
     } finally {
       setBusy(false);
       setConfirming(false);
+      setConfirmingNotify(false);
       reload(); // whatever the answer was, show the ticket as the server has it now
     }
   }
@@ -155,6 +157,47 @@ export function StaffTicket() {
             <p className="alert" role="alert">
               رقم جوال العميل غير صالح لإنشاء رابط واتساب. تواصل مع الإدارة.
             </p>
+          )}
+
+          {ticket.notifiedAt ? (
+            <p className="notify__done" role="status">
+              تم إبلاغ العميل في {formatDateTime(ticket.notifiedAt)}
+              {ticket.notifiedBy?.name ? ` بواسطة ${ticket.notifiedBy.name}` : ''}.
+            </p>
+          ) : (
+            <div className="actions">
+              {/* ADR-012: the system cannot see the WhatsApp message, so this is a separate, deliberate confirmation. */}
+              {confirmingNotify ? (
+                <>
+                  <p role="alert">هل أرسلت الرسالة للعميل فعلاً؟</p>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => act('notified')}
+                  >
+                    نعم، تم الإرسال
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    disabled={busy}
+                    onClick={() => setConfirmingNotify(false)}
+                  >
+                    رجوع
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  disabled={busy}
+                  onClick={() => setConfirmingNotify(true)}
+                >
+                  تم إبلاغ العميل
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

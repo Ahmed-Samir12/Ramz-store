@@ -134,6 +134,47 @@ describe('employee ticket page', () => {
     expect(screen.queryByRole('button', { name: 'إنهاء الطلب' })).toBeNull();
   });
 
+  it('opening WhatsApp marks nothing; marking needs its own confirmation (ADR-012)', async () => {
+    const user = userEvent.setup();
+    let notified = false;
+    const server = renderTicket({
+      [`GET /staff/tickets/${CODE}`]: () =>
+        notified
+          ? completed({
+              notifiedAt: '2026-12-06T09:30:00.000Z',
+              notifiedBy: { id: 2, name: 'سارة' },
+            })
+          : completed({ notifiedAt: null, notifiedBy: null }),
+      [`POST /staff/tickets/${CODE}/notified`]: () => {
+        notified = true;
+        return { publicCode: CODE, notifiedAt: '2026-12-06T09:30:00.000Z', alreadyNotified: false };
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'تم إبلاغ العميل' }));
+    expect(posts(server)).toEqual([]); // the first click only asks
+    await user.click(screen.getByRole('button', { name: 'رجوع' }));
+    expect(posts(server)).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'تم إبلاغ العميل' }));
+    await user.click(screen.getByRole('button', { name: 'نعم، تم الإرسال' }));
+
+    expect(await screen.findByText(/تم إبلاغ العميل في .* بواسطة سارة/)).toBeInTheDocument();
+    expect(posts(server).map((c) => c.path)).toEqual([`/staff/tickets/${CODE}/notified`]);
+    expect(screen.queryByRole('button', { name: 'تم إبلاغ العميل' })).toBeNull();
+  });
+
+  it('an already notified ticket shows who and when, and no mark button', async () => {
+    renderTicket({
+      [`GET /staff/tickets/${CODE}`]: completed({
+        notifiedAt: '2026-12-06T09:30:00.000Z',
+        notifiedBy: { id: 9, name: 'مدير' },
+      }),
+    });
+    expect(await screen.findByText(/بواسطة مدير/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'تم إبلاغ العميل' })).toBeNull();
+  });
+
   it('never follows a link that is not WhatsApp', async () => {
     renderTicket({
       [`GET /staff/tickets/${CODE}`]: completed({ whatsappUrl: 'javascript:alert(1)' }),

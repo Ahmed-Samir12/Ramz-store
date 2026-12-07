@@ -32,6 +32,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 
 - **done** Admin ticket reassignment (T4.8, ADR-037): admin only, CSRF, per-admin rate limit, strict body (no status, no deadline, no branch), one transaction in the global lock order, optimistic owner check, audit row and event in the same transaction, no customer data in the list or the event, one answer for every ineligible target.
 
+- **done** Mark as notified (T5.2, ADR-039): employee route filtered on the owner in SQL, admin route audited, CSRF, per-staff limits, idempotent, event without customer data. Admins may view the phone of a COMPLETED ticket only, and each view writes `ticket.contact_viewed`.
+
 ## Threat list (short)
 
 | Threat                                      | Main defence                                                             |
