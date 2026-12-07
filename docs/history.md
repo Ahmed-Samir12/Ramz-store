@@ -225,3 +225,8 @@
 - Added a guard: money Moyasar took that settle() cannot match (outcome `unknown`) keeps the ticket and logs `expiry_paid_payment_unmatched`, instead of cancelling with no refund row.
 - 10 regression tests, 6 of which failed against the old code (checked by running them against HEAD's booking module). The unmatched-money test goes red when the guard is disabled. The M3 grace test in `payments.int.test.js` relied on expiry not calling the gateway and inherited a mock from an earlier test; it now sets Moyasar's answer explicitly.
 - `npm run check`: lint clean, 875 tests passed.
+
+## 2026-12-07 (later): M5 plan and T5.1
+
+- `docs/plans/m5-notifications-plan.md`: M5 state checked against the code, the email worker design (at-least-once with Resend idempotency keys), threat model, and the product owner's eight decisions (section 8). Baseline before M5: 875 server tests, 229 client tests, all green.
+- T5.1 finished: the WhatsApp link builder normalizes every Saudi mobile spelling itself and strips control and bidi characters from the message (ADR-036 update). Message content unchanged by decision: name, service, code, branch.

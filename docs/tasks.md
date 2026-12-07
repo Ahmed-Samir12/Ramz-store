@@ -66,7 +66,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 
 ## M5: Notifications
 
-- [x] T5.1 WhatsApp click-to-chat link builder (`shared/whatsapp.js`; phones are normalized at booking by `shared/phone.js`). Tests: `05x`, `5x`, `+966`, invalid inputs (booking.phone.test.js) and the link builder (whatsapp.test.js).
+- [x] T5.1 WhatsApp click-to-chat link builder (`shared/whatsapp.js`, finished 2026-12-07): normalizes every Saudi mobile spelling through `shared/phone.js` (05x, 5x, 9665, +9665, 009665, spaces, dashes, Arabic-Indic digits), refuses everything else and input over 32 characters; the message (name, service, code, branch; never phone, price, ID numbers or answers) has control and bidi characters stripped. Table-driven tests in `whatsapp.test.js` (62 cases, mutation-checked) and `booking.phone.test.js`.
 - [ ] T5.2 Notify button on the completed ticket page (done, ADR-036) and a Mark as notified action recording `notified_at`, `notified_by` and a `client_notified` event (open: the write must live in `tickets.repository.js`).
 - [ ] T5.3 Reminders: completed-but-not-notified tickets highlighted on the employee dashboard, and an admin report of notification delay.
 - [ ] T5.4 Email outbox and worker: timeout, refund and booking notices queued in the same transaction as the state change, sent with retries and backoff. Test: a crash between state change and send still yields exactly one email.
