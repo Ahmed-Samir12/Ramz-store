@@ -57,6 +57,12 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
 - **Codes that need a person, not a retry:** `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_CURRENCY_NOT_SAR`, `GATEWAY_STATUS_*`, `GATEWAY_PAYMENT_MISMATCH`, `AMOUNT_MISSING`, `NO_GATEWAY_ID`.
 - **The queue:** admin page `/admin/refunds` (API `GET /admin/refunds`). It lists every FAILED refund (whatever its ticket state) with the reason code, and timed-out tickets that have no refund row. **Retry** puts the refund back in front of the worker (attempts reset to 0); it is safe even if you already refunded in the Moyasar dashboard, because the worker fetches the payment first and records the refund as done. For `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_PAYMENT_MISMATCH` and the other "needs a person" codes, look at the payment in the dashboard first. A timed-out ticket with no PAID payment cannot be queued: find the money in Moyasar by hand.
 
+## Customer notification (WhatsApp, ADR-012, ADR-039)
+
+- **Normal:** after Complete, the employee opens the WhatsApp button, sends the prepared message from their phone, then presses "تم إبلاغ العميل" and confirms. The system sends nothing itself.
+- **Watch:** `/admin/notifications` shows how long customers wait and every completed ticket whose customer was not told (red and "متأخر" after 30 minutes). An admin can open the contact (each view is audited as `ticket.contact_viewed`) and mark the ticket after sending the message.
+- **Index:** `tickets_unnotified_idx` only holds outstanding tickets. If the report slows down, check `EXPLAIN` of the queries in `tickets/notification.repository.js` (see `docs/plans/m5-t5.3-explain.md`).
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.

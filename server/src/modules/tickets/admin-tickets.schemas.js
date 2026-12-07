@@ -1,8 +1,16 @@
 import { z } from 'zod';
 import { pgId, pgIdParam, plainText } from '../../shared/schemas.js';
 import { NOTE_MAX_LENGTH, REASON_CODES } from './admin-tickets.policy.js';
+import { REPORT_DEFAULT_DAYS, REPORT_MAX_DAYS } from './notification.policy.js';
 
 export const ticketIdParams = z.object({ ticketId: pgIdParam }).strict();
+
+// GET /admin/reports/notifications?days=30 (T5.3). Unknown query parameters are refused.
+export const notificationReportQuery = z
+  .object({
+    days: z.coerce.number().int().min(1).max(REPORT_MAX_DAYS).default(REPORT_DEFAULT_DAYS),
+  })
+  .strict();
 
 // `.strict()`: a body with a `status`, `dueAt` or `branchId` is rejected, not ignored. `fromEmployeeId` is the owner the
 // admin SAW: if someone else moved the ticket meanwhile, the request is refused (one winner, ADR-037).

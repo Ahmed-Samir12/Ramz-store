@@ -3,6 +3,7 @@ import { recordAudit } from '../../shared/audit.js';
 import { AppError, NotFoundError } from '../../shared/errors.js';
 import { buildWhatsAppLink, completedMessage } from '../../shared/whatsapp.js';
 import { setLockTimeout } from './assignment.repository.js';
+import { NOTIFY_LATE_MINUTES, OUTSTANDING_LIMIT } from './notification.policy.js';
 import * as repo from './notification.repository.js';
 import * as tickets from './tickets.repository.js';
 
@@ -92,4 +93,39 @@ export async function contactForAdmin(adminId, ticketId) {
       notifiedBy: row.notifiedById ? { id: row.notifiedById, name: row.notifiedByName } : null,
     };
   });
+}
+
+const round1 = (value) =>
+  value === null || value === undefined ? null : Math.round(value * 10) / 10;
+
+// GET /admin/reports/notifications (T5.3): how long customers wait to be told, and who is still waiting.
+export async function notificationReport(days) {
+  const [stats, outstanding] = await Promise.all([
+    repo.notificationDelayStats(days),
+    repo.outstandingNotifications({ limit: OUTSTANDING_LIMIT, lateMinutes: NOTIFY_LATE_MINUTES }),
+  ]);
+  return {
+    windowDays: days,
+    lateAfterMinutes: NOTIFY_LATE_MINUTES,
+    notifiedCount: stats.notifiedCount,
+    avgMinutes: round1(stats.avgMinutes),
+    p90Minutes: round1(stats.p90Minutes),
+    maxMinutes: round1(stats.maxMinutes),
+    outstanding: {
+      count: outstanding.count,
+      late: outstanding.late,
+      oldest: outstanding.rows.map((row) => ({
+        ticketId: row.ticketId,
+        publicCode: row.publicCode,
+        serviceName: row.serviceName,
+        branchId: row.branchId,
+        branchName: row.branchName,
+        employeeId: row.employeeId,
+        employeeName: row.employeeName,
+        completedAt: iso(row.completedAt),
+        waitingMinutes: row.waitingMinutes,
+        late: row.waitingMinutes >= NOTIFY_LATE_MINUTES,
+      })),
+    },
+  };
 }

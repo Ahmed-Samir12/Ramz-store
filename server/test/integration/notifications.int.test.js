@@ -10,6 +10,8 @@ import {
   createStaff,
   createTicket,
   eventsOf,
+  HOUR,
+  MIN,
   PASSWORD,
   ticketRow,
 } from '../helpers/fixtures.js';
@@ -400,6 +402,99 @@ integrationDescribe('mark as notified (T5.2) on a real database', () => {
         false,
       );
       expect(await notifiedEvents(t.id)).toHaveLength(1);
+    });
+  });
+
+  describe('admin delay report (T5.3)', () => {
+    const MINUTE = MIN;
+    // A completed ticket notified `delay` minutes after completion, `ago` hours ago.
+    const notified = (owner, notifier, { ago, delay }) => {
+      const completedAt = new Date(Date.now() - ago * HOUR);
+      return completedFor(owner, {
+        completedAt,
+        notifiedAt: new Date(completedAt.getTime() + delay * MINUTE),
+        notifiedById: notifier.id,
+      });
+    };
+
+    it('average, p90, max and the outstanding list (oldest first, no customer data)', async () => {
+      const owner = await createStaff(ctx);
+      const admin = await login({ role: 'ADMIN' });
+      // delays 10..100 minutes: avg 55, p90 (linear interpolation) 91, max 100
+      for (let i = 1; i <= 10; i += 1) await notified(owner, owner, { ago: 5 + i, delay: i * 10 });
+      // outside the 30-day window: ignored by the stats
+      await notified(owner, owner, { ago: 40 * 24, delay: 9999 });
+      const old = await completedFor(owner, { completedAt: new Date(Date.now() - 50 * HOUR) });
+      const fresh = await completedFor(owner, { completedAt: new Date(Date.now() - 5 * MINUTE) });
+      await createTicket(ctx, { status: 'IN_PROGRESS', employeeId: owner.id }); // not completed: ignored
+
+      const res = await admin.get('/admin/reports/notifications');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        windowDays: 30,
+        lateAfterMinutes: 30,
+        notifiedCount: 10,
+        avgMinutes: 55,
+        p90Minutes: 91,
+        maxMinutes: 100,
+        outstanding: { count: 2, late: 1 },
+      });
+      const oldest = res.body.outstanding.oldest;
+      expect(oldest.map((o) => o.publicCode)).toEqual([old.publicCode, fresh.publicCode]);
+      expect(oldest[0]).toMatchObject({
+        ticketId: old.id,
+        employeeId: owner.id,
+        employeeName: owner.fullName,
+        late: true,
+      });
+      expect(oldest[0].waitingMinutes).toBeGreaterThanOrEqual(50 * 60 - 1);
+      expect(oldest[1].late).toBe(false);
+      const text = JSON.stringify(res.body);
+      for (const secret of ['عميل سري', '966501234567', 'secret-customer@example.com']) {
+        expect(text).not.toContain(secret);
+      }
+    });
+
+    it('the window is configurable and an empty window answers nulls, not zeros', async () => {
+      const owner = await createStaff(ctx);
+      const admin = await login({ role: 'ADMIN' });
+      await notified(owner, owner, { ago: 5 * 24, delay: 20 });
+
+      const one = await admin.get('/admin/reports/notifications?days=1');
+      expect(one.body).toMatchObject({
+        windowDays: 1,
+        notifiedCount: 0,
+        avgMinutes: null,
+        p90Minutes: null,
+      });
+      expect(one.body.outstanding).toEqual({ count: 0, late: 0, oldest: [] });
+
+      const week = await admin.get('/admin/reports/notifications?days=7');
+      expect(week.body).toMatchObject({ notifiedCount: 1, avgMinutes: 20, p90Minutes: 20 });
+    });
+
+    it.each(['days=0', 'days=91', 'days=abc', 'days=1.5', 'other=1'])('refuses ?%s', async (q) => {
+      const admin = await login({ role: 'ADMIN' });
+      expect((await admin.get(`/admin/reports/notifications?${q}`)).status).toBe(400);
+    });
+
+    it('is admin only', async () => {
+      const employee = await login();
+      expect((await employee.get('/admin/reports/notifications')).status).toBe(403);
+    });
+
+    it('a notified ticket leaves the outstanding list', async () => {
+      const owner = await login();
+      const admin = await login({ role: 'ADMIN' });
+      const t = await completedFor(owner.staff, { completedAt: new Date(Date.now() - 2 * HOUR) });
+      expect((await admin.get('/admin/reports/notifications')).body.outstanding.count).toBe(1);
+
+      await owner.post(staffPath(t));
+
+      const after = (await admin.get('/admin/reports/notifications')).body;
+      expect(after.outstanding.count).toBe(0);
+      expect(after.notifiedCount).toBe(1);
     });
   });
 

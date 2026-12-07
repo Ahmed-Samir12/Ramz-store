@@ -40,3 +40,22 @@
     explicitly, so the failure would be visible (409), not silent.
   - The admin contact route widens who sees phones. Every view is audited; the audit log must be reviewed (M7/M8).
 - **Revisit when:** WhatsApp becomes automatic (ADR-012's upgrade path) or a ticket can be reopened after completion.
+
+- **Update (2026-12-07, T5.3): reminders and the delay report.**
+  1. The employee list (`GET /staff/tickets`) has three groups: open tickets by deadline, then **every** completed
+     ticket whose customer was not notified (oldest first, however old), then tickets notified in the last 24 hours.
+     Each item carries `notifiedAt` and `notifyLate` (database clock, `notified_at IS NULL` and completed at least
+     `NOTIFY_LATE_MINUTES` = 30 minutes ago, product decision 8). The page marks late items in text ("متأخر"), not only in
+     colour. Before this, a completed ticket left the dashboard after 24 hours whether or not the customer was told.
+  2. `GET /api/v1/admin/reports/notifications?days=30` (admin, 1 to 90 days, unknown parameters refused): count,
+     average, p90 (`percentile_cont(0.9)`) and maximum of `notified_at - completed_at` for tickets completed in the
+     window, plus the exact count of outstanding tickets, how many are late, and the 20 oldest (code, service, branch,
+     employee, waiting minutes). No customer data. Admin page `/admin/notifications` with the contact view and the mark
+     action.
+  3. **One index, chosen from EXPLAIN** (`plans/m5-t5.3-explain.md`, 50 000 tickets): the partial index
+     `tickets_unnotified_idx ON tickets (completed_at) WHERE status = 'COMPLETED' AND notified_at IS NULL` (migration
+     `notification_reminders`) turned the outstanding list from a 12 ms full scan into a 0.5 ms index scan, and it only
+     ever holds the outstanding rows. No index for the 30-day statistics (admin-only, a full scan of 26 to 53 ms at 50 000
+     rows) or the employee list (3 ms on `tickets_employee_id_status_idx`); revisit at about a million tickets.
+  - **Risk:** an employee with more than about 30 forgotten tickets sees only the oldest (the list stops at 50). The
+    admin report always shows the exact count.

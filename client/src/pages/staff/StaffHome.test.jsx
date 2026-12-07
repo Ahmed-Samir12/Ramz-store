@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -122,7 +122,7 @@ describe('employee home', () => {
     expect(await screen.findByText(/لا توجد طلبات مفتوحة الآن/)).toBeInTheDocument();
   });
 
-  it('shows the tickets completed in the last day, with a way to notify the customer', async () => {
+  it('T5.3: completed tickets waiting for the customer to be notified come first, late ones marked in text', async () => {
     fakeApi({
       'GET /staff/me': ME(),
       'POST /staff/heartbeat': presence(),
@@ -130,19 +130,48 @@ describe('employee home', () => {
         serverNow: NOW,
         tickets: [
           ticket({
+            publicCode: 'RZ-LLLLLLLL',
+            status: 'COMPLETED',
+            completedAt: '2026-12-05T09:30:00.000Z',
+            notifiedAt: null,
+            notifyLate: true,
+          }),
+          ticket({
             publicCode: 'RZ-CCCCCCCC',
             status: 'COMPLETED',
-            completedAt: '2026-12-06T09:30:00.000Z',
+            completedAt: '2026-12-06T09:50:00.000Z',
+            notifiedAt: null,
+            notifyLate: false,
+          }),
+          ticket({
+            publicCode: 'RZ-NNNNNNNN',
+            status: 'COMPLETED',
+            completedAt: '2026-12-06T08:00:00.000Z',
+            notifiedAt: '2026-12-06T08:10:00.000Z',
+            notifyLate: false,
           }),
         ],
       },
     });
     renderAt();
 
-    expect(await screen.findByText('اكتملت خلال آخر 24 ساعة')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'RZ-CCCCCCCC' })).toHaveAttribute(
+    const waiting = (
+      await screen.findByRole('heading', { name: 'بانتظار إبلاغ العميل (2)' })
+    ).closest('section');
+    const items = within(waiting).getAllByRole('listitem');
+    expect(items.map((li) => within(li).getByRole('link').textContent)).toEqual([
+      'RZ-LLLLLLLL',
+      'RZ-CCCCCCCC',
+    ]);
+    expect(items[0]).toHaveTextContent('متأخر');
+    expect(items[1]).not.toHaveTextContent('متأخر');
+
+    const notified = screen
+      .getByRole('heading', { name: 'أُبلغ العميل خلال آخر 24 ساعة' })
+      .closest('section');
+    expect(within(notified).getByRole('link', { name: 'RZ-NNNNNNNN' })).toHaveAttribute(
       'href',
-      '/staff/tickets/RZ-CCCCCCCC',
+      '/staff/tickets/RZ-NNNNNNNN',
     );
     expect(screen.queryByRole('timer')).toBeNull(); // no countdown for a finished ticket
   });

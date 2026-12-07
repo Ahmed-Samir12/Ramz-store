@@ -29,3 +29,8 @@ export async function notified(req, res) {
 export async function contact(req, res) {
   res.json(await notification.contactForAdmin(req.staff.id, req.validated.params.ticketId));
 }
+
+// GET /api/v1/admin/reports/notifications?days=30   (T5.3)
+export async function notificationReport(req, res) {
+  res.json(await notification.notificationReport(req.validated.query.days));
+}

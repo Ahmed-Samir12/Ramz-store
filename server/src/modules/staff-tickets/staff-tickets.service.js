@@ -3,6 +3,7 @@ import { AppError, NotFoundError } from '../../shared/errors.js';
 import { recordAudit } from '../../shared/audit.js';
 import { buildWhatsAppLink, completedMessage } from '../../shared/whatsapp.js';
 import { setLockTimeout } from '../tickets/assignment.repository.js';
+import { NOTIFY_LATE_MINUTES } from '../tickets/notification.policy.js';
 import { markNotified } from '../tickets/notification.service.js';
 import { requestAssignment } from '../tickets/assignment.trigger.js';
 import * as tickets from '../tickets/tickets.repository.js';
@@ -31,7 +32,11 @@ function conflict(code, status) {
 
 export async function listMyTickets(employeeId) {
   const [rows, now] = await Promise.all([
-    repo.listMine(employeeId, { completedHours: COMPLETED_VISIBLE_HOURS, limit: LIST_LIMIT }),
+    repo.listMine(employeeId, {
+      completedHours: COMPLETED_VISIBLE_HOURS,
+      lateMinutes: NOTIFY_LATE_MINUTES,
+      limit: LIST_LIMIT,
+    }),
     repo.dbNow(),
   ]);
   return {
@@ -44,6 +49,8 @@ export async function listMyTickets(employeeId) {
       assignedAt: iso(row.assignedAt),
       startedAt: iso(row.startedAt),
       completedAt: iso(row.completedAt),
+      notifiedAt: iso(row.notifiedAt),
+      notifyLate: row.notifyLate === true,
     })),
   };
 }

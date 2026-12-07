@@ -235,3 +235,9 @@
 
 - `tickets.markNotified` (single writer, not a status step), `tickets/notification.{repository,service}.js`, employee and admin routes, admin contact view (product decision 2: admins see the phone of a completed ticket, audited). Client: separate confirm button and "notified by" line on the employee ticket page; the admin buttons come with the T5.3 report page.
 - Found while testing: removing the `COMPLETED` condition from the UPDATE left the HTTP tests green, because the service re-checks the status and the 409 rolls the write back. The SQL guards are therefore tested on the repository directly; removing any of the three conditions (status, owner, not yet notified) turns them red.
+
+## 2026-12-07 (later): T5.3 reminders and the notification-delay report
+
+- Employee dashboard: un-notified completed tickets stay until notified (before: gone after 24 hours), oldest first, "متأخر" after 30 minutes (product decision 8). Admin report and page `/admin/notifications` (average, p90, max, outstanding).
+- Migration `20261207120000_notification_reminders`: partial index `tickets_unnotified_idx`. Chosen from EXPLAIN on 50 000 seeded tickets (12 ms full scan -> 0.5 ms); the statistics query and the employee list were measured and left without a new index. Evidence: `docs/plans/m5-t5.3-explain.md`.
+- An existing test expected a 30-hour-old completed ticket to disappear from the list; it now uses a notified one (the un-notified case is the new reminder test).

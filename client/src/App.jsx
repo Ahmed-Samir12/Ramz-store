@@ -23,6 +23,7 @@ import { AvailabilityPage } from './pages/admin/AvailabilityPage.jsx';
 import { RefundsPage } from './pages/admin/RefundsPage.jsx';
 import { AdminTicketsPage } from './pages/admin/AdminTicketsPage.jsx';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage.jsx';
+import { NotificationsPage } from './pages/admin/NotificationsPage.jsx';
 import { StaffHome } from './pages/staff/StaffHome.jsx';
 import { StaffLayout } from './pages/staff/StaffLayout.jsx';
 import { StaffTicket } from './pages/staff/StaffTicket.jsx';
@@ -63,6 +64,7 @@ export function App() {
                 <Route path="availability" element={<AvailabilityPage />} />
                 <Route path="refunds" element={<RefundsPage />} />
                 <Route path="tickets" element={<AdminTicketsPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
               </Route>
             </Route>
           </Route>

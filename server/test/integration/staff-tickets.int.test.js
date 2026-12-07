@@ -11,6 +11,7 @@ import {
   eventsOf,
   eventTypes,
   HOUR,
+  MIN,
   PASSWORD,
   ticketRow,
 } from '../helpers/fixtures.js';
@@ -116,7 +117,13 @@ integrationDescribe('employee tickets (T4.6, T4.7) on a real database', () => {
 
       // not shown
       await mine(other); // someone else's
-      await mine(me.staff, { status: 'COMPLETED', completedAt: new Date(Date.now() - 30 * HOUR) });
+      // completed AND notified more than 24 h ago (an un-notified one stays: T5.3 reminders)
+      await mine(me.staff, {
+        status: 'COMPLETED',
+        completedAt: new Date(Date.now() - 30 * HOUR),
+        notifiedAt: new Date(Date.now() - 29 * HOUR),
+        notifiedById: me.staff.id,
+      });
       await createTicket(ctx, { status: 'PAID_UNASSIGNED' }); // waiting, nobody's
       await mine(me.staff, {
         status: 'TIMED_OUT',
@@ -133,6 +140,49 @@ integrationDescribe('employee tickets (T4.6, T4.7) on a real database', () => {
         done.publicCode,
       ]);
       expect(Math.abs(new Date(res.body.serverNow).getTime() - Date.now())).toBeLessThan(5000);
+    });
+
+    it('T5.3: un-notified completed tickets stay, oldest first, after the open ones and before the notified ones', async () => {
+      const me = await login();
+      const open = await mine(me.staff);
+      const notifiedRecent = await mine(me.staff, {
+        status: 'COMPLETED',
+        completedAt: new Date(Date.now() - 2 * HOUR),
+        notifiedAt: new Date(Date.now() - HOUR),
+        notifiedById: me.staff.id,
+      });
+      const fresh = await mine(me.staff, {
+        status: 'COMPLETED',
+        completedAt: new Date(Date.now() - 10 * MIN),
+      });
+      const veryOld = await mine(me.staff, {
+        status: 'COMPLETED',
+        completedAt: new Date(Date.now() - 72 * HOUR),
+      });
+      const old = await mine(me.staff, {
+        status: 'COMPLETED',
+        completedAt: new Date(Date.now() - 3 * HOUR),
+      });
+
+      const { tickets } = (await me.get()).body;
+
+      expect(tickets.map((x) => x.publicCode)).toEqual([
+        open.publicCode,
+        veryOld.publicCode,
+        old.publicCode,
+        fresh.publicCode,
+        notifiedRecent.publicCode,
+      ]);
+      const late = Object.fromEntries(tickets.map((x) => [x.publicCode, x.notifyLate]));
+      expect(late).toEqual({
+        [open.publicCode]: false,
+        [veryOld.publicCode]: true, // 72 h: late
+        [old.publicCode]: true, // 3 h: late
+        [fresh.publicCode]: false, // 10 min: not yet (30-minute threshold)
+        [notifiedRecent.publicCode]: false,
+      });
+      expect(tickets.at(-1).notifiedAt).toEqual(expect.any(String));
+      expect(tickets[1].notifiedAt).toBeNull();
     });
 
     it('carries no customer data', async () => {

@@ -10,9 +10,12 @@ export async function dbNow(db = prisma) {
   return rows[0].now;
 }
 
-// Open tickets by deadline, then recently completed ones. No customer data: the card needs the code, the service
-// and the times.
-export function listMine(employeeId, { completedHours, limit }, db = prisma) {
+// Three groups, in this order (T5.3, ADR-036 update):
+//   0. open tickets, by deadline (they can still be lost);
+//   1. completed tickets whose customer was NOT notified yet, however old, oldest first (the reminder: ADR-012);
+//   2. completed and notified in the last `completedHours`, newest first.
+// `notifyLate` uses the database clock. No customer data: the card needs the code, the service and the times.
+export function listMine(employeeId, { completedHours, lateMinutes, limit }, db = prisma) {
   return db.$queryRaw`
     SELECT t.public_code AS "publicCode",
            t.status::text AS status,
@@ -20,15 +23,29 @@ export function listMine(employeeId, { completedHours, limit }, db = prisma) {
            t.due_at AS "dueAt",
            t.assigned_at AS "assignedAt",
            t.started_at AS "startedAt",
-           t.completed_at AS "completedAt"
-    FROM tickets t
-    WHERE t.employee_id = ${employeeId}
-      AND (
-        t.status IN ('ASSIGNED', 'IN_PROGRESS')
-        OR (t.status = 'COMPLETED'::"TicketStatus"
-            AND t.completed_at > now() - (${completedHours}::int * interval '1 hour'))
-      )
-    ORDER BY (t.status = 'COMPLETED'::"TicketStatus"), t.due_at, t.id
+           t.completed_at AS "completedAt",
+           t.notified_at AS "notifiedAt",
+           (t.notified_at IS NULL
+            AND t.completed_at <= now() - (${lateMinutes}::int * interval '1 minute')) AS "notifyLate"
+    FROM (
+      SELECT t.*,
+             CASE WHEN t.status IN ('ASSIGNED', 'IN_PROGRESS') THEN 0
+                  WHEN t.notified_at IS NULL THEN 1
+                  ELSE 2 END AS grp
+      FROM tickets t
+      WHERE t.employee_id = ${employeeId}
+        AND (
+          t.status IN ('ASSIGNED', 'IN_PROGRESS')
+          OR (t.status = 'COMPLETED'::"TicketStatus" AND t.notified_at IS NULL)
+          OR (t.status = 'COMPLETED'::"TicketStatus"
+              AND t.completed_at > now() - (${completedHours}::int * interval '1 hour'))
+        )
+    ) t
+    ORDER BY t.grp,
+             CASE WHEN t.grp = 0 THEN t.due_at END,
+             CASE WHEN t.grp = 1 THEN t.completed_at END,
+             t.completed_at DESC,
+             t.id
     LIMIT ${limit}::int
   `;
 }
