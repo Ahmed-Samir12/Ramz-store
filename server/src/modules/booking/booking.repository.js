@@ -167,36 +167,40 @@ export function listTicketsAwaitingGateway({ windowMinutes, graceMinutes, limit 
 // A ticket with a PENDING payment that has a gateway id is cancelled only when it is past window + grace AND its id is
 // in `askedTicketIds`: the tickets whose payments Moyasar was asked about in this run and did not report as paid.
 // FOR UPDATE SKIP LOCKED: two app instances running this at once never cancel the same ticket twice and never wait
-// for each other. Returns how many tickets were cancelled.
+// for each other. The batch is picked ONCE, in a CTE (review, ADR-042): `WHERE id IN (SELECT … LIMIT n FOR UPDATE SKIP
+// LOCKED)` may be run more than once by the planner and then cancel more than `batchSize` tickets (seen in the
+// retention job). The UPDATE re-checks UNPAID on the locked row. Returns how many tickets were cancelled.
 export async function cancelExpiredUnpaid(
   { windowMinutes, batchSize, graceMinutes = 0, askedTicketIds = [] },
   db = prisma,
 ) {
   const rows = await db.$queryRaw`
-    WITH expired AS (
+    WITH batch AS MATERIALIZED (
+      SELECT t.id
+      FROM tickets t
+      WHERE t.status = 'UNPAID'::"TicketStatus"
+        AND t.created_at < now() - (${windowMinutes}::int * interval '1 minute')
+        AND (
+          NOT EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.ticket_id = t.id
+              AND p.status = 'PENDING'::"PaymentStatus"
+              AND p.gateway_id IS NOT NULL
+          )
+          OR (
+            t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
+            AND t.id = ANY(${askedTicketIds}::int[])
+          )
+        )
+      ORDER BY t.created_at
+      LIMIT ${batchSize}::int
+      FOR UPDATE OF t SKIP LOCKED
+    ),
+    expired AS (
       UPDATE tickets
       SET status = 'CANCELLED'::"TicketStatus"
-      WHERE id IN (
-        SELECT t.id
-        FROM tickets t
-        WHERE t.status = 'UNPAID'::"TicketStatus"
-          AND t.created_at < now() - (${windowMinutes}::int * interval '1 minute')
-          AND (
-            NOT EXISTS (
-              SELECT 1 FROM payments p
-              WHERE p.ticket_id = t.id
-                AND p.status = 'PENDING'::"PaymentStatus"
-                AND p.gateway_id IS NOT NULL
-            )
-            OR (
-              t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
-              AND t.id = ANY(${askedTicketIds}::int[])
-            )
-          )
-        ORDER BY t.created_at
-        LIMIT ${batchSize}::int
-        FOR UPDATE OF t SKIP LOCKED
-      )
+      WHERE id IN (SELECT id FROM batch)
+        AND status = 'UNPAID'::"TicketStatus"
       RETURNING id
     ),
     failed_payments AS (
