@@ -187,3 +187,41 @@
 - `availability.int.test.js` (30 parallel heartbeats) and `timeout.int.test.js` (3 sweepers x 30 tickets) failed with `TestTimeoutError`, not with an assertion. Cause: the work is serialized by design (one employee row lock; one transaction per ticket) and the default budget is 5 s.
 - Fix: a 30 s budget on those two tests only, and bulk seeding in the sweeper test (3 queries instead of 60). Assertions unchanged.
 - Watch for: if "Unable to start a transaction in the given time" ever appears, the pool (10) or `maxWait` (5 s) is the real limit and the heartbeat should stop taking a row lock.
+
+## 2026-12-06: M4 completion plan; T4.9 and the T4.10 worker confirmed done
+
+- Audited M4 against the code (`docs/plans/m4-completion-plan.md`). T4.9 (sweeper) and the T4.10 worker (PR #41, ADR-034) are implemented to the brief; `tasks.md` and the ADR index were behind and are fixed. The dead `open-decisions.md` link was removed from `docs/README.md`.
+- Proved the refund worker tests can fail: eight deliberate breakages (no part-refund guard, no ticket ownership check, no lease, refunding without judging the fetched payment, email without a ticket move, attempt not counted at claim, null amount sent, no stop after the last attempt) each turned at least one test red; all reverted.
+- Still open in M4: T4.5 drain on complete, T4.6, T4.7, T4.8, T4.10 admin queue, T4.11. Review items B4, H1, H2, H3, H4 are confirmed open in the code and are planned after M4.
+
+## 2026-12-06 (later): T4.10 part 2, the admin refund queue (ADR-035)
+
+- `modules/refunds/` gained routes, controller, schemas and `refunds.admin.service.js`; client page `/admin/refunds`. Two actions: retry a FAILED refund (ticket back to `REFUND_PENDING` when it was `REFUND_FAILED`, refund reset with attempts 0), and queue a refund for a `TIMED_OUT` ticket that has a PAID payment. Both audited, in one transaction, no Moyasar call.
+- Found while designing: a failed refund for a duplicate charge or a late payment leaves its ticket in another state, so a queue of `REFUND_FAILED` tickets would have hidden that money. The queue is keyed on the refund row instead.
+- `tickets.markRefundPending` takes an optional actor, like `markRefunded`. New `test/helpers/fixtures.js` for integration tests.
+- Testing note: the three admin routers mounted before a new one carry their own guards and hide a missing guard; the integration test stubs them (the removed `requireAdmin` first slipped through, then turned the test red).
+
+## 2026-12-06 (later): T4.6 + T4.7 employee tickets (ADR-036)
+
+- New `modules/staff-tickets/`: `GET /staff/tickets`, `GET /staff/tickets/:code`, `POST /staff/tickets/:code/start` and `/complete`. Ownership is in every query; another employee's code is the same 404 as an unknown code. The phone appears only on a completed ticket and each view writes `ticket.contact_viewed`. Complete requests assignment for the branch after the commit (T4.5 done).
+- `shared/whatsapp.js` (T5.1) and the notify button on the completed ticket page. "Mark as notified" (T5.2) and reminders (T5.3) stay open.
+- Client: `StaffLayout` (owns the heartbeat, as ADR-032 asked), dashboard with `Countdown` driven by the server clock, `/staff/tickets/:code` page. `ticketCode` regex moved to `shared/schemas.js` (the payments schema imports it).
+- Testing note: the presence router mounted before the new one carries its own guards; the integration test stubs it (removing `requireEmployee` turned the guard test red).
+
+## 2026-12-07: T4.8 admin reassignment (ADR-037)
+
+- `GET /admin/tickets` and `POST /admin/tickets/:ticketId/reassign` (`modules/tickets/admin-tickets.*`), `tickets.reassign` in the single writer (conditional on status, current owner and `due_at > now()`; never writes `due_at`; clears `started_at`), `/admin/tickets` page with a move form. Reasons are codes plus an optional 200-character note. `fromEmployeeId` makes two admins on the same screen have one winner.
+- Race tests (real Postgres, loops): against complete (30), the sweeper around the deadline (20), deactivation of the target (20), automatic assignment (20). Removing the target row lock made the deactivation race fail in the first two iterations, three runs out of three.
+- `STEPS` got a `keeps` list for the status-preserving step; the 100-pair transition test is unchanged. `usePolling` returns `reload()`.
+
+## 2026-12-07 (later): T4.11 complete versus timeout race test
+
+- `test/integration/complete-timeout.race.int.test.js`: 50 races (complete against two sweepers, a few ms before the deadline), a variant after the deadline (complete must always fail), a stale-sweeper variant and a three-sweepers-one-ticket variant. 12 runs in a row passed. Red when `due_at > now()` is removed from complete, and when the sweeper stops re-checking the status.
+- The first version failed 2 runs in 5 with `completed_at == due_at`: a millisecond-rounding artifact of the assertion, not a race. Documented in ADR-033.
+
+## 2026-12-07 (later): review item B4, the expiry job asks Moyasar (ADR-038)
+
+- Confirmed in the code: `cancelExpiredUnpaid` cancelled a ticket 45 minutes after creation and failed its gateway-identified PENDING payments without asking Moyasar; reconciliation then ignored the FAILED row. Fixed: the job asks Moyasar about those payments first (outside any transaction) and settles the answer; a gateway error keeps the ticket; such payments are never failed by us and stay PENDING for reconciliation.
+- Added a guard: money Moyasar took that settle() cannot match (outcome `unknown`) keeps the ticket and logs `expiry_paid_payment_unmatched`, instead of cancelling with no refund row.
+- 10 regression tests, 6 of which failed against the old code (checked by running them against HEAD's booking module). The unmatched-money test goes red when the guard is disabled. The M3 grace test in `payments.int.test.js` relied on expiry not calling the gateway and inherited a mock from an earlier test; it now sets Moyasar's answer explicitly.
+- `npm run check`: lint clean, 875 tests passed.

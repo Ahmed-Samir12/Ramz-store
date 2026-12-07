@@ -17,3 +17,11 @@ export const EXPIRY_MAX_BATCHES_PER_RUN = 20;
 // minutes before it is cancelled, so a slow 3-D Secure step does not end in cancel-and-refund. After that the
 // late payment is still caught (it is refunded automatically, ADR-027).
 export const PAYMENT_GRACE_MINUTES = 15;
+
+// Tickets whose payments are asked about at Moyasar per run (B4, ADR-038). Each ask is one gateway call (10 s timeout),
+// so a run stays bounded after an outage; the rest wait for the next run.
+export const GATEWAY_CHECKS_PER_RUN = 50;
+
+// Moyasar statuses that mean the customer's money is taken or held. Expiry never cancels a ticket on such a payment
+// unless settle() tied it to a local row (B4, ADR-038).
+export const MONEY_TAKEN = Object.freeze(new Set(['paid', 'captured', 'authorized']));

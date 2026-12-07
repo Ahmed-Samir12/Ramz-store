@@ -237,12 +237,18 @@ integrationDescribe('payments (M3) on a real database', () => {
       data: { ticketId: inFlight.id, amountHalalas: 500, gatewayId: randomUUID() },
     });
     const tooOld = await ticket({ createdAt: ago(50) });
-    await prisma.payment.create({
+    const stale = await prisma.payment.create({
       data: { ticketId: tooOld.id, amountHalalas: 500, gatewayId: randomUUID() },
     });
+    // Past the grace Moyasar is asked first (B4, ADR-038); it still shows the payment as initiated.
+    gw.getPayment
+      .mockReset()
+      .mockResolvedValue(paid(stale.id, { id: stale.gatewayId, status: 'initiated' }));
 
     await expireUnpaidTickets();
 
+    expect(gw.getPayment).toHaveBeenCalledTimes(1);
+    expect(gw.getPayment).toHaveBeenCalledWith(stale.gatewayId);
     expect(await statusOf(inFlight.id)).toBe('UNPAID');
     expect(await statusOf(tooOld.id)).toBe('CANCELLED');
   });

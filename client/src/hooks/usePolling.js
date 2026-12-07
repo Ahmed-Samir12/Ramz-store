@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/http.js';
 
 // Loads a GET path now and then every `intervalMs`, KEEPING the last answer while the next one loads.
-//   const { data, error } = usePolling('/admin/availability', 15_000);
+//   const { data, error, reload } = usePolling('/admin/availability', 15_000);   // reload(): fetch again right now
 // - Never two requests at once. Waits while the tab is hidden and refreshes the moment it is visible again.
 // - A failed refresh keeps the old data and sets `error` (the page can say "could not update").
 // - 401 and 403 stop the polling: the session is gone, hammering the server will not bring it back.
 export function usePolling(path, intervalMs) {
   const [state, setState] = useState({ data: undefined, error: undefined });
+  const [reloads, setReloads] = useState(0); // bumping it restarts the loop, which fetches at once
 
   useEffect(() => {
     let stopped = false;
@@ -47,7 +48,7 @@ export function usePolling(path, intervalMs) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [path, intervalMs]);
+  }, [path, intervalMs, reloads]);
 
-  return state;
+  return { ...state, reload: () => setReloads((count) => count + 1) };
 }

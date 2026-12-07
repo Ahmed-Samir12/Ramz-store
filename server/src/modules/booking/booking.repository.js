@@ -132,15 +132,44 @@ export async function countRecentUnpaidByPhone(phone, windowMinutes, db = prisma
   return rows[0].count;
 }
 
+// Tickets the batch cancel must NOT decide alone: UNPAID, past the window AND the payment grace, with a PENDING payment
+// that already has a gateway id (the customer submitted a card). The service asks Moyasar about each of those payments
+// first (B4, ADR-038). One row per payment; the ticket limit keeps a run bounded after an outage.
+export function listTicketsAwaitingGateway({ windowMinutes, graceMinutes, limit }, db = prisma) {
+  return db.$queryRaw`
+    SELECT p.ticket_id AS "ticketId", p.gateway_id AS "gatewayId"
+    FROM payments p
+    WHERE p.status = 'PENDING'::"PaymentStatus"
+      AND p.gateway_id IS NOT NULL
+      AND p.ticket_id IN (
+        SELECT t.id
+        FROM tickets t
+        WHERE t.status = 'UNPAID'::"TicketStatus"
+          AND t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
+          AND EXISTS (
+            SELECT 1 FROM payments q
+            WHERE q.ticket_id = t.id AND q.status = 'PENDING'::"PaymentStatus" AND q.gateway_id IS NOT NULL
+          )
+        ORDER BY t.created_at
+        LIMIT ${limit}::int
+      )
+    ORDER BY p.ticket_id, p.created_at
+  `;
+}
+
 // Cancels UNPAID tickets older than the window, in ONE statement so it is atomic:
 //   1. the tickets become CANCELLED (the status check is repeated by the UPDATE, so a ticket that was just paid is
 //      never cancelled: the payment code uses the same "WHERE status = 'UNPAID'" rule and exactly one of the two wins),
-//   2. their PENDING payments become FAILED (T3.6),
+//   2. their PENDING payments WITHOUT a gateway id become FAILED (T3.6): such a payment never reached Moyasar, so
+//      nothing can have been charged. A payment WITH a gateway id is never failed here: only Moyasar's answer ends it
+//      (settle), so a late success is still found by reconciliation and refunded (B4, ADR-038),
 //   3. one `ticket_expired` event per ticket (actor SYSTEM).
+// A ticket with a PENDING payment that has a gateway id is cancelled only when it is past window + grace AND its id is
+// in `askedTicketIds`: the tickets whose payments Moyasar was asked about in this run and did not report as paid.
 // FOR UPDATE SKIP LOCKED: two app instances running this at once never cancel the same ticket twice and never wait
 // for each other. Returns how many tickets were cancelled.
 export async function cancelExpiredUnpaid(
-  { windowMinutes, batchSize, graceMinutes = 0 },
+  { windowMinutes, batchSize, graceMinutes = 0, askedTicketIds = [] },
   db = prisma,
 ) {
   const rows = await db.$queryRaw`
@@ -153,12 +182,15 @@ export async function cancelExpiredUnpaid(
         WHERE t.status = 'UNPAID'::"TicketStatus"
           AND t.created_at < now() - (${windowMinutes}::int * interval '1 minute')
           AND (
-            t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
-            OR NOT EXISTS (
+            NOT EXISTS (
               SELECT 1 FROM payments p
               WHERE p.ticket_id = t.id
                 AND p.status = 'PENDING'::"PaymentStatus"
                 AND p.gateway_id IS NOT NULL
+            )
+            OR (
+              t.created_at < now() - ((${windowMinutes}::int + ${graceMinutes}::int) * interval '1 minute')
+              AND t.id = ANY(${askedTicketIds}::int[])
             )
           )
         ORDER BY t.created_at
@@ -172,6 +204,7 @@ export async function cancelExpiredUnpaid(
       SET status = 'FAILED'::"PaymentStatus"
       WHERE ticket_id IN (SELECT id FROM expired)
         AND status = 'PENDING'::"PaymentStatus"
+        AND gateway_id IS NULL
       RETURNING id
     ),
     events AS (

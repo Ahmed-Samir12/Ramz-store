@@ -1,0 +1,84 @@
+/* The employee screens (T4.6, T4.7): ticket cards, the countdown and the ticket page. Tokens only; logical properties so
+   it follows RTL. Colour is never the only signal: the countdown also prints the time. */
+.ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+
+.ticket-card h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.ticket-card p {
+  margin: 0;
+}
+
+.ticket-list {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.countdown {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown--warn {
+  color: var(--warning-ink);
+}
+
+.countdown--danger,
+.countdown--expired {
+  color: var(--danger-ink);
+}
+
+.ticket-detail {
+  max-inline-size: 40rem;
+  align-items: flex-start;
+}
+
+.ticket-detail h2,
+.ticket-detail h3,
+.ticket-detail p {
+  margin: 0;
+}
+
+.answers {
+  inline-size: 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.answers__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) 2fr;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+
+.answers__row:last-child {
+  border-block-end: 0;
+}
+
+.answers dt {
+  color: var(--muted);
+}
+
+.answers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notify {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--line);
+}

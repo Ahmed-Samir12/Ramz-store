@@ -11,7 +11,7 @@
      `payment_after_cancel`, `payment_duplicate`). A duplicate charge's payment row is FAILED ("did not pay the
      ticket") because `payments_one_paid_per_ticket` allows one PAID per ticket. **The refund worker (T4.10) must
      decide from Moyasar's status, never from this column.**
-  3. **Expiry grace:** a ticket with a PENDING payment that already has a gateway id gets 15 more minutes.
+  3. **Expiry grace:** a ticket with a PENDING payment that already has a gateway id gets 15 more minutes. (Amended 2026-12-07, ADR-038: after the grace the expiry job asks Moyasar first and never fails such a payment itself.)
   4. **Payment CSP only on `/pay/...`**: `cdn.moyasar.com` (script, style, img, font), `api.moyasar.com` (connect,
      form-action). Links into `/pay` use `reloadDocument`, because a single-page app keeps the CSP of its first load.
   5. **Codes stay out of API URLs** (POST bodies) and are redacted from logged page paths.

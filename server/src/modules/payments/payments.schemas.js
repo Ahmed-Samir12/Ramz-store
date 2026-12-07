@@ -1,9 +1,5 @@
 import { z } from 'zod';
-
-// The exact code the booking answered with (the payment pages use it as is, no loose typing like /track).
-const publicCode = z
-  .string()
-  .regex(/^RZ-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/, { message: 'invalid_ticket_code' });
+import { ticketCode as publicCode } from '../../shared/schemas.js';
 
 // Moyasar ids are UUID-shaped; z.guid accepts any 8-4-4-4-12 hex id.
 const gatewayPaymentId = z.guid();

@@ -15,6 +15,12 @@ export const pgIdParam = z
   .transform(Number)
   .pipe(pgId);
 
+// A ticket code exactly as the booking issues it: RZ- and 8 characters of the generator's alphabet (no 0, 1, I, L, O).
+// Used by the payment pages and the staff ticket pages.
+export const ticketCode = z
+  .string()
+  .regex(/^RZ-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/, { message: 'invalid_ticket_code' });
+
 // A slug that is only being LOOKED UP (public URLs). Same rule as the build guide.
 export const slugParam = z.string().regex(/^[a-z0-9-]{1,60}$/);
 
