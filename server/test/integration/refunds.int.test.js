@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { MAX_ATTEMPTS } from '../../src/modules/refunds/refunds.policy.js';
-import { runRefundWorker } from '../../src/modules/refunds/refunds.service.js';
+import * as refundRepo from '../../src/modules/refunds/refunds.repository.js';
+import { attemptRefund, runRefundWorker } from '../../src/modules/refunds/refunds.service.js';
 import { resetDb } from '../helpers/db.js';
 
 const gw = vi.hoisted(() => {
@@ -344,5 +345,58 @@ integrationDescribe('refund worker (T4.10) on a real database', () => {
 
     expect(gw.getPayment).not.toHaveBeenCalled();
     expect(await refundRow(c.refund.id)).toMatchObject({ status: 'PENDING', attempts: 0 });
+  });
+  // ---- review S6 (ADR-042): a worker that stalled past its lease ---------------------------------------------------
+  describe('a stale attempt (its lease ended and another worker claimed the row)', () => {
+    // Worker A claims, then "stalls": its lease is ended by hand and worker B claims the row (attempts 2).
+    async function staleAndCurrent() {
+      const c = await refundCase();
+      const stale = await refundRepo.claimNext();
+      await makeDue(c.refund.id);
+      const current = await refundRepo.claimNext();
+      expect([stale?.attempts, current?.attempts]).toEqual([1, 2]);
+      return { c, stale, current };
+    }
+
+    it('never asks Moyasar to refund', async () => {
+      const { c, stale } = await staleAndCurrent();
+      gw.getPayment.mockResolvedValue(moyasar(c));
+
+      expect(await attemptRefund(stale)).toBe('skipped');
+      expect(gw.refundPayment).not.toHaveBeenCalled();
+      expect(await refundRow(c.refund.id)).toMatchObject({ status: 'PENDING', attempts: 2 });
+    });
+
+    it('cannot finish the row; the current attempt finishes it once', async () => {
+      const { c, stale, current } = await staleAndCurrent();
+      gw.getPayment.mockResolvedValue(refundedAnswer(c)); // the money already moved
+
+      await attemptRefund(stale);
+      expect(await refundRow(c.refund.id)).toMatchObject({ status: 'PENDING' });
+      expect((await ticketRow(c.ticket.id)).status).toBe('REFUND_PENDING');
+
+      expect(await attemptRefund(current)).toBe('refunded');
+      expect((await refundRow(c.refund.id)).status).toBe('SUCCEEDED');
+      expect(await eventTypes(c.ticket.id)).toEqual(['refunded']);
+      expect(await outbox(c.ticket.id)).toHaveLength(1);
+    });
+
+    it('cannot give up the row or move the current lease', async () => {
+      const { c, stale } = await staleAndCurrent();
+      const leaseBefore = (await refundRow(c.refund.id)).nextAttemptAt;
+
+      gw.getPayment.mockResolvedValue(null); // would give up: GATEWAY_PAYMENT_NOT_FOUND
+      await attemptRefund(stale);
+      gw.getPayment.mockRejectedValue(new gw.GatewayError(503)); // would schedule a retry
+      await attemptRefund(stale);
+
+      expect(await refundRow(c.refund.id)).toMatchObject({
+        status: 'PENDING',
+        attempts: 2,
+        lastErrorCode: null,
+        nextAttemptAt: leaseBefore,
+      });
+      expect((await ticketRow(c.ticket.id)).status).toBe('REFUND_PENDING');
+    });
   });
 });

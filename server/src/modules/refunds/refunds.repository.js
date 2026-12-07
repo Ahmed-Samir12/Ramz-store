@@ -24,7 +24,14 @@ import { LEASE_MINUTES, MAX_ATTEMPTS } from './refunds.policy.js';
  * @property {string} serviceName
  * @property {string} branchName
  */
-/** @typedef {{ id: number, status: string, paymentId: string, amountHalalas: number | null }} LockedRefund */
+/**
+ * @typedef {object} LockedRefund
+ * @property {number} id
+ * @property {string} status
+ * @property {string} paymentId
+ * @property {number | null} amountHalalas
+ * @property {number} attempts the fencing token: only the attempt that holds this number may finish the row
+ */
 /**
  * @typedef {object} FailedRefund
  * @property {number} refundId
@@ -82,11 +89,11 @@ export async function claimNext(db = prisma) {
 // Refunds whose attempts are used up and whose lease has ended: the process died during the last attempt.
 /**
  * @param {Db} [db]
- * @returns {Promise<{ id: number }[]>}
+ * @returns {Promise<{ id: number, attempts: number }[]>}
  */
 export function listExhausted(db = prisma) {
   return db.$queryRaw`
-    SELECT id FROM refunds
+    SELECT id, attempts FROM refunds
     WHERE status = 'PENDING'::"RefundStatus"
       AND attempts >= ${MAX_ATTEMPTS}::int
       AND next_attempt_at <= now()
@@ -166,57 +173,84 @@ export async function lockTicketOfRefund(refundId, db = prisma) {
 export async function lockRefund(refundId, db = prisma) {
   /** @type {LockedRefund[]} */
   const rows = await db.$queryRaw`
-    SELECT id, status, payment_id AS "paymentId", amount_halalas AS "amountHalalas"
+    SELECT id, status, payment_id AS "paymentId", amount_halalas AS "amountHalalas", attempts
     FROM refunds WHERE id = ${refundId} FOR UPDATE
   `;
   return rows[0] ?? null;
 }
 
-// The three ways a PENDING refund leaves PENDING. All are conditional: a row someone else already finished is
-// left alone and the call returns 0.
+// Review S6 (ADR-042): true while THIS attempt still holds the lease: the row is PENDING, nobody claimed it since
+// (`attempts` unchanged) and the lease has not run out. Checked right before Moyasar is asked to refund, so a worker
+// that stalled past its lease does not refund a payment that the next worker is handling (or has already refunded).
+/**
+ * @param {number} refundId
+ * @param {number} attempts the fencing token from the claim
+ * @param {Db} [db]
+ * @returns {Promise<boolean>}
+ */
+export async function holdsLease(refundId, attempts, db = prisma) {
+  /** @type {{ held: boolean }[]} */
+  const rows = await db.$queryRaw`
+    SELECT EXISTS (
+      SELECT 1 FROM refunds
+      WHERE id = ${refundId}
+        AND status = 'PENDING'::"RefundStatus"
+        AND attempts = ${attempts}::int
+        AND next_attempt_at > now()
+    ) AS held
+  `;
+  return rows[0]?.held === true; // EXISTS always returns one row
+}
+
+// The three ways a PENDING refund leaves PENDING. All are conditional and FENCED on `attempts` (review S6, ADR-042,
+// the same rule as the email worker, ADR-040): a row someone else already finished, or that another attempt has
+// claimed since, is left alone and the call returns 0.
 //
 // ADR-034: Moyasar answers a refund with the PAYMENT (no separate refund id), so gateway_refund_id holds the
 // gateway payment id. The database requires a value for SUCCEEDED rows.
 /**
  * @param {number} refundId
+ * @param {number} attempts the fencing token from the claim
  * @param {string} gatewayRefundId
  * @param {Db} [db]
  * @returns {Promise<number>}
  */
-export function markSucceeded(refundId, gatewayRefundId, db = prisma) {
+export function markSucceeded(refundId, attempts, gatewayRefundId, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
     SET status = 'SUCCEEDED'::"RefundStatus", gateway_refund_id = ${gatewayRefundId}, last_error_code = NULL
-    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus" AND attempts = ${attempts}::int
   `;
 }
 
 /**
  * @param {number} refundId
+ * @param {number} attempts the fencing token from the claim
  * @param {string} errorCode
  * @param {Db} [db]
  * @returns {Promise<number>}
  */
-export function markFailed(refundId, errorCode, db = prisma) {
+export function markFailed(refundId, attempts, errorCode, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
     SET status = 'FAILED'::"RefundStatus", last_error_code = ${errorCode}
-    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus" AND attempts = ${attempts}::int
   `;
 }
 
 /**
  * @param {number} refundId
+ * @param {number} attempts the fencing token from the claim
  * @param {string} errorCode
  * @param {number} delayMinutes
  * @param {Db} [db]
  * @returns {Promise<number>}
  */
-export function scheduleRetry(refundId, errorCode, delayMinutes, db = prisma) {
+export function scheduleRetry(refundId, attempts, errorCode, delayMinutes, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
     SET next_attempt_at = now() + (${delayMinutes}::int * interval '1 minute'), last_error_code = ${errorCode}
-    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus"
+    WHERE id = ${refundId} AND status = 'PENDING'::"RefundStatus" AND attempts = ${attempts}::int
   `;
 }
 
