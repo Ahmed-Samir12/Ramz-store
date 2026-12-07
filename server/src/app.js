@@ -12,7 +12,7 @@ import { clientFiles } from './shared/middleware/client-files.js';
 import { csrfProtection } from './shared/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './shared/middleware/error-handler.js';
 import { httpLogger } from './shared/middleware/http-logger.js';
-import { createLimiter } from './shared/middleware/rate-limit.js';
+import { createLimiter, globalLimitKey } from './shared/middleware/rate-limit.js';
 import { requestId } from './shared/middleware/request-id.js';
 import { noStore, securityHeaders } from './shared/middleware/security-headers.js';
 import { SESSION_HOURS, sessionMiddleware } from './shared/middleware/session.js';
@@ -71,13 +71,21 @@ export function createApp({
 
   app.use(express.json({ limit: '20kb' }));
 
-  // 5. Protection: rate limit, then session, then CSRF check (in this order).
-  app.use(createLimiter({ name: 'global', windowMs: 15 * 60 * 1000, limit: 600 }, useRedis));
+  // 5. Protection: session, then rate limit, then CSRF check (in this order).
+  //    The session comes first so the global limit can count a logged-in staff member on their own instead of their
+  //    office IP (review S1, ADR-042). Loading it is cheap for anonymous floods: a request without a validly signed
+  //    session cookie never touches the store.
   app.use(cookieParser());
   const sessionStore = useRedis
     ? new RedisStore({ client: redis, prefix: 'rz:sess:', ttl: SESSION_HOURS * 60 * 60 })
     : new session.MemoryStore();
   app.use(sessionMiddleware(sessionStore));
+  app.use(
+    createLimiter(
+      { name: 'global', windowMs: 15 * 60 * 1000, limit: 600, keyGenerator: globalLimitKey },
+      useRedis,
+    ),
+  );
   app.use(csrfProtection);
 
   // 6. The API. Add each new module's router here. By now the request has passed the rate limit, the
