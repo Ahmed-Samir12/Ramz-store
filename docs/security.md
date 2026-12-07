@@ -32,6 +32,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - Audit log of staff views of client data (M7/M8).
 - Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Still open: monthly package agreements (no rule yet) and backup retention (must match).
 
+- **done** Refund worker finish fenced on the claimed attempt, and the lease re-checked right before each refund request (review S6, ADR-042). Moyasar has no refund idempotency key, so a few milliseconds of double-refund risk remain; Moyasar refuses a second full refund.
+
 - **done** Admin refund actions (T4.10, ADR-035): admin only, CSRF, per-admin rate limit, audit row in the same transaction, no customer data in the list, and no call to Moyasar from the action (the refund worker always fetches first).
 
 - **done** Admin ticket reassignment (T4.8, ADR-037): admin only, CSRF, per-admin rate limit, strict body (no status, no deadline, no branch), one transaction in the global lock order, optimistic owner check, audit row and event in the same transaction, no customer data in the list or the event, one answer for every ineligible target.
