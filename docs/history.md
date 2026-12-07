@@ -254,3 +254,14 @@
 - Tests: policy and templates (unit), 19 worker tests on real Postgres with a provider mock that models Resend's
   idempotency keys, env pairing and sender validation, log redaction. Five mutations (no SKIP LOCKED, per-attempt key,
   no fence, no lease, no circuit stop) each turned tests red. Not verified: real Resend behaviour.
+
+## 2026-12-07 (later): T5.5 Resend adapter, bounce webhook, suppression list (ADR-041)
+
+- Adapter with `fetch` (no SDK), signed webhook `POST /webhooks/resend` (Svix, `node:crypto`), `email_suppressions`
+  (migration `20261207140000_email_suppressions`), the worker skips suppressed addresses, admin endpoints
+  `/admin/email-problems` (masked) and `/admin/tickets/:id/email` (audited). Settings `EMAIL_REPLY_TO`,
+  `RESEND_WEBHOOK_SECRET`.
+- Found while testing: Resend's docs spell the bounce type "Permanent" and "permanent"; compared without case.
+- 44 new tests (adapter, signature incl. Svix's published vector, webhook and admin on real Postgres); five mutations
+  turned tests red. Not verified: real Resend (no account). DNS and sandbox test are a manual checklist in the runbook
+  with no owner yet; T5.5 stays unticked in tasks.md until they are done.

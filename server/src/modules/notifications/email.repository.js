@@ -73,3 +73,67 @@ export function scheduleRetry(id, attempts, delayMinutes, errorCode, db = prisma
     WHERE id = ${id} AND status = 'PENDING'::"EmailStatus" AND attempts = ${attempts}
   `;
 }
+
+// ---- bounces and complaints (T5.5, ADR-041) -------------------------------------------------------------------------
+
+// true when this webhook delivery is new; false when Resend (Svix) already delivered it.
+export async function recordResendEvent(eventId, type, db = prisma) {
+  const rows = await db.$queryRaw`
+    INSERT INTO webhook_events (provider, event_id, type) VALUES ('resend', ${eventId}, ${type})
+    ON CONFLICT (provider, event_id) DO NOTHING
+    RETURNING id
+  `;
+  return rows.length === 1;
+}
+
+export async function findByProviderMessageId(providerMessageId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id, ticket_id AS "ticketId", to_email AS "toEmail"
+    FROM email_outbox WHERE provider_message_id = ${providerMessageId}
+  `;
+  return rows[0] ?? null;
+}
+
+// One row per mailbox (lower-cased). A later event updates the reason and the ticket: the newest problem is shown.
+export function suppress({ email, reason, ticketId, providerMessageId }, db = prisma) {
+  return db.$executeRaw`
+    INSERT INTO email_suppressions (email, reason, ticket_id, provider_message_id)
+    VALUES (lower(${email}), ${reason}, ${ticketId}, ${providerMessageId})
+    ON CONFLICT (email) DO UPDATE
+    SET reason = EXCLUDED.reason,
+        ticket_id = COALESCE(EXCLUDED.ticket_id, email_suppressions.ticket_id),
+        provider_message_id = EXCLUDED.provider_message_id,
+        updated_at = now()
+  `;
+}
+
+export async function isSuppressed(email, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT 1 FROM email_suppressions WHERE email = lower(${email})
+  `;
+  return rows.length === 1;
+}
+
+// The admin "email problems" list. The address leaves this function only masked (product decision 5): the full one
+// needs readSuppressedEmail, which the service audits.
+export function listSuppressions(limit, db = prisma) {
+  return db.$queryRaw`
+    SELECT s.email, s.reason, s.created_at AS "createdAt", s.updated_at AS "updatedAt",
+           t.id AS "ticketId", t.public_code AS "publicCode"
+    FROM email_suppressions s
+    LEFT JOIN tickets t ON t.id = s.ticket_id
+    ORDER BY s.updated_at DESC, s.email
+    LIMIT ${limit}::int
+  `;
+}
+
+// The ticket's address, only when that address is suppressed (an admin has no reason to read the others).
+export async function readSuppressedEmail(ticketId, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT t.id AS "ticketId", t.public_code AS "publicCode", t.customer_email AS email, s.reason
+    FROM tickets t
+    JOIN email_suppressions s ON s.email = lower(t.customer_email)
+    WHERE t.id = ${ticketId}
+  `;
+  return rows[0] ?? null;
+}

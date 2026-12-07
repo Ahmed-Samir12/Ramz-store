@@ -44,3 +44,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [038](0038-expiry-asks-moyasar.md)                       | The expiry job asks Moyasar before ending a payment               | Accepted              |
 | [039](0039-mark-as-notified.md)                          | Mark as notified: one writer, idempotent, admin contact view      | Accepted              |
 | [040](0040-email-outbox-worker.md)                       | Email outbox worker: lease, idempotency key, fenced finish        | Accepted              |
+| [041](0041-resend-adapter-and-bounces.md)                | Resend adapter, signed bounce webhook, suppression list           | Accepted              |

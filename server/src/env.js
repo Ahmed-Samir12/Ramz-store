@@ -52,6 +52,17 @@ const schema = z
         'must be "Name <address>" or an address',
       )
       .optional(),
+    // Optional reply address for customer emails (a mailbox someone reads). A bare address.
+    EMAIL_REPLY_TO: z
+      .string()
+      .max(254)
+      .regex(/^[^\s<>@,]+@[^\s<>@,]+\.[^\s<>@,]+$/, 'must be one email address')
+      .optional(),
+    // Resend webhook signing secret (Svix format, "whsec_" + base64). Without it the bounce webhook answers 401.
+    RESEND_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/]{16,200}={0,2}$/, 'must be the Resend signing secret (whsec_...)')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {

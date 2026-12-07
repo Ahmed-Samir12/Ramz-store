@@ -80,6 +80,8 @@ export async function attemptEmail(claim) {
     throw err;
   }
   if (!validAddress(claim.toEmail)) return fail(claim, 'INVALID_ADDRESS');
+  // T5.5 (ADR-041): a permanent bounce or a complaint on this address. Sending again hurts the domain's reputation.
+  if (await repo.isSuppressed(claim.toEmail)) return fail(claim, 'SUPPRESSED', 'warn');
 
   let sent;
   try {

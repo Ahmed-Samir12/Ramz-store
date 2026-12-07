@@ -50,6 +50,8 @@ export function buildConfig(values) {
       enabled: Boolean(values.RESEND_API_KEY && values.EMAIL_FROM),
       apiKey: values.RESEND_API_KEY ?? null,
       from: values.EMAIL_FROM ?? null,
+      replyTo: values.EMAIL_REPLY_TO ?? null,
+      webhookSecret: values.RESEND_WEBHOOK_SECRET ?? null,
       apiBase: 'https://api.resend.com',
     },
   };

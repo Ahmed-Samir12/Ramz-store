@@ -140,3 +140,42 @@ describe('email settings (T5.4)', () => {
     expect(message).not.toContain('secretvalue');
   });
 });
+
+describe('email settings (T5.5)', () => {
+  it('reads an optional reply address and webhook secret', () => {
+    const secret = 'whsec_' + Buffer.from('a'.repeat(24)).toString('base64');
+    const config = buildConfig(
+      parseEnv({
+        ...goodEnv,
+        EMAIL_REPLY_TO: 'support@ramz.example',
+        RESEND_WEBHOOK_SECRET: secret,
+      }),
+    );
+    expect(config.email).toMatchObject({ replyTo: 'support@ramz.example', webhookSecret: secret });
+    expect(buildConfig(parseEnv(goodEnv)).email).toMatchObject({
+      replyTo: null,
+      webhookSecret: null,
+    });
+  });
+
+  it.each(['a@x.example, b@y.example', 'Ramz <a@x.example>', 'a@x.example\r\nBcc: b@y.example'])(
+    'refuses the reply address %j',
+    (value) => {
+      expect(() => parseEnv({ ...goodEnv, EMAIL_REPLY_TO: value })).toThrow(/EMAIL_REPLY_TO/);
+    },
+  );
+
+  it.each(['whsec_short', 'secret-without-prefix-0123456789', 'whsec_not base64 at all!!'])(
+    'refuses the webhook secret %j, without printing it',
+    (value) => {
+      let message = '';
+      try {
+        parseEnv({ ...goodEnv, RESEND_WEBHOOK_SECRET: value });
+      } catch (err) {
+        message = err.message;
+      }
+      expect(message).toMatch(/RESEND_WEBHOOK_SECRET/);
+      expect(message).not.toContain(value);
+    },
+  );
+});

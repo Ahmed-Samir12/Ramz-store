@@ -71,11 +71,45 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
 - Health: `SELECT status, count(*) FROM email_outbox GROUP BY status;` and the oldest due row:
   `SELECT min(next_attempt_at) FROM email_outbox WHERE status = 'PENDING';`. Watch the log events `email_failed`
   (error) and `email_provider_config` (key or domain refused).
-- A FAILED row is final. Codes: `HTTP_4xx_*` (Resend refused this email), `INVALID_ADDRESS`, `TEMPLATE_*` (a bug:
+- A FAILED row is final. Codes: `HTTP_4xx_*` (Resend refused this email), `INVALID_ADDRESS`, `SUPPRESSED` (the address
+  bounced permanently or complained, ADR-041), `TEMPLATE_*` (a bug:
   report it), `STALE`, `ATTEMPTS_EXHAUSTED`, `IDEMPOTENCY_PAYLOAD_CHANGED`.
 - Resend a FAILED email **only if you are sure it was not delivered** (check the Resend dashboard by the tag
   `outbox_id`). Within 24 h of the first attempt the idempotency key stops a duplicate; after that it does not:
   `UPDATE email_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL WHERE id = <id> AND status = 'FAILED';`
+
+## Email sending setup (manual, ADR-041) — NOT DONE YET
+
+**Owner: TBD (whoever owns the domain's DNS and the Resend account). Status 2026-12-07: no Resend account (decision 6).**
+Customer emails stay unsent until every box is ticked.
+
+1. [ ] Create the Resend account (team owned by the business, not a person). Turn on 2FA.
+2. [ ] Add the sending domain in Resend (a subdomain such as `mail.<domain>` keeps the main domain's reputation apart).
+3. [ ] DNS, exactly as the Resend dashboard shows them for that domain:
+   - [ ] **SPF**: the `TXT` (and `MX` for the bounce subdomain) records Resend lists. If the domain already has an SPF
+         record, merge into ONE record: two SPF records make both invalid.
+   - [ ] **DKIM**: the `TXT` record `resend._domainkey...` with the public key.
+   - [ ] **DMARC**: `_dmarc.<domain>` `TXT` `v=DMARC1; p=none; rua=mailto:<a mailbox someone reads>`. Start with `p=none`,
+         read the reports for two weeks, then move to `p=quarantine`.
+   - [ ] Wait until Resend shows the domain **Verified**.
+4. [ ] API key with **Sending access only**, restricted to that domain. Put it in the server's secret store as
+       `RESEND_API_KEY`; set `EMAIL_FROM` (for example `مكتبة الرمز الرقمية <no-reply@mail.<domain>>`) and, if someone
+       reads replies, `EMAIL_REPLY_TO`. Never commit the key.
+5. [ ] Webhook in Resend: `https://<host>/webhooks/resend`, events `email.bounced` and `email.complained`. Copy its
+       signing secret into `RESEND_WEBHOOK_SECRET`.
+6. [ ] **Sandbox send test** (staging, before production):
+   - Book a test ticket with your own address and with `delivered@resend.dev`: one email each, Arabic, right-to-left,
+     the text part readable. Check `email_outbox`: `SENT` with a `provider_message_id`.
+   - Book with `bounced@resend.dev`: the webhook arrives (log `resend_webhook`), `email_suppressions` gets the address.
+     **Record the real `bounce.type` value** and compare it with ADR-041 (the docs spell it two ways).
+   - Book with `complained@resend.dev`: suppressed as `COMPLAINED`.
+   - Send a webhook with a wrong signature (curl): 401.
+   - Stop the network to Resend for a minute (or use a wrong key): the row retries (`email_retry`), nothing duplicated
+     afterwards.
+7. [ ] Privacy notice line for T8.4: customers get booking, timeout and refund emails that include their name.
+
+Unsuppress an address (only when the customer confirms the mailbox works again):
+`DELETE FROM email_suppressions WHERE email = lower('<address>');` — write who asked and why in the ticket notes.
 
 ## Troubleshooting
 
