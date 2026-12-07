@@ -176,3 +176,46 @@ export async function retryRefund(db, ticketId, actor, data) {
   `;
   return recorded(db, moved, ticketId, 'refund_retried', actor, data);
 }
+
+// Review S3 (ADR-042): removes the customer's personal data from closed tickets created more than `months` ago, at
+// most `limit` tickets per call. NOT a status change: the status, the money and the times stay (accounts, reports). What goes:
+// name, phone, email, the answers (the field labels stay, they are the admin's text), and the idempotency key and
+// fingerprint (the fingerprint is a hash of the phone and answers, guessable for a known phone). One statement: the
+// tickets and their 'customer_data_removed' events are written together, or not at all. SKIP LOCKED: two instances
+// never wait on each other. Returns how many tickets were anonymized.
+export async function anonymizeClosed(db, { months, limit }) {
+  // The batch is picked ONCE, in a MATERIALIZED CTE. `WHERE id IN (SELECT ... LIMIT n FOR UPDATE SKIP LOCKED)` may be
+  // run more than once by the planner, and each run skips the rows the last one locked: more than `limit` rows moved
+  // (caught by retention.int.test.js "bounded batches": 3 rows for a limit of 2). A CTE that locks rows is never inlined
+  // by Postgres, so the CTE is the fix; MATERIALIZED only says it out loud.
+  return db.$executeRaw`
+    WITH batch AS MATERIALIZED (
+      SELECT id FROM tickets
+      WHERE anonymized_at IS NULL
+        AND status IN ('COMPLETED', 'REFUNDED', 'CANCELLED')
+        AND created_at < now() - make_interval(months => ${months}::int)
+      ORDER BY created_at
+      LIMIT ${limit}::int
+      FOR UPDATE SKIP LOCKED
+    ),
+    done AS (
+      UPDATE tickets
+      SET customer_name = '',
+          customer_phone = '',
+          customer_email = '',
+          details = jsonb_build_object(
+            'fields', COALESCE(details -> 'fields', '[]'::jsonb),
+            'values', '{}'::jsonb
+          ),
+          idempotency_key = NULL,
+          request_fingerprint = NULL,
+          anonymized_at = now()
+      WHERE id IN (SELECT id FROM batch)
+        AND anonymized_at IS NULL
+        AND status IN ('COMPLETED', 'REFUNDED', 'CANCELLED')
+      RETURNING id
+    )
+    INSERT INTO ticket_events (ticket_id, type, actor_type, actor_id, data)
+    SELECT id, 'customer_data_removed', 'SYSTEM', NULL, '{}'::jsonb FROM done
+  `;
+}

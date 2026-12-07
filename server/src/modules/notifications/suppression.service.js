@@ -41,6 +41,15 @@ export async function handleResendEvent({ eventId, event }) {
       );
       return 'unknown_message';
     }
+    // Review S3 (ADR-042): the retention job blanks the address of a finished email after 30 days. A complaint that
+    // late has no address to suppress; answering 2xx stops Resend from retrying an event we can never apply.
+    if (!row.toEmail) {
+      logger.info(
+        { event: 'email_event_address_removed', outboxId: row.id, type: event.type },
+        'event for an email whose address was already removed',
+      );
+      return 'address_removed';
+    }
     await repo.suppress(
       {
         email: row.toEmail,

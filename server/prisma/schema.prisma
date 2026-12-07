@@ -192,6 +192,8 @@ model Ticket {
 
   notifiedAt   DateTime? @map("notified_at") @db.Timestamptz(3)
   notifiedById Int?      @map("notified_by_id")
+  // Review S3 (ADR-042): when the retention job removed the customer data. Partial index tickets_retention_idx is in SQL.
+  anonymizedAt DateTime? @map("anonymized_at") @db.Timestamptz(3)
   notifiedBy   Employee? @relation("NotifiedBy", fields: [notifiedById], references: [id], onDelete: Restrict)
 
   monthlyAgreementId String?           @map("monthly_package_agreement_id") @db.Uuid
@@ -285,6 +287,7 @@ model WebhookEvent {
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
 
   @@unique([provider, eventId])
+  @@index([receivedAt])
   @@map("webhook_events")
 }
 

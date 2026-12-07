@@ -11,6 +11,7 @@ import { startAssignmentJob } from './modules/tickets/assignment.job.js';
 import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 import { startRefundJob } from './modules/refunds/refunds.job.js';
 import { startEmailJob } from './modules/notifications/email.job.js';
+import { startRetentionJob } from './modules/retention/retention.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -56,6 +57,7 @@ const stopJobs = [
   startExpiryJob(),
   startAssignmentJob(),
   startTimeoutJob(),
+  startRetentionJob(),
   ...(config.moyasar.enabled ? [startReconcileJob(), startRefundJob()] : []),
   ...(config.email.enabled ? [startEmailJob()] : []),
 ];

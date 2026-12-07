@@ -86,6 +86,28 @@ export async function recordResendEvent(eventId, type, db = prisma) {
   return rows.length === 1;
 }
 
+// Review S3 (ADR-042): blanks the address and the template data (the customer's name, the ticket code) of emails that
+// finished (SENT or FAILED) more than `days` days ago, at most `limit` per call. The row itself stays: kind, status,
+// attempts, provider id and error code are the delivery history. A complaint that arrives after this can no longer
+// suppress the address (suppression.service.js answers 'address_removed'). Returns how many rows were cleared.
+export function clearFinished({ days, limit }, db = prisma) {
+  // MATERIALIZED: the batch is picked once (see tickets.repository.js anonymizeClosed).
+  return db.$executeRaw`
+    WITH batch AS MATERIALIZED (
+      SELECT id FROM email_outbox
+      WHERE status IN ('SENT', 'FAILED')
+        AND to_email <> ''
+        AND created_at < now() - make_interval(days => ${days}::int)
+      ORDER BY created_at
+      LIMIT ${limit}::int
+      FOR UPDATE SKIP LOCKED
+    )
+    UPDATE email_outbox
+    SET to_email = '', template_data = '{}'::jsonb
+    WHERE id IN (SELECT id FROM batch)
+  `;
+}
+
 export async function findByProviderMessageId(providerMessageId, db = prisma) {
   const rows = await db.$queryRaw`
     SELECT id, ticket_id AS "ticketId", to_email AS "toEmail"
