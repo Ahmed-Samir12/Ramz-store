@@ -1,3 +1,8 @@
+// @ts-check
+/** @typedef {import('../../database/types.js').Db} Db */
+/** @typedef {import('../../database/types.js').Actor} Actor */
+/** @typedef {import('../../database/types.js').EventData} EventData */
+
 // The ONLY place that changes tickets.status (ADR-005, ADR-029). test/tickets.guard.test.js fails if any other
 // file does. STEPS is what each function does; test/ticket-state.test.js checks every step against the table.
 export const STEPS = Object.freeze({
@@ -17,8 +22,16 @@ export const STEPS = Object.freeze({
   retryRefund: { from: ['REFUND_FAILED'], to: 'REFUND_PENDING' },
 });
 
+/** @type {Actor} */
 const SYSTEM = Object.freeze({ type: 'SYSTEM', id: null });
 
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {string} type
+ * @param {Actor} actor
+ * @param {EventData} [data]
+ */
 function addEvent(db, ticketId, type, actor, data) {
   return db.$executeRaw`
     INSERT INTO ticket_events (ticket_id, type, actor_type, actor_id, data)
@@ -28,6 +41,15 @@ function addEvent(db, ticketId, type, actor, data) {
 
 // `moved` is the row count of the conditional UPDATE: 1 = this call moved the ticket, 0 = someone else did, or the
 // ticket was not in the expected state. Only a real move writes an event.
+/**
+ * @param {Db} db
+ * @param {number} moved
+ * @param {number} ticketId
+ * @param {string} type
+ * @param {Actor} actor
+ * @param {EventData} [data]
+ * @returns {Promise<boolean>}
+ */
 async function recorded(db, moved, ticketId, type, actor, data) {
   if (moved !== 1) return false;
   await addEvent(db, ticketId, type, actor, data);
@@ -35,6 +57,13 @@ async function recorded(db, moved, ticketId, type, actor, data) {
 }
 
 // UNPAID -> PAID_UNASSIGNED. Database clock: the 24 hours start NOW (ADR-007).
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @param {Actor} [actor]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function markPaid(db, ticketId, data, actor = SYSTEM) {
   const moved = await db.$executeRaw`
     UPDATE tickets
@@ -45,6 +74,13 @@ export async function markPaid(db, ticketId, data, actor = SYSTEM) {
 }
 
 // UNPAID -> CANCELLED (a payment that cannot pay the ticket). The expiry job cancels in batches (see below).
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @param {Actor} [actor]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function cancel(db, ticketId, data, actor = SYSTEM) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.cancel.to}::"TicketStatus"
@@ -54,6 +90,14 @@ export async function cancel(db, ticketId, data, actor = SYSTEM) {
 }
 
 // PAID_UNASSIGNED -> ASSIGNED. The caller (T4.4) already chose the employee under the branch lock.
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {number} employeeId
+ * @param {EventData} [data]
+ * @param {Actor} [actor]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function assign(db, ticketId, employeeId, data, actor = SYSTEM) {
   const moved = await db.$executeRaw`
     UPDATE tickets
@@ -64,6 +108,12 @@ export async function assign(db, ticketId, employeeId, data, actor = SYSTEM) {
 }
 
 // ASSIGNED -> IN_PROGRESS. Only the owner, and only before the deadline.
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {number} employeeId the owner; nobody else may move it
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function start(db, ticketId, employeeId) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.start.to}::"TicketStatus", started_at = now()
@@ -76,6 +126,12 @@ export async function start(db, ticketId, employeeId) {
 }
 
 // IN_PROGRESS -> COMPLETED. Only the owner, and only before the deadline: after it, the sweeper wins (ADR-007).
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {number} employeeId the owner; nobody else may move it
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function complete(db, ticketId, employeeId) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.complete.to}::"TicketStatus", completed_at = now()
@@ -91,6 +147,15 @@ export async function complete(db, ticketId, employeeId) {
 // the admin saw: a second admin acting on a stale screen gets false) and on `due_at > now()`: after the deadline the
 // sweeper owns the ticket. `started_at` is cleared because the new employee has not started. `due_at` is never written.
 // The caller holds the branch lock and the row locks (reassign.service.js); this statement is the last guard.
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {number} fromEmployeeId the owner the admin saw
+ * @param {number} toEmployeeId
+ * @param {Actor} actor
+ * @param {EventData} [data]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function reassign(db, ticketId, fromEmployeeId, toEmployeeId, actor, data) {
   const [a] = STEPS.reassign.from;
   const [b] = STEPS.reassign.keeps;
@@ -107,6 +172,12 @@ export async function reassign(db, ticketId, fromEmployeeId, toEmployeeId, actor
 
 // Any open state -> TIMED_OUT, only when the deadline has passed. `data` carries the employee id and name, or
 // { unassigned: true } (the note the client asked for).
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function markTimedOut(db, ticketId, data) {
   const [a, b, c] = STEPS.markTimedOut.from;
   const moved = await db.$executeRaw`
@@ -118,6 +189,13 @@ export async function markTimedOut(db, ticketId, data) {
   return recorded(db, moved, ticketId, 'timed_out', SYSTEM, data);
 }
 
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @param {Actor} [actor]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function markRefundPending(db, ticketId, data, actor = SYSTEM) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.markRefundPending.to}::"TicketStatus"
@@ -126,6 +204,13 @@ export async function markRefundPending(db, ticketId, data, actor = SYSTEM) {
   return recorded(db, moved, ticketId, 'refund_requested', actor, data);
 }
 
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @param {Actor} [actor]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function markRefunded(db, ticketId, data, actor = SYSTEM) {
   const [a, b] = STEPS.markRefunded.from;
   const moved = await db.$executeRaw`
@@ -135,6 +220,12 @@ export async function markRefunded(db, ticketId, data, actor = SYSTEM) {
   return recorded(db, moved, ticketId, 'refunded', actor, data);
 }
 
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {EventData} [data]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function markRefundFailed(db, ticketId, data) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.markRefundFailed.to}::"TicketStatus"
@@ -151,6 +242,13 @@ export async function markRefundFailed(db, ticketId, data) {
 // message. Only once per ticket: `notified_at IS NULL` makes a second call (a double click, a second tab, a concurrent
 // request) move nothing, and the caller then reads the first notification. `ownerId` limits it to the employee who
 // holds (and therefore completed) the ticket; admins pass null. The event carries no customer data.
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {Actor} actor
+ * @param {{ ownerId?: number | null }} [options] ownerId: only this employee may mark it; null for an admin
+ * @returns {Promise<boolean>} true when this call marked it
+ */
 export async function markNotified(db, ticketId, actor, { ownerId = null } = {}) {
   const moved =
     ownerId === null
@@ -169,6 +267,13 @@ export async function markNotified(db, ticketId, actor, { ownerId = null } = {})
 }
 
 // An admin retries a failed refund (T4.10).
+/**
+ * @param {Db} db
+ * @param {number} ticketId
+ * @param {Actor} actor
+ * @param {EventData} [data]
+ * @returns {Promise<boolean>} true when this call moved the ticket
+ */
 export async function retryRefund(db, ticketId, actor, data) {
   const moved = await db.$executeRaw`
     UPDATE tickets SET status = ${STEPS.retryRefund.to}::"TicketStatus"
@@ -183,6 +288,11 @@ export async function retryRefund(db, ticketId, actor, data) {
 // fingerprint (the fingerprint is a hash of the phone and answers, guessable for a known phone). One statement: the
 // tickets and their 'customer_data_removed' events are written together, or not at all. SKIP LOCKED: two instances
 // never wait on each other. Returns how many tickets were anonymized.
+/**
+ * @param {Db} db
+ * @param {{ months: number, limit: number }} options
+ * @returns {Promise<number>} how many tickets were anonymized
+ */
 export async function anonymizeClosed(db, { months, limit }) {
   // The batch is picked ONCE, in a MATERIALIZED CTE. `WHERE id IN (SELECT ... LIMIT n FOR UPDATE SKIP LOCKED)` may be
   // run more than once by the planner, and each run skips the rows the last one locked: more than `limit` rows moved

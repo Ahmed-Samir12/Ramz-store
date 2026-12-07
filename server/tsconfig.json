@@ -1,0 +1,25 @@
+{
+  // Review Q4 (ADR-042): type-checks the JSDoc of the money and email repositories. Nothing is emitted; the app still
+  // runs the plain .js files. Only files with `// @ts-check` report errors (checkJs is off), so the check grows file by
+  // file. Run with `npm run typecheck` (part of `npm run check`).
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    // rows[0] of a raw query may be undefined (zero rows): make every read of it say what happens then.
+    "noUncheckedIndexedAccess": true,
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "files": [
+    "src/modules/payments/payments.repository.js",
+    "src/modules/refunds/refunds.repository.js",
+    "src/modules/tickets/tickets.repository.js",
+    "src/modules/notifications/email.repository.js",
+    "src/modules/retention/retention.repository.js"
+  ]
+}

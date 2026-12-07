@@ -1,12 +1,66 @@
+// @ts-check
 import { prisma } from '../../database/prisma.js';
 import { LEASE_MINUTES, MAX_ATTEMPTS } from './refunds.policy.js';
+
+/** @typedef {import('../../database/types.js').Db} Db */
+/** @typedef {import('../../database/types.js').Actor} Actor */
+/** @typedef {import('../../database/types.js').EventData} EventData */
+/**
+ * @typedef {object} RefundAttempt
+ * @property {number} id
+ * @property {string} status
+ * @property {number | null} amountHalalas null = an old row without the charged amount: refused by the worker
+ * @property {string} paymentId
+ * @property {string | null} gatewayId
+ * @property {number} ticketId
+ */
+/**
+ * @typedef {object} TicketOfRefund
+ * @property {number} id
+ * @property {string} status
+ * @property {string} publicCode
+ * @property {string} customerName
+ * @property {string} customerEmail
+ * @property {string} serviceName
+ * @property {string} branchName
+ */
+/** @typedef {{ id: number, status: string, paymentId: string, amountHalalas: number | null }} LockedRefund */
+/**
+ * @typedef {object} FailedRefund
+ * @property {number} refundId
+ * @property {number | null} amountHalalas
+ * @property {number} attempts
+ * @property {string | null} lastErrorCode
+ * @property {Date} createdAt
+ * @property {number} ticketId
+ * @property {string} ticketCode
+ * @property {string} ticketStatus
+ * @property {string} serviceName
+ * @property {string} branchName
+ * @property {Date | null} timedOutAt
+ */
+/**
+ * @typedef {object} TimedOutWithoutRefund
+ * @property {number} ticketId
+ * @property {string} ticketCode
+ * @property {string} serviceName
+ * @property {string} branchName
+ * @property {number} priceHalalas
+ * @property {Date | null} timedOutAt
+ * @property {number | null} paidAmountHalalas
+ */
 
 // Reads, locks and writes of the refund worker. This file never changes ticket status: tickets.repository.js does
 // (ADR-029). Lock order, always: ticket -> payment -> refund (the same as settle() and the sweeper).
 
 // Picks ONE due refund and leases it, in one statement. SKIP LOCKED: two workers (or two app instances) never get
 // the same row. attempts is counted NOW, before Moyasar is called, so a crash during the call still counts.
+/**
+ * @param {Db} [db]
+ * @returns {Promise<{ id: number, attempts: number } | null>} attempts is the fencing token of this lease
+ */
 export async function claimNext(db = prisma) {
+  /** @type {{ id: number, attempts: number }[]} */
   const rows = await db.$queryRaw`
     UPDATE refunds
     SET attempts = attempts + 1,
@@ -26,6 +80,10 @@ export async function claimNext(db = prisma) {
 }
 
 // Refunds whose attempts are used up and whose lease has ended: the process died during the last attempt.
+/**
+ * @param {Db} [db]
+ * @returns {Promise<{ id: number }[]>}
+ */
 export function listExhausted(db = prisma) {
   return db.$queryRaw`
     SELECT id FROM refunds
@@ -38,7 +96,13 @@ export function listExhausted(db = prisma) {
 }
 
 // Everything one attempt needs (no locks).
+/**
+ * @param {number} refundId
+ * @param {Db} [db]
+ * @returns {Promise<RefundAttempt | null>}
+ */
 export async function loadForAttempt(refundId, db = prisma) {
+  /** @type {RefundAttempt[]} */
   const rows = await db.$queryRaw`
     SELECT r.id,
            r.status,
@@ -54,7 +118,13 @@ export async function loadForAttempt(refundId, db = prisma) {
 }
 
 // Which ticket does a payment of OURS belong to? Used to check that the Moyasar payment is really this ticket's.
+/**
+ * @param {string} paymentId
+ * @param {Db} [db]
+ * @returns {Promise<number | null>}
+ */
 export async function ticketIdOfPayment(paymentId, db = prisma) {
+  /** @type {{ ticketId: number }[]} */
   const rows = await db.$queryRaw`
     SELECT ticket_id AS "ticketId" FROM payments WHERE id = ${paymentId}::uuid
   `;
@@ -62,7 +132,13 @@ export async function ticketIdOfPayment(paymentId, db = prisma) {
 }
 
 // Locks the ticket of a refund (first in the lock order) and returns what the email and the event need.
+/**
+ * @param {number} refundId
+ * @param {Db} [db]
+ * @returns {Promise<TicketOfRefund | null>}
+ */
 export async function lockTicketOfRefund(refundId, db = prisma) {
+  /** @type {TicketOfRefund[]} */
   const rows = await db.$queryRaw`
     SELECT t.id,
            t.status::text AS status,
@@ -82,7 +158,13 @@ export async function lockTicketOfRefund(refundId, db = prisma) {
 }
 
 // Locks the refund row (last in the lock order). Returns null when it is gone.
+/**
+ * @param {number} refundId
+ * @param {Db} [db]
+ * @returns {Promise<LockedRefund | null>}
+ */
 export async function lockRefund(refundId, db = prisma) {
+  /** @type {LockedRefund[]} */
   const rows = await db.$queryRaw`
     SELECT id, status, payment_id AS "paymentId", amount_halalas AS "amountHalalas"
     FROM refunds WHERE id = ${refundId} FOR UPDATE
@@ -95,6 +177,12 @@ export async function lockRefund(refundId, db = prisma) {
 //
 // ADR-034: Moyasar answers a refund with the PAYMENT (no separate refund id), so gateway_refund_id holds the
 // gateway payment id. The database requires a value for SUCCEEDED rows.
+/**
+ * @param {number} refundId
+ * @param {string} gatewayRefundId
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
 export function markSucceeded(refundId, gatewayRefundId, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
@@ -103,6 +191,12 @@ export function markSucceeded(refundId, gatewayRefundId, db = prisma) {
   `;
 }
 
+/**
+ * @param {number} refundId
+ * @param {string} errorCode
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
 export function markFailed(refundId, errorCode, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
@@ -111,6 +205,13 @@ export function markFailed(refundId, errorCode, db = prisma) {
   `;
 }
 
+/**
+ * @param {number} refundId
+ * @param {string} errorCode
+ * @param {number} delayMinutes
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
 export function scheduleRetry(refundId, errorCode, delayMinutes, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
@@ -120,6 +221,14 @@ export function scheduleRetry(refundId, errorCode, delayMinutes, db = prisma) {
 }
 
 // For refunds whose ticket does not move (a duplicate charge, a payment after cancellation). Ids and amounts only.
+/**
+ * @param {number} ticketId
+ * @param {string} type
+ * @param {EventData} data
+ * @param {Db} [db]
+ * @param {Actor} [actor]
+ * @returns {Promise<number>}
+ */
 export function addEvent(ticketId, type, data, db = prisma, actor = { type: 'SYSTEM', id: null }) {
   return db.$executeRaw`
     INSERT INTO ticket_events (ticket_id, type, actor_type, actor_id, data)
@@ -128,6 +237,12 @@ export function addEvent(ticketId, type, data, db = prisma, actor = { type: 'SYS
 }
 
 // ADR-014: queued in the SAME transaction as the state change. Only what the template needs.
+/**
+ * @param {TicketOfRefund} ticket
+ * @param {number} amountHalalas
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
 export function queueRefundedEmail(ticket, amountHalalas, db = prisma) {
   const data = JSON.stringify({
     customerName: ticket.customerName,
@@ -148,6 +263,11 @@ export function queueRefundedEmail(ticket, amountHalalas, db = prisma) {
 
 // Every refund the worker gave up on, whatever state its ticket is in. A duplicate charge or a late payment is
 // refunded without moving its ticket, so a queue of REFUND_FAILED tickets alone would never show that money.
+/**
+ * @param {number} limit
+ * @param {Db} [db]
+ * @returns {Promise<FailedRefund[]>}
+ */
 export function listFailedRefunds(limit, db = prisma) {
   return db.$queryRaw`
     SELECT r.id AS "refundId",
@@ -173,6 +293,11 @@ export function listFailedRefunds(limit, db = prisma) {
 
 // TIMED_OUT is a stop on the way to REFUND_PENDING that the sweeper passes through in ONE transaction, so a ticket
 // still sitting here has no refund row: it timed out without a PAID payment (ADR-033), or someone edited the data.
+/**
+ * @param {number} limit
+ * @param {Db} [db]
+ * @returns {Promise<TimedOutWithoutRefund[]>}
+ */
 export function listTimedOutWithoutRefund(limit, db = prisma) {
   return db.$queryRaw`
     SELECT t.id AS "ticketId",
@@ -195,7 +320,13 @@ export function listTimedOutWithoutRefund(limit, db = prisma) {
 }
 
 // First in the lock order. Returns null when the ticket does not exist.
+/**
+ * @param {number} ticketId
+ * @param {Db} [db]
+ * @returns {Promise<{ id: number, status: string } | null>}
+ */
 export async function lockTicket(ticketId, db = prisma) {
+  /** @type {{ id: number, status: string }[]} */
   const rows = await db.$queryRaw`
     SELECT id, status::text AS status FROM tickets WHERE id = ${ticketId} FOR UPDATE
   `;
@@ -203,6 +334,11 @@ export async function lockTicket(ticketId, db = prisma) {
 }
 
 // FAILED -> PENDING with a fresh set of attempts. Conditional: a row that is not FAILED is left alone (returns 0).
+/**
+ * @param {number} refundId
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
 export function resetRefund(refundId, db = prisma) {
   return db.$executeRaw`
     UPDATE refunds
