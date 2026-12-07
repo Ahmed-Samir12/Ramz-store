@@ -18,12 +18,17 @@ export function requestAssignment(branchId) {
   const entry = { again: false, promise: null };
   entry.promise = (async () => {
     try {
+      // The catch is INSIDE the loop (review B2, ADR-042): a request that arrived during a pass that then failed has
+      // set `again`, and must still get its pass now, not up to a minute later from the job. Bounded: every extra
+      // pass needs a new request to have arrived during the previous one.
       do {
         entry.again = false;
-        await assignPendingForBranch(branchId);
+        try {
+          await assignPendingForBranch(branchId);
+        } catch (err) {
+          logger.error({ err, branchId }, 'assignment failed; the next trigger or job retries');
+        }
       } while (entry.again);
-    } catch (err) {
-      logger.error({ err, branchId }, 'assignment failed; the next trigger or job retries');
     } finally {
       running.delete(branchId); // no await between the loop check and here, so no request can be lost
     }

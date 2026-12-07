@@ -292,8 +292,19 @@
   defaults; two changes from the approved text are recorded in ADR-042 (the email address is cleared too; hourly
   instead of nightly). Found while testing: `IN (SELECT … LIMIT n FOR UPDATE SKIP LOCKED)` can change more than n rows,
   so batches are picked in a CTE. The same pattern still exists in the unpaid expiry job (`cancelExpiredUnpaid`): it
-  can only exceed its batch size, not cancel a wrong ticket; left for a follow-up.
+  can only exceed its batch size, not cancel a wrong ticket; left for a follow-up (done the same day, see below).
 - **Q4:** `@ts-check` + JSDoc on the payments, refunds, tickets, email and retention repositories; `npm run typecheck`
   is part of `npm run check`; new dev dependency `typescript` 7.0.2. This partly reverses ADR-019 by your choice
   ("Repositories only").
 - Open: `monthly_package_agreements` also hold contact data and have no retention rule yet (product decision).
+
+## 2026-12-07 (low review items, branch `fix/low-review`, ADR-042 addendum)
+
+- **S6:** the refund finish is fenced on the claimed attempt, and the lease is re-checked right before a refund request
+  (log `refund_lease_lost`). Moyasar still has no refund idempotency key; only a few milliseconds of risk remain.
+- **B2:** a request that arrives during a failing assignment pass gets its own pass at once.
+- **Expiry job:** the batch is picked in a CTE, like the retention job. No test reproduces the overshoot for this query.
+- **B3:** shutdown waits for running jobs and assignment before closing the database. Found and fixed while doing it:
+  a synchronously throwing job could have left the new runner stuck.
+- **S8:** payment confirmation no longer waits for ticket assignment.
+- Still open, low: S4 (bidi characters in names), S5 (anonymous session lifetime), S7, S9, B1, Q1–Q3, Q5–Q7.

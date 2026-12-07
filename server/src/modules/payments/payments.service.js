@@ -178,9 +178,11 @@ export async function reconcilePendingPayments() {
 export async function settle(gp, event = null) {
   const after = { assignBranchId: null }; // set inside the transaction, used only after it COMMITS
   const outcome = await runInTransaction((tx) => settleInTx(tx, gp, event, after));
-  // T3.4 step 5. Awaited so tests are deterministic. It never throws, and each pass is bounded by the 5 s lock
-  // timeout. Every path (return page, webhook, reconciliation) goes through settle, so all of them trigger it.
-  if (after.assignBranchId !== null) await requestAssignment(after.assignBranchId);
+  // T3.4 step 5. NOT awaited (review S8, ADR-042): during a burst a pass can wait up to 5 s on the branch lock, and the
+  // webhook and the customer's return page must not wait for it. requestAssignment never rejects, merges requests per
+  // branch, and shutdown waits for it (B3). Every path (return page, webhook, reconciliation) goes through settle, so
+  // all of them trigger it. Tests wait with idle() from assignment.trigger.js.
+  if (after.assignBranchId !== null) void requestAssignment(after.assignBranchId);
   return outcome;
 }
 

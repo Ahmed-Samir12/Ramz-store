@@ -109,3 +109,41 @@ typecheck` is part of `npm run check`. Shared types live in `src/database/types.
   The original `IN (subquery)` form failed the batch test (3 rows for a limit of 2).
 - **Q4:** `npm run typecheck` passes. A misspelled alias (`rows[0].cuont`) and a dropped zero-row guard
   (`rows[0].ticketId`) each fail it.
+
+## Addendum, 2026-12-07: low-severity items (branch `fix/low-review`)
+
+You chose to fix next the five low items that touch money, data or background jobs.
+
+1. **S6: the refund finish is fenced on the claim** (`refunds.repository.js`, `refunds.service.js`).
+   - `markSucceeded`, `markFailed` and `scheduleRetry` require `attempts = <claimed>`, and `finishRefund` checks
+     the locked row's attempts. This is the same rule as the email worker (ADR-040). A worker whose lease ended can no
+     longer close, fail or reschedule a row that another attempt owns.
+   - **Lease check before the refund call.** `holdsLease` is checked right before Moyasar is asked to refund. A worker
+     that stalled past its 5-minute lease (between its fetch and its refund) returns `skipped` and logs
+     `refund_lease_lost`, instead of refunding a payment the next worker owns.
+   - **Remaining risk.** Moyasar has no idempotency key for refunds, so the few milliseconds between that check and
+     the request remain. A second _full_ refund is then refused by Moyasar. This is the same last line as before, now
+     needed only in that tiny window.
+2. **B2: assignment after a failed pass.** The `catch` moved inside the `do/while` of `requestAssignment`. A request
+   that arrived during a pass that then threw used to wait up to a minute for the job; it now gets its pass at once.
+   It stays bounded: each extra pass needs a new request.
+3. **Expiry batch in a CTE.** `cancelExpiredUnpaid` now uses the same form as the retention job, and the UPDATE
+   re-checks `UNPAID` on the locked row. The existing batch test passes before and after. **No test fails on the old
+   form for this query**: whether Postgres re-runs the subquery depends on the plan. The change is made because the
+   overshoot did happen with the same form in the retention job.
+4. **B3: shutdown waits for running jobs.** `stop()` from `jobs/runner.js` now returns a promise for the run in
+   progress (it never rejects). `shutdown` awaits every job and any assignment pass (`idle()`) before
+   `prisma.$disconnect()`, still inside the 10-second limit.
+   - **Found while doing it:** a `run` that throws _synchronously_ could have left the new runner stuck forever. Each
+     run now starts on the next microtask; a test pins this.
+5. **S8: payment confirmation does not wait for assignment.** `settle()` starts assignment without awaiting it, so
+   the webhook and the customer's return page no longer wait through a busy branch lock (up to 5 s per pass). This is
+   safe because `requestAssignment` never rejects, merges per branch, and shutdown waits for it.
+   - **Cost:** tests must wait with `idle()`. The two tests that relied on the old wait now do.
+
+**Tests and mutation checks.** Each change below was made on purpose and turned a test red:
+
+- S6: removing the lease check (1 red), the finish fence (2 red), or the retry fence (1 red).
+- B2: the old trigger (1 red).
+- B3: the old runner (2 red); removing the microtask start (1 red).
+- S8: awaiting assignment again (1 red: `settle` took more than 1 s while the branch lock was held).

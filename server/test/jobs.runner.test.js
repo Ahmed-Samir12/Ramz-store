@@ -59,4 +59,52 @@ describe('job runner', () => {
     expect(run).toHaveBeenCalledTimes(2); // the failure did not stop the timer or lock `running`
     stop();
   });
+
+  it('stop() waits for the run in progress, then resolves (review B3, ADR-042)', async () => {
+    clock = useFakeClock();
+    let finished = false;
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      finished = true;
+    });
+    const stop = startJob({ name: 't', everyMs: 1000, run });
+    await clock.advance(1000); // the run starts
+
+    let stopped = false;
+    const done = stop().then(() => {
+      stopped = true;
+    });
+    await clock.advance(2000);
+    expect(stopped).toBe(false); // still running
+
+    await clock.advance(1000);
+    await done;
+    expect(finished).toBe(true);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('stop() resolves at once when nothing runs, and also after a run that threw', async () => {
+    clock = useFakeClock();
+    const run = vi.fn().mockRejectedValue(new Error('database is down'));
+    const stop = startJob({ name: 't', everyMs: 1000, run });
+    await expect(stop()).resolves.toBeUndefined();
+
+    const stop2 = startJob({ name: 't', everyMs: 1000, run });
+    await clock.advance(1000);
+    await expect(stop2()).resolves.toBeUndefined();
+  });
+
+  it('a job that throws synchronously still runs again at the next tick', async () => {
+    clock = useFakeClock();
+    const run = vi.fn(() => {
+      throw new Error('not async');
+    });
+    const stop = startJob({ name: 't', everyMs: 1000, run });
+
+    await clock.advance(1000);
+    await clock.advance(1000);
+
+    expect(run).toHaveBeenCalledTimes(2);
+    await stop();
+  });
 });

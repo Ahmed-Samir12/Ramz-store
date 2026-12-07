@@ -42,6 +42,28 @@ describe('requestAssignment', () => {
   });
 });
 
+describe('a request that arrives during a pass that fails (review B2, ADR-042)', () => {
+  it('still gets its own pass right away', async () => {
+    let fail;
+    svc.assignPendingForBranch
+      .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+      .mockResolvedValue([]);
+
+    const first = requestAssignment(4);
+    const second = requestAssignment(4); // arrives while pass 1 runs
+    fail(new Error('lock timeout'));
+    await Promise.all([first, second]);
+
+    expect(svc.assignPendingForBranch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failing pass with no new request does not loop', async () => {
+    svc.assignPendingForBranch.mockRejectedValue(new Error('database down'));
+    await requestAssignment(5);
+    expect(svc.assignPendingForBranch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('idle (used by the test database reset)', () => {
   it('resolves at once when nothing runs, and waits for a run that is in flight', async () => {
     await idle();
