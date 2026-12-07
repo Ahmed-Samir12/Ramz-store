@@ -21,3 +21,8 @@ export async function start(req, res) {
 export async function complete(req, res) {
   res.json(await service.completeTicket(req.staff.id, req.validated.params.code));
 }
+
+// POST /api/v1/staff/tickets/:code/notified   (no body: the actor and the time come from the server)
+export async function notified(req, res) {
+  res.json(await service.markMyTicketNotified(req.staff.id, req.validated.params.code));
+}

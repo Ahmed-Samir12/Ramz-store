@@ -3,6 +3,8 @@ import { AppError, NotFoundError } from '../../shared/errors.js';
 import { recordAudit } from '../../shared/audit.js';
 import { buildWhatsAppLink, completedMessage } from '../../shared/whatsapp.js';
 import { setLockTimeout } from '../tickets/assignment.repository.js';
+import { NOTIFY_LATE_MINUTES } from '../tickets/notification.policy.js';
+import { markNotified } from '../tickets/notification.service.js';
 import { requestAssignment } from '../tickets/assignment.trigger.js';
 import * as tickets from '../tickets/tickets.repository.js';
 import { COMPLETED_VISIBLE_HOURS, LIST_LIMIT } from './staff-tickets.policy.js';
@@ -30,7 +32,11 @@ function conflict(code, status) {
 
 export async function listMyTickets(employeeId) {
   const [rows, now] = await Promise.all([
-    repo.listMine(employeeId, { completedHours: COMPLETED_VISIBLE_HOURS, limit: LIST_LIMIT }),
+    repo.listMine(employeeId, {
+      completedHours: COMPLETED_VISIBLE_HOURS,
+      lateMinutes: NOTIFY_LATE_MINUTES,
+      limit: LIST_LIMIT,
+    }),
     repo.dbNow(),
   ]);
   return {
@@ -43,6 +49,8 @@ export async function listMyTickets(employeeId) {
       assignedAt: iso(row.assignedAt),
       startedAt: iso(row.startedAt),
       completedAt: iso(row.completedAt),
+      notifiedAt: iso(row.notifiedAt),
+      notifyLate: row.notifyLate === true,
     })),
   };
 }
@@ -111,6 +119,8 @@ export async function getMyTicket(employeeId, publicCode) {
       assignedAt: iso(row.assignedAt),
       startedAt: iso(row.startedAt),
       completedAt: iso(row.completedAt),
+      notifiedAt: iso(row.notifiedAt),
+      notifiedBy: row.notifiedById ? { id: row.notifiedById, name: row.notifiedByName } : null,
     },
   };
 }
@@ -150,4 +160,16 @@ export async function completeTicket(employeeId, publicCode) {
   const { branchId } = await act(employeeId, publicCode, tickets.complete);
   requestAssignment(branchId);
   return { publicCode, status: 'COMPLETED' };
+}
+
+// COMPLETED, not yet notified -> notified (T5.2, ADR-039). Only the employee who holds the ticket: the code is resolved
+// with the owner filter, and the UPDATE checks the owner again. Idempotent: a second call returns the first answer.
+export async function markMyTicketNotified(employeeId, publicCode) {
+  const mine = await repo.findMine(employeeId, publicCode);
+  if (!mine) throw notFound();
+  return markNotified({
+    ticketId: mine.id,
+    actor: { type: 'EMPLOYEE', id: employeeId },
+    ownerId: employeeId,
+  });
 }

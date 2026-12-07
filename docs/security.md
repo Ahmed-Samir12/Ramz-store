@@ -12,6 +12,9 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - **done** Small request body limits (20 KB) and typed validation with Zod; validation errors never echo submitted values.
 - **done** One error handler: stack traces and internal messages go to logs, never to clients. Every response carries a request id.
 - **done** Logs redact cookies, authorization headers, phone numbers, emails, ID numbers, tokens and secrets. Query strings are not logged.
+- **done** Customer emails (T5.4, ADR-040): rendered only from the outbox row, every typed value validated, stripped of control and bidi characters and HTML-escaped; the subject is fixed text plus a pattern-checked code (no header injection); the recipient is re-validated before sending; logs carry ids and codes only (`toEmail`, `templateData`, `apiKey` redacted). The provider key lives only in `RESEND_API_KEY` (sending access only).
+- **done** Resend webhook (T5.5, ADR-041): Svix HMAC signature over the raw body, verified with `node:crypto` and a constant-time compare, 5-minute timestamp window, `svix-id` dedupe in the same transaction, 401 without a configured secret. The suppressed address comes from our outbox row, never from the payload. Admins see suppressed addresses masked; the full address only for a suppressed ticket, audited (`ticket.email_viewed`).
+- **done** Booking email (T5.6): RFC-reasonable validation with length limits, lower-cased; no enumeration (booking never reads the suppression list and answers the same for every address; a test pins the readers of that table).
 - **done** React escapes output by default; ESLint forbids `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `localStorage` and `sessionStorage` in the client (shared office computers).
 - **done** The client gets its CSRF token from `GET /api/csrf`, keeps it in memory and sends it in `X-CSRF-Token`; one automatic retry on `CSRF_INVALID`.
 - **done** The API answers only JSON; unknown `/api` paths and missing files never return the HTML page.
@@ -31,6 +34,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - **done** Admin refund actions (T4.10, ADR-035): admin only, CSRF, per-admin rate limit, audit row in the same transaction, no customer data in the list, and no call to Moyasar from the action (the refund worker always fetches first).
 
 - **done** Admin ticket reassignment (T4.8, ADR-037): admin only, CSRF, per-admin rate limit, strict body (no status, no deadline, no branch), one transaction in the global lock order, optimistic owner check, audit row and event in the same transaction, no customer data in the list or the event, one answer for every ineligible target.
+
+- **done** Mark as notified (T5.2, ADR-039): employee route filtered on the owner in SQL, admin route audited, CSRF, per-staff limits, idempotent, event without customer data. Admins may view the phone of a COMPLETED ticket only, and each view writes `ticket.contact_viewed`.
 
 ## Threat list (short)
 

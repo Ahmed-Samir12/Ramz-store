@@ -82,3 +82,14 @@
   padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--line);
 }
+
+/* T5.3: a completed ticket whose customer was not notified for 30 minutes. Colour is never the only signal: the
+   item also says "متأخر" in text. */
+.ticket-list__late {
+  border-inline-start: 4px solid var(--danger);
+  padding-inline-start: 0.5rem;
+}
+
+.late-tag {
+  color: var(--danger-ink);
+}

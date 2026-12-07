@@ -225,3 +225,56 @@
 - Added a guard: money Moyasar took that settle() cannot match (outcome `unknown`) keeps the ticket and logs `expiry_paid_payment_unmatched`, instead of cancelling with no refund row.
 - 10 regression tests, 6 of which failed against the old code (checked by running them against HEAD's booking module). The unmatched-money test goes red when the guard is disabled. The M3 grace test in `payments.int.test.js` relied on expiry not calling the gateway and inherited a mock from an earlier test; it now sets Moyasar's answer explicitly.
 - `npm run check`: lint clean, 875 tests passed.
+
+## 2026-12-07 (later): M5 plan and T5.1
+
+- `docs/plans/m5-notifications-plan.md`: M5 state checked against the code, the email worker design (at-least-once with Resend idempotency keys), threat model, and the product owner's eight decisions (section 8). Baseline before M5: 875 server tests, 229 client tests, all green.
+- T5.1 finished: the WhatsApp link builder normalizes every Saudi mobile spelling itself and strips control and bidi characters from the message (ADR-036 update). Message content unchanged by decision: name, service, code, branch.
+
+## 2026-12-07 (later): T5.2 mark as notified (ADR-039)
+
+- `tickets.markNotified` (single writer, not a status step), `tickets/notification.{repository,service}.js`, employee and admin routes, admin contact view (product decision 2: admins see the phone of a completed ticket, audited). Client: separate confirm button and "notified by" line on the employee ticket page; the admin buttons come with the T5.3 report page.
+- Found while testing: removing the `COMPLETED` condition from the UPDATE left the HTTP tests green, because the service re-checks the status and the 409 rolls the write back. The SQL guards are therefore tested on the repository directly; removing any of the three conditions (status, owner, not yet notified) turns them red.
+
+## 2026-12-07 (later): T5.3 reminders and the notification-delay report
+
+- Employee dashboard: un-notified completed tickets stay until notified (before: gone after 24 hours), oldest first, "متأخر" after 30 minutes (product decision 8). Admin report and page `/admin/notifications` (average, p90, max, outstanding).
+- Migration `20261207120000_notification_reminders`: partial index `tickets_unnotified_idx`. Chosen from EXPLAIN on 50 000 seeded tickets (12 ms full scan -> 0.5 ms); the statistics query and the employee list were measured and left without a new index. Evidence: `docs/plans/m5-t5.3-explain.md`.
+- An existing test expected a 30-hour-old completed ticket to disappear from the list; it now uses a notified one (the un-notified case is the new reminder test).
+
+## 2026-12-07 (later): T5.4 email outbox worker (ADR-040)
+
+- `modules/notifications/`: policy (numbers, backoff, error classes), templates (Arabic RTL, HTML + text, escaped,
+  from `template_data` only), provider contract (stub until T5.5), repository (claim with SKIP LOCKED + lease, fenced
+  finish), service and job. Registered in `server.js` only when `RESEND_API_KEY` and `EMAIL_FROM` are set.
+- Migration `20261207130000_email_outbox_delivery`: `provider_message_id` (unique) and two CHECKs (closes the
+  plan's finding that `email_outbox` had none).
+- `shared/text.js`: `cleanText` moved out of `whatsapp.js` (re-exported there) so emails and WhatsApp clean text the
+  same way.
+- Tests: policy and templates (unit), 19 worker tests on real Postgres with a provider mock that models Resend's
+  idempotency keys, env pairing and sender validation, log redaction. Five mutations (no SKIP LOCKED, per-attempt key,
+  no fence, no lease, no circuit stop) each turned tests red. Not verified: real Resend behaviour.
+
+## 2026-12-07 (later): T5.5 Resend adapter, bounce webhook, suppression list (ADR-041)
+
+- Adapter with `fetch` (no SDK), signed webhook `POST /webhooks/resend` (Svix, `node:crypto`), `email_suppressions`
+  (migration `20261207140000_email_suppressions`), the worker skips suppressed addresses, admin endpoints
+  `/admin/email-problems` (masked) and `/admin/tickets/:id/email` (audited). Settings `EMAIL_REPLY_TO`,
+  `RESEND_WEBHOOK_SECRET`.
+- Found while testing: Resend's docs spell the bounce type "Permanent" and "permanent"; compared without case.
+- 44 new tests (adapter, signature incl. Svix's published vector, webhook and admin on real Postgres); five mutations
+  turned tests red. Not verified: real Resend (no account). DNS and sandbox test are a manual checklist in the runbook
+  with no owner yet; T5.5 stays unticked in tasks.md until they are done.
+
+## 2026-12-07 (later): T5.6 booking email and the bounced flag (ADR-041 update)
+
+- Email schema: added the 64/63 RFC lengths; 25 edge cases tested (spaces, case, CR/LF, quoted, IP literal, Arabic and
+  punycode domains refused as a known limit). A refinement crash on `""` was caught by those tests before commit.
+- Admin open-tickets list shows "البريد مرتجع" / "شكوى رسائل مزعجة"; notifications page lists email problems (masked,
+  audited reveal).
+
+## 2026-12-07 (later): email dev scripts
+
+- `npm run email:preview | email:send-test | email:webhook-test` (server). The send test uses Resend's sandbox sender,
+  so emails can be tried before a domain exists. Three tests cover the new repository helpers, including "never
+  re-send a real ticket's email".

@@ -21,3 +21,7 @@
   - The phone in a completed ticket is a stored, normalized value. A malformed stored phone shows "invalid number" instead of a link.
   - The presence router mounted just before this one carries its own copy of the guards for every `/api/v1/staff/*` path and would hide a missing guard here. The integration test replaces it with an empty router (proven by removing `requireEmployee`).
 - **Revisit when:** T5.2 and T5.3 are built (notified marker and reminders replace the 24-hour list), the admin routers and presence router are consolidated, or a push channel replaces polling.
+
+- **Update (2026-12-07, T5.1):** `buildWhatsAppLink` now accepts every spelling `shared/phone.js` accepts and normalizes it itself (input over 32 characters is refused), instead of trusting that the stored value is already `9665xxxxxxxx`. Every message part loses control characters (replaced by a space) and bidi controls (`U+061C`, `U+200E/F`, `U+202A-202E`, `U+2066-2069`), so a name or branch cannot fake a new line or flip the reading direction. The content stays name, service, code and branch: the M5 brief asked for code and branch only, and the product owner kept the current content (`plans/m5-notifications-plan.md`, decision 1).
+
+- **Update (2026-12-07, T5.3):** decision 9's "completed in the last 24 hours" now applies only to tickets whose customer was notified. A completed ticket that was not notified stays on the dashboard until it is (ADR-039 update).

@@ -57,6 +57,92 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
 - **Codes that need a person, not a retry:** `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_CURRENCY_NOT_SAR`, `GATEWAY_STATUS_*`, `GATEWAY_PAYMENT_MISMATCH`, `AMOUNT_MISSING`, `NO_GATEWAY_ID`.
 - **The queue:** admin page `/admin/refunds` (API `GET /admin/refunds`). It lists every FAILED refund (whatever its ticket state) with the reason code, and timed-out tickets that have no refund row. **Retry** puts the refund back in front of the worker (attempts reset to 0); it is safe even if you already refunded in the Moyasar dashboard, because the worker fetches the payment first and records the refund as done. For `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_PAYMENT_MISMATCH` and the other "needs a person" codes, look at the payment in the dashboard first. A timed-out ticket with no PAID payment cannot be queued: find the money in Moyasar by hand.
 
+## Customer notification (WhatsApp, ADR-012, ADR-039)
+
+- **Normal:** after Complete, the employee opens the WhatsApp button, sends the prepared message from their phone, then presses "تم إبلاغ العميل" and confirms. The system sends nothing itself.
+- **Watch:** `/admin/notifications` shows how long customers wait and every completed ticket whose customer was not told (red and "متأخر" after 30 minutes). An admin can open the contact (each view is audited as `ticket.contact_viewed`) and mark the ticket after sending the message.
+- **Index:** `tickets_unnotified_idx` only holds outstanding tickets. If the report slows down, check `EXPLAIN` of the queries in `tickets/notification.repository.js` (see `docs/plans/m5-t5.3-explain.md`).
+
+## Customer emails (ADR-040)
+
+- The job `email-worker` runs every 30 s only when `RESEND_API_KEY` and `EMAIL_FROM` are set; otherwise the server
+  logs a warning at startup and emails wait in `email_outbox` (booking confirmations older than 24 h are then dropped as
+  `STALE` when the worker starts).
+- Health: `SELECT status, count(*) FROM email_outbox GROUP BY status;` and the oldest due row:
+  `SELECT min(next_attempt_at) FROM email_outbox WHERE status = 'PENDING';`. Watch the log events `email_failed`
+  (error) and `email_provider_config` (key or domain refused).
+- A FAILED row is final. Codes: `HTTP_4xx_*` (Resend refused this email), `INVALID_ADDRESS`, `SUPPRESSED` (the address
+  bounced permanently or complained, ADR-041), `TEMPLATE_*` (a bug:
+  report it), `STALE`, `ATTEMPTS_EXHAUSTED`, `IDEMPOTENCY_PAYLOAD_CHANGED`.
+- Resend a FAILED email **only if you are sure it was not delivered** (check the Resend dashboard by the tag
+  `outbox_id`). Within 24 h of the first attempt the idempotency key stops a duplicate; after that it does not:
+  `UPDATE email_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL WHERE id = <id> AND status = 'FAILED';`
+
+## Trying the emails before you own a domain (ADR-041)
+
+Three levels, cheapest first. None of them sends to a customer.
+
+1. **See them, no account:** `npm run email:preview -w server`, then open `server/email-preview/*.html` in a browser
+   (`.txt` files hold the plain-text part). The sample name contains HTML on purpose: it must show as text.
+2. **Really send, Resend account but no domain.** Resend's sandbox sender works without DNS. It only delivers to the
+   address you signed up with, plus its test inboxes.
+   - Sign up at resend.com, then API Keys -> Create, permission **Sending access**.
+   - In `server/.env`: `RESEND_API_KEY=re_...` and `EMAIL_FROM=Ramz Test <onboarding@resend.dev>`. Restart nothing:
+     the script reads `.env` itself.
+   - `npm run email:send-test -w server -- --to <your Resend signup address>`. Also try
+     `--kind TICKET_TIMED_OUT` and `--kind TICKET_REFUNDED`.
+   - Test inboxes: `--to delivered@resend.dev`, `--to bounced@resend.dev`, `--to complained@resend.dev`. They show in
+     the Resend dashboard (Emails) with their outcome.
+   - Prove there is no duplicate: `npm run email:send-test -w server -- --again <outboxId>`. It reuses the same
+     idempotency key, so the dashboard must still show ONE email. This is the check ADR-040 relies on.
+   - The script prints the outbox row: `SENT` with a `providerMessageId`, or the error code (for example
+     `HTTP_403_...` means a wrong key or a `from` that is not `onboarding@resend.dev`).
+3. **Bounces and complaints, no public URL:** set `RESEND_WEBHOOK_SECRET` to any value you generate (the command is in
+   `server/scripts/resend-webhook-test.js`), start the server (`npm run dev`), then
+   `npm run email:webhook-test -w server -- --outbox <id of a SENT row> --type bounced` (or `complained`,
+   `transient`). Check the admin page "إبلاغ العملاء" -> "عناوين بريد لا نرسل إليها".
+   - **The real Resend webhook** needs a public HTTPS URL. Use a tunnel such as `cloudflared tunnel --url
+http://localhost:3000` (or ngrok). Add `https://<tunnel>/webhooks/resend` in Resend -> Webhooks with
+     `email.bounced` and `email.complained`, put **that webhook's** signing secret in `RESEND_WEBHOOK_SECRET`, restart,
+     then send to `bounced@resend.dev`. Write down the real `bounce.type` value it sends.
+
+Limits of this sandbox: emails come from `resend.dev`, not our name. Deliverability (spam folder, DMARC) can only be
+judged after the real domain is verified (next section). The send-test and webhook-test scripts refuse to run in
+production. `--again` only works on rows the script created (no ticket).
+
+## Email sending setup (manual, ADR-041) — NOT DONE YET
+
+**Owner: TBD (whoever owns the domain's DNS and the Resend account). Status 2026-12-07: no Resend account (decision 6).**
+Customer emails stay unsent until every box is ticked.
+
+1. [ ] Create the Resend account (team owned by the business, not a person). Turn on 2FA.
+2. [ ] Add the sending domain in Resend (a subdomain such as `mail.<domain>` keeps the main domain's reputation apart).
+3. [ ] DNS, exactly as the Resend dashboard shows them for that domain:
+   - [ ] **SPF**: the `TXT` (and `MX` for the bounce subdomain) records Resend lists. If the domain already has an SPF
+         record, merge into ONE record: two SPF records make both invalid.
+   - [ ] **DKIM**: the `TXT` record `resend._domainkey...` with the public key.
+   - [ ] **DMARC**: `_dmarc.<domain>` `TXT` `v=DMARC1; p=none; rua=mailto:<a mailbox someone reads>`. Start with `p=none`,
+         read the reports for two weeks, then move to `p=quarantine`.
+   - [ ] Wait until Resend shows the domain **Verified**.
+4. [ ] API key with **Sending access only**, restricted to that domain. Put it in the server's secret store as
+       `RESEND_API_KEY`; set `EMAIL_FROM` (for example `مكتبة الرمز الرقمية <no-reply@mail.<domain>>`) and, if someone
+       reads replies, `EMAIL_REPLY_TO`. Never commit the key.
+5. [ ] Webhook in Resend: `https://<host>/webhooks/resend`, events `email.bounced` and `email.complained`. Copy its
+       signing secret into `RESEND_WEBHOOK_SECRET`.
+6. [ ] **Sandbox send test** (staging, before production):
+   - Book a test ticket with your own address and with `delivered@resend.dev`: one email each, Arabic, right-to-left,
+     the text part readable. Check `email_outbox`: `SENT` with a `provider_message_id`.
+   - Book with `bounced@resend.dev`: the webhook arrives (log `resend_webhook`), `email_suppressions` gets the address.
+     **Record the real `bounce.type` value** and compare it with ADR-041 (the docs spell it two ways).
+   - Book with `complained@resend.dev`: suppressed as `COMPLAINED`.
+   - Send a webhook with a wrong signature (curl): 401.
+   - Stop the network to Resend for a minute (or use a wrong key): the row retries (`email_retry`), nothing duplicated
+     afterwards.
+7. [ ] Privacy notice line for T8.4: customers get booking, timeout and refund emails that include their name.
+
+Unsuppress an address (only when the customer confirms the mailbox works again):
+`DELETE FROM email_suppressions WHERE email = lower('<address>');` — write who asked and why in the ticket notes.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.

@@ -29,15 +29,18 @@ function TicketCard({ ticket, serverNow }) {
   );
 }
 
-// The employee's dashboard (T4.6): the status card, the open tickets with a countdown, and the ones completed in the
-// last day (so the customer can still be notified, ADR-012). The list is read-only: every action is on the ticket page.
+// The employee's dashboard (T4.6, T5.3): the status card, the open tickets with a countdown, the completed tickets whose
+// customer was not notified yet (oldest first, red after 30 minutes: the server decides `notifyLate`), and the ones
+// notified in the last day. The list is read-only: every action is on the ticket page.
 export function StaffHome() {
   usePageTitle('لوحتي');
   const { presence, error, busy, setPref } = useOutletContext();
   const { data, error: listError } = usePolling('/staff/tickets', POLL_MS);
 
   const open = data?.tickets.filter((ticket) => isOpen(ticket.status)) ?? [];
-  const completed = data?.tickets.filter((ticket) => ticket.status === 'COMPLETED') ?? [];
+  const done = data?.tickets.filter((ticket) => ticket.status === 'COMPLETED') ?? [];
+  const waiting = done.filter((ticket) => !ticket.notifiedAt); // the server sends them oldest first
+  const notified = done.filter((ticket) => ticket.notifiedAt);
 
   return (
     <>
@@ -68,20 +71,43 @@ export function StaffHome() {
         </div>
       </section>
 
-      {completed.length > 0 && (
+      {waiting.length > 0 && (
+        <section aria-labelledby="waiting-title" className="notify-reminders">
+          <h2 id="waiting-title" className="section-title">
+            بانتظار إبلاغ العميل ({waiting.length})
+          </h2>
+          <p className="muted">افتح الطلب وأبلغ العميل عبر واتساب، ثم أكّد الإبلاغ.</p>
+          <ul className="ticket-list">
+            {waiting.map((ticket) => (
+              <li
+                key={ticket.publicCode}
+                className={ticket.notifyLate ? 'ticket-list__late' : undefined}
+              >
+                <Link to={`/staff/tickets/${ticket.publicCode}`}>{ticket.publicCode}</Link>
+                {' · '}
+                {ticket.serviceName}
+                {' · '}
+                <span className="muted">اكتمل {formatDateTime(ticket.completedAt)}</span>
+                {ticket.notifyLate && <strong className="late-tag"> متأخر</strong>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {notified.length > 0 && (
         <section aria-labelledby="done-title">
           <h2 id="done-title" className="section-title">
-            اكتملت خلال آخر 24 ساعة
+            أُبلغ العميل خلال آخر 24 ساعة
           </h2>
-          <p className="muted">افتح الطلب لإبلاغ العميل عبر واتساب.</p>
           <ul className="ticket-list">
-            {completed.map((ticket) => (
+            {notified.map((ticket) => (
               <li key={ticket.publicCode}>
                 <Link to={`/staff/tickets/${ticket.publicCode}`}>{ticket.publicCode}</Link>
                 {' · '}
                 {ticket.serviceName}
                 {' · '}
-                <span className="muted">{formatDateTime(ticket.completedAt)}</span>
+                <span className="muted">أُبلغ {formatDateTime(ticket.notifiedAt)}</span>
               </li>
             ))}
           </ul>

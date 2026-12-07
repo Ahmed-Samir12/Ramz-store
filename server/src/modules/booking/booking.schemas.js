@@ -3,18 +3,29 @@ import { MAX_FIELDS, formSchema as storedFormSchema } from '../../shared/form-sc
 import { ValidationError } from '../../shared/errors.js';
 import { plainText, pgId, slugParam } from '../../shared/schemas.js';
 
+// The customer's email (T5.6, ADR-041). zod's pattern (HTML5-like: no quoted local parts, no IP literals, no spaces or
+// line breaks, ASCII only) plus the RFC 5321 lengths it does not check: 254 in total, 64 before the @, 63 per domain
+// label. Lower-cased so one mailbox is one value (suppression list, ADR-041). Internationalised domains (.السعودية,
+// punycode xn--) are refused by zod's pattern: a known limit, recorded in ADR-041.
+export const bookingEmail = z
+  .string()
+  .trim()
+  .max(254)
+  .pipe(z.email())
+  .refine((value) => value.indexOf('@') <= 64, { message: 'local_part_too_long' })
+  // zod runs these even after the email check failed: they must not assume an "@".
+  .refine((value) => (value.split('@')[1] ?? '').split('.').every((label) => label.length <= 63), {
+    message: 'domain_label_too_long',
+  })
+  .transform((value) => value.toLowerCase());
+
 export const createBookingBody = z
   .object({
     serviceSlug: slugParam,
     branchId: pgId,
     fullName: plainText(2, 80),
     phone: z.string().trim().min(1).max(32),
-    email: z
-      .string()
-      .trim()
-      .max(254)
-      .pipe(z.email())
-      .transform((value) => value.toLowerCase()),
+    email: bookingEmail,
     details: z
       .record(z.string(), z.unknown())
       .refine((details) => Object.keys(details).length <= MAX_FIELDS, {

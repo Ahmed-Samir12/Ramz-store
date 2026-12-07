@@ -10,6 +10,7 @@ import { startReconcileJob } from './modules/payments/reconcile.job.js';
 import { startAssignmentJob } from './modules/tickets/assignment.job.js';
 import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 import { startRefundJob } from './modules/refunds/refunds.job.js';
+import { startEmailJob } from './modules/notifications/email.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -36,11 +37,18 @@ if (config.isProduction && !config.moyasar.enabled) {
   logger.warn('Moyasar keys are not set: customers cannot pay.');
 }
 
+if (!config.email.enabled) {
+  logger.warn(
+    'RESEND_API_KEY / EMAIL_FROM are not set: customer emails wait in the outbox, unsent.',
+  );
+}
+
 const stopJobs = [
   startExpiryJob(),
   startAssignmentJob(),
   startTimeoutJob(),
   ...(config.moyasar.enabled ? [startReconcileJob(), startRefundJob()] : []),
+  ...(config.email.enabled ? [startEmailJob()] : []),
 ];
 
 server.headersTimeout = 15_000; // protects against very slow clients

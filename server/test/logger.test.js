@@ -17,6 +17,9 @@ describe('logger', () => {
         customer: { email: 'client@example.com', national_id: '1234567890' },
         req: { headers: { cookie: 'rz.sid=abc', authorization: 'Bearer secret' } },
         payment: { secret_token: 'whsec_123' },
+        toEmail: 'outbox@example.com',
+        claim: { toEmail: 'claim@example.com', templateData: { customerName: 'سارة' } },
+        settings: { apiKey: 're_live_key' },
       },
       'test',
     );
@@ -28,6 +31,10 @@ describe('logger', () => {
       'rz.sid=abc',
       'Bearer secret',
       'whsec_123',
+      'outbox@example.com',
+      'claim@example.com',
+      'سارة',
+      're_live_key',
     ]) {
       expect(text).not.toContain(value);
     }

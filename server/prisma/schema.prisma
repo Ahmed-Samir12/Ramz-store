@@ -213,6 +213,8 @@ model Ticket {
   events      TicketEvent[]
   emailOutbox EmailOutbox[]
 
+  emailSuppressions EmailSuppression[]
+
   @@index([status, dueAt])
   @@index([employeeId, status])
   @@index([branchId, status])
@@ -226,11 +228,11 @@ model Payment {
   ticketId Int    @map("ticket_id")
   ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
 
-  gatewayId     String?       @unique @map("gateway_id")
+  gatewayId       String?       @unique @map("gateway_id")
   gatewayIntentId String?       @unique @map("gateway_intent_id")
-  amountHalalas Int           @map("amount_halalas")
-  currency      String        @default("SAR")
-  status        PaymentStatus @default(PENDING)
+  amountHalalas   Int           @map("amount_halalas")
+  currency        String        @default("SAR")
+  status          PaymentStatus @default(PENDING)
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   paidAt    DateTime? @map("paid_at") @db.Timestamptz(3)
@@ -244,9 +246,9 @@ model Payment {
 model Refund {
   id Int @id @default(autoincrement())
 
-  paymentId String  @unique @map("payment_id") @db.Uuid
-  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  amountHalalas Int? @map("amount_halalas")
+  paymentId     String  @unique @map("payment_id") @db.Uuid
+  payment       Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountHalalas Int?    @map("amount_halalas")
 
   status          RefundStatus @default(PENDING)
   gatewayRefundId String?      @map("gateway_refund_id")
@@ -287,22 +289,38 @@ model WebhookEvent {
 }
 
 model EmailOutbox {
-  id            Int         @id @default(autoincrement())
-  kind          EmailKind
-  toEmail       String      @map("to_email")
-  ticketId      Int?        @map("ticket_id")
-  ticket        Ticket?     @relation(fields: [ticketId], references: [id], onDelete: Restrict)
-  templateData  Json        @map("template_data")
-  status        EmailStatus @default(PENDING)
-  attempts      Int         @default(0)
-  nextAttemptAt DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
-  sentAt        DateTime?   @map("sent_at") @db.Timestamptz(3)
-  lastErrorCode String?     @map("last_error_code")
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                Int         @id @default(autoincrement())
+  kind              EmailKind
+  toEmail           String      @map("to_email")
+  ticketId          Int?        @map("ticket_id")
+  ticket            Ticket?     @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  templateData      Json        @map("template_data")
+  status            EmailStatus @default(PENDING)
+  attempts          Int         @default(0)
+  nextAttemptAt     DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt            DateTime?   @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode     String?     @map("last_error_code")
+  // T5.4: the provider's id of the sent email (Resend), used by the bounce webhook (T5.5).
+  providerMessageId String?     @unique @map("provider_message_id")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([ticketId, kind])
   @@index([status, nextAttemptAt])
   @@map("email_outbox")
+}
+
+// T5.5 (ADR-041): addresses that bounced permanently or complained. Lower-cased; never emailed again.
+model EmailSuppression {
+  email             String   @id
+  reason            String // BOUNCED | COMPLAINED (CHECK in the migration)
+  ticketId          Int?     @map("ticket_id")
+  ticket            Ticket?  @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  providerMessageId String?  @map("provider_message_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("email_suppressions")
 }
 
 model MonthlyAgreement {
