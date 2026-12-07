@@ -65,3 +65,20 @@
 - **Flag:** the admin open-tickets list carries `emailProblem` (BOUNCED / COMPLAINED / null, never the address) and the
   page shows it in words; the notifications page lists the problems (masked) with an audited "show" button. Employees
   never see email (ADR-036).
+
+## Update 2026-12-07: trying emails without a domain
+
+There is no domain yet, so the system can be tried with three development scripts (runbook, "Trying the emails
+before you own a domain"):
+
+- `email:preview` renders to files, with no network.
+- `email:send-test` sends one fake email through the real `attemptEmail` and adapter, using Resend's sandbox sender
+  `onboarding@resend.dev`. Its `--again` option re-sends with the same key, which checks Resend's idempotency for real.
+- `email:webhook-test` posts a locally signed event.
+
+The send test claims its own row by id (`claimById`), never the oldest due row: a development database can hold
+queued rows with real-looking addresses. `resetTestEmail` refuses rows that have a ticket. Both scripts refuse
+`NODE_ENV=production`.
+
+Pros: real API behaviour (errors, idempotency, test inboxes) can be checked before any DNS work.
+Cons: the sandbox shows nothing about deliverability or our sender name.

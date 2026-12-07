@@ -137,3 +137,48 @@ export async function readSuppressedEmail(ticketId, db = prisma) {
   `;
   return rows[0] ?? null;
 }
+
+// ---- developer send test (scripts/email-send-test.js) ---------------------------------------------------------------
+
+// A fake email row without a ticket (ticket_id is nullable), due now.
+export async function insertTestEmail({ kind, toEmail, templateData }, db = prisma) {
+  const rows = await db.$queryRaw`
+    INSERT INTO email_outbox (kind, to_email, template_data)
+    VALUES (${kind}::"EmailKind", ${toEmail}, ${JSON.stringify(templateData)}::jsonb)
+    RETURNING id
+  `;
+  return rows[0].id;
+}
+
+// Leases ONE given row, like claimNext() but by id, so the send test never picks up other queued emails (a development
+// database can hold rows with real-looking addresses).
+export async function claimById(id, db = prisma) {
+  const rows = await db.$queryRaw`
+    UPDATE email_outbox
+    SET attempts = attempts + 1,
+        next_attempt_at = now() + (${LEASE_MINUTES}::int * interval '1 minute')
+    WHERE id = ${id} AND status = 'PENDING'::"EmailStatus" AND attempts < ${MAX_ATTEMPTS}::int
+    RETURNING id, kind::text AS kind, to_email AS "toEmail", template_data AS "templateData", attempts,
+              false AS stale
+  `;
+  return rows[0] ?? null;
+}
+
+export async function readOutboxRow(id, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT id, status::text AS status, attempts, last_error_code AS "lastErrorCode",
+           provider_message_id AS "providerMessageId"
+    FROM email_outbox WHERE id = ${id}
+  `;
+  return rows[0] ?? null;
+}
+
+// Makes a TEST row (no ticket) pending and due again, as if its first answer had been lost. Rows of real tickets are
+// never touched: 0 is returned for them.
+export function resetTestEmail(id, db = prisma) {
+  return db.$executeRaw`
+    UPDATE email_outbox
+    SET status = 'PENDING'::"EmailStatus", sent_at = NULL, provider_message_id = NULL, next_attempt_at = now()
+    WHERE id = ${id} AND ticket_id IS NULL
+  `;
+}

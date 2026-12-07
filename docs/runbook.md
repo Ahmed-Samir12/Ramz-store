@@ -78,6 +78,38 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
   `outbox_id`). Within 24 h of the first attempt the idempotency key stops a duplicate; after that it does not:
   `UPDATE email_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL WHERE id = <id> AND status = 'FAILED';`
 
+## Trying the emails before you own a domain (ADR-041)
+
+Three levels, cheapest first. None of them sends to a customer.
+
+1. **See them, no account:** `npm run email:preview -w server`, then open `server/email-preview/*.html` in a browser
+   (`.txt` files hold the plain-text part). The sample name contains HTML on purpose: it must show as text.
+2. **Really send, Resend account but no domain.** Resend's sandbox sender works without DNS. It only delivers to the
+   address you signed up with, plus its test inboxes.
+   - Sign up at resend.com, then API Keys -> Create, permission **Sending access**.
+   - In `server/.env`: `RESEND_API_KEY=re_...` and `EMAIL_FROM=Ramz Test <onboarding@resend.dev>`. Restart nothing:
+     the script reads `.env` itself.
+   - `npm run email:send-test -w server -- --to <your Resend signup address>`. Also try
+     `--kind TICKET_TIMED_OUT` and `--kind TICKET_REFUNDED`.
+   - Test inboxes: `--to delivered@resend.dev`, `--to bounced@resend.dev`, `--to complained@resend.dev`. They show in
+     the Resend dashboard (Emails) with their outcome.
+   - Prove there is no duplicate: `npm run email:send-test -w server -- --again <outboxId>`. It reuses the same
+     idempotency key, so the dashboard must still show ONE email. This is the check ADR-040 relies on.
+   - The script prints the outbox row: `SENT` with a `providerMessageId`, or the error code (for example
+     `HTTP_403_...` means a wrong key or a `from` that is not `onboarding@resend.dev`).
+3. **Bounces and complaints, no public URL:** set `RESEND_WEBHOOK_SECRET` to any value you generate (the command is in
+   `server/scripts/resend-webhook-test.js`), start the server (`npm run dev`), then
+   `npm run email:webhook-test -w server -- --outbox <id of a SENT row> --type bounced` (or `complained`,
+   `transient`). Check the admin page "إبلاغ العملاء" -> "عناوين بريد لا نرسل إليها".
+   - **The real Resend webhook** needs a public HTTPS URL. Use a tunnel such as `cloudflared tunnel --url
+http://localhost:3000` (or ngrok). Add `https://<tunnel>/webhooks/resend` in Resend -> Webhooks with
+     `email.bounced` and `email.complained`, put **that webhook's** signing secret in `RESEND_WEBHOOK_SECRET`, restart,
+     then send to `bounced@resend.dev`. Write down the real `bounce.type` value it sends.
+
+Limits of this sandbox: emails come from `resend.dev`, not our name. Deliverability (spam folder, DMARC) can only be
+judged after the real domain is verified (next section). The send-test and webhook-test scripts refuse to run in
+production. `--again` only works on rows the script created (no ticket).
+
 ## Email sending setup (manual, ADR-041) — NOT DONE YET
 
 **Owner: TBD (whoever owns the domain's DNS and the Resend account). Status 2026-12-07: no Resend account (decision 6).**

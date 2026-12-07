@@ -272,3 +272,9 @@
   punycode domains refused as a known limit). A refinement crash on `""` was caught by those tests before commit.
 - Admin open-tickets list shows "البريد مرتجع" / "شكوى رسائل مزعجة"; notifications page lists email problems (masked,
   audited reveal).
+
+## 2026-12-07 (later): email dev scripts
+
+- `npm run email:preview | email:send-test | email:webhook-test` (server). The send test uses Resend's sandbox sender,
+  so emails can be tried before a domain exists. Three tests cover the new repository helpers, including "never
+  re-send a real ticket's email".

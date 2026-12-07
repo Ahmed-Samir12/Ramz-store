@@ -4,6 +4,7 @@ import * as repo from '../../src/modules/notifications/email.repository.js';
 import { LEASE_MINUTES, MAX_ATTEMPTS } from '../../src/modules/notifications/email.policy.js';
 import { attemptEmail, runEmailWorker } from '../../src/modules/notifications/email.service.js';
 import { resetDb } from '../helpers/db.js';
+import { createCatalog, createTicket } from '../helpers/fixtures.js';
 
 // A fake provider that behaves like Resend's idempotency keys (docs read 2026-12-07): the first request with a key
 // sends; a repeat with the same key and body returns the first answer and sends nothing; a repeat with a different
@@ -363,6 +364,52 @@ integrationDescribe('email outbox worker (T5.4) on a real database, provider moc
     const e = await enqueue();
     await prisma.emailOutbox.update({ where: { id: e.id }, data: { providerMessageId: 're_dup' } });
     await expect(enqueue({ providerMessageId: 're_dup' })).rejects.toThrow();
+  });
+
+  describe('developer send test helpers', () => {
+    it('claims only the given row, never another queued email', async () => {
+      const other = await enqueue({ nextAttemptAt: new Date(Date.now() - HOUR) }); // older and due
+      const id = await repo.insertTestEmail({
+        kind: 'TICKET_REFUNDED',
+        toEmail: 'delivered@resend.dev',
+        templateData: templateData(),
+      });
+      const claim = await repo.claimById(id);
+      expect(claim).toMatchObject({ id, kind: 'TICKET_REFUNDED', attempts: 1, stale: false });
+      expect(await attemptEmail(claim)).toEqual({ result: 'sent' });
+      expect(fake.state.calls.map((m) => m.to)).toEqual(['delivered@resend.dev']);
+      expect((await row(other.id)).attempts).toBe(0);
+    });
+
+    it('sending a test row again reuses the key: the provider does not deliver twice', async () => {
+      const id = await repo.insertTestEmail({
+        kind: 'BOOKING_CONFIRMED',
+        toEmail: 'delivered@resend.dev',
+        templateData: templateData(),
+      });
+      await attemptEmail(await repo.claimById(id));
+      expect(await repo.resetTestEmail(id)).toBe(1);
+      await attemptEmail(await repo.claimById(id));
+      expect(fake.state.calls).toHaveLength(2);
+      expect(fake.state.deliveries).toHaveLength(1);
+      expect(await repo.readOutboxRow(id)).toMatchObject({
+        status: 'SENT',
+        attempts: 2,
+        providerMessageId: 're_msg_1',
+      });
+    });
+
+    it('never resets the email of a real ticket', async () => {
+      const ticket = await createTicket(await createCatalog(), { status: 'PAID_UNASSIGNED' });
+      const e = await enqueue({
+        ticketId: ticket.id,
+        status: 'SENT',
+        sentAt: new Date(),
+        attempts: 1,
+      });
+      expect(await repo.resetTestEmail(e.id)).toBe(0);
+      expect(await row(e.id)).toMatchObject({ status: 'SENT', attempts: 1 });
+    });
   });
 
   it('two claimers at once never get the same row (30 rounds)', async () => {
