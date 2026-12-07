@@ -38,6 +38,20 @@ const schema = z
     MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     // Live keys stay blocked in production until the refund worker (T4.10) exists. Set deliberately.
     MOYASAR_ALLOW_LIVE: z.enum(['true', 'false']).optional(),
+    // Resend (M5, ADR-040). Optional: without both, the email worker does not start and emails wait in the outbox.
+    RESEND_API_KEY: z
+      .string()
+      .regex(/^re_[A-Za-z0-9_]{8,200}$/, 'must be a Resend API key (re_...)')
+      .optional(),
+    // "Name <address>" or a bare address, on a domain verified in Resend (SPF/DKIM, see docs/runbook.md).
+    EMAIL_FROM: z
+      .string()
+      .max(200)
+      .regex(
+        /^(?:[^<>\r\n"]{1,80} <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/,
+        'must be "Name <address>" or an address',
+      )
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -88,6 +102,15 @@ const schema = z
           message: 'test and live keys are mixed',
         });
       }
+    }
+
+    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.EMAIL_FROM)) {
+      const missing = env.RESEND_API_KEY ? 'EMAIL_FROM' : 'RESEND_API_KEY';
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'RESEND_API_KEY and EMAIL_FROM go together',
+      });
     }
 
     if (

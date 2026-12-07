@@ -12,6 +12,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - **done** Small request body limits (20 KB) and typed validation with Zod; validation errors never echo submitted values.
 - **done** One error handler: stack traces and internal messages go to logs, never to clients. Every response carries a request id.
 - **done** Logs redact cookies, authorization headers, phone numbers, emails, ID numbers, tokens and secrets. Query strings are not logged.
+- **done** Customer emails (T5.4, ADR-040): rendered only from the outbox row, every typed value validated, stripped of control and bidi characters and HTML-escaped; the subject is fixed text plus a pattern-checked code (no header injection); the recipient is re-validated before sending; logs carry ids and codes only (`toEmail`, `templateData`, `apiKey` redacted). The provider key lives only in `RESEND_API_KEY` (sending access only).
 - **done** React escapes output by default; ESLint forbids `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `localStorage` and `sessionStorage` in the client (shared office computers).
 - **done** The client gets its CSRF token from `GET /api/csrf`, keeps it in memory and sends it in `X-CSRF-Token`; one automatic retry on `CSRF_INVALID`.
 - **done** The API answers only JSON; unknown `/api` paths and missing files never return the HTML page.

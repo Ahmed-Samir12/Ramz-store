@@ -63,6 +63,20 @@ The refund worker runs every minute, only when Moyasar keys are set. It never re
 - **Watch:** `/admin/notifications` shows how long customers wait and every completed ticket whose customer was not told (red and "متأخر" after 30 minutes). An admin can open the contact (each view is audited as `ticket.contact_viewed`) and mark the ticket after sending the message.
 - **Index:** `tickets_unnotified_idx` only holds outstanding tickets. If the report slows down, check `EXPLAIN` of the queries in `tickets/notification.repository.js` (see `docs/plans/m5-t5.3-explain.md`).
 
+## Customer emails (ADR-040)
+
+- The job `email-worker` runs every 30 s only when `RESEND_API_KEY` and `EMAIL_FROM` are set; otherwise the server
+  logs a warning at startup and emails wait in `email_outbox` (booking confirmations older than 24 h are then dropped as
+  `STALE` when the worker starts).
+- Health: `SELECT status, count(*) FROM email_outbox GROUP BY status;` and the oldest due row:
+  `SELECT min(next_attempt_at) FROM email_outbox WHERE status = 'PENDING';`. Watch the log events `email_failed`
+  (error) and `email_provider_config` (key or domain refused).
+- A FAILED row is final. Codes: `HTTP_4xx_*` (Resend refused this email), `INVALID_ADDRESS`, `TEMPLATE_*` (a bug:
+  report it), `STALE`, `ATTEMPTS_EXHAUSTED`, `IDEMPOTENCY_PAYLOAD_CHANGED`.
+- Resend a FAILED email **only if you are sure it was not delivered** (check the Resend dashboard by the tag
+  `outbox_id`). Within 24 h of the first attempt the idempotency key stops a duplicate; after that it does not:
+  `UPDATE email_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL WHERE id = <id> AND status = 'FAILED';`
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.

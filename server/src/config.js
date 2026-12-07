@@ -44,6 +44,14 @@ export function buildConfig(values) {
       webhookSecret: values.MOYASAR_WEBHOOK_SECRET ?? null,
       apiBase: 'https://api.moyasar.com/v1',
     },
+
+    // Customer emails (M5, ADR-040). Off until both settings exist; the outbox keeps the rows meanwhile.
+    email: {
+      enabled: Boolean(values.RESEND_API_KEY && values.EMAIL_FROM),
+      apiKey: values.RESEND_API_KEY ?? null,
+      from: values.EMAIL_FROM ?? null,
+      apiBase: 'https://api.resend.com',
+    },
   };
 }
 

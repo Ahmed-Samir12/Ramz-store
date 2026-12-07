@@ -2,6 +2,9 @@
 // this link, WhatsApp opens a chat with the prepared text, and the employee sends it from their own phone.
 // Pure: no database, no network.
 import { normalizeSaudiMobile } from './phone.js';
+import { cleanText } from './text.js';
+
+export { cleanText }; // kept for callers and tests of T5.1
 
 // Longer input is refused before any work: a phone number in any accepted spelling fits easily
 // ("+966 50 123 4567", "00966-50-123-4567", Arabic-Indic digits).
@@ -9,19 +12,6 @@ const MAX_PHONE_INPUT = 32;
 
 // Longer is cut: the name and the service are customer or admin text, and the whole message must stay short.
 const MAX_MESSAGE_LENGTH = 500;
-
-// Control characters (line breaks, NUL, ...) become a space; bidi controls and the Arabic letter mark are removed, so a
-// name or a branch cannot break the message into fake lines or flip the reading direction of the parts after it.
-const CONTROL = /\p{Cc}/gu;
-const BIDI = /[؜‎‏‪-‮⁦-⁩]/gu;
-
-export function cleanText(text) {
-  return String(text ?? '')
-    .replace(BIDI, '')
-    .replace(CONTROL, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
 
 const clip = (text, max) => {
   const value = cleanText(text);

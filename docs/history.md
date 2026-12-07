@@ -241,3 +241,16 @@
 - Employee dashboard: un-notified completed tickets stay until notified (before: gone after 24 hours), oldest first, "متأخر" after 30 minutes (product decision 8). Admin report and page `/admin/notifications` (average, p90, max, outstanding).
 - Migration `20261207120000_notification_reminders`: partial index `tickets_unnotified_idx`. Chosen from EXPLAIN on 50 000 seeded tickets (12 ms full scan -> 0.5 ms); the statistics query and the employee list were measured and left without a new index. Evidence: `docs/plans/m5-t5.3-explain.md`.
 - An existing test expected a 30-hour-old completed ticket to disappear from the list; it now uses a notified one (the un-notified case is the new reminder test).
+
+## 2026-12-07 (later): T5.4 email outbox worker (ADR-040)
+
+- `modules/notifications/`: policy (numbers, backoff, error classes), templates (Arabic RTL, HTML + text, escaped,
+  from `template_data` only), provider contract (stub until T5.5), repository (claim with SKIP LOCKED + lease, fenced
+  finish), service and job. Registered in `server.js` only when `RESEND_API_KEY` and `EMAIL_FROM` are set.
+- Migration `20261207130000_email_outbox_delivery`: `provider_message_id` (unique) and two CHECKs (closes the
+  plan's finding that `email_outbox` had none).
+- `shared/text.js`: `cleanText` moved out of `whatsapp.js` (re-exported there) so emails and WhatsApp clean text the
+  same way.
+- Tests: policy and templates (unit), 19 worker tests on real Postgres with a provider mock that models Resend's
+  idempotency keys, env pairing and sender validation, log redaction. Five mutations (no SKIP LOCKED, per-attempt key,
+  no fence, no lease, no circuit stop) each turned tests red. Not verified: real Resend behaviour.
