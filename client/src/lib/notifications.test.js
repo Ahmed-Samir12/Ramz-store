@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinutes } from './notifications.js';
+import { emailReason, formatMinutes } from './notifications.js';
 
 describe('formatMinutes', () => {
   it.each([
@@ -15,5 +15,13 @@ describe('formatMinutes', () => {
     [-3, '0 دقيقة'],
   ])('%j -> %s', (input, expected) => {
     expect(formatMinutes(input)).toBe(expected);
+  });
+});
+
+describe('emailReason (T5.6)', () => {
+  it('names each reason and has a fallback', () => {
+    expect(emailReason('BOUNCED')).toBe('البريد مرتجع');
+    expect(emailReason('COMPLAINED')).toBe('شكوى رسائل مزعجة');
+    expect(emailReason('NEW_THING')).toBe('مشكلة في البريد');
   });
 });

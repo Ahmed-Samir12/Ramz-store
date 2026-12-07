@@ -265,3 +265,10 @@
 - 44 new tests (adapter, signature incl. Svix's published vector, webhook and admin on real Postgres); five mutations
   turned tests red. Not verified: real Resend (no account). DNS and sandbox test are a manual checklist in the runbook
   with no owner yet; T5.5 stays unticked in tasks.md until they are done.
+
+## 2026-12-07 (later): T5.6 booking email and the bounced flag (ADR-041 update)
+
+- Email schema: added the 64/63 RFC lengths; 25 edge cases tested (spaces, case, CR/LF, quoted, IP literal, Arabic and
+  punycode domains refused as a known limit). A refinement crash on `""` was caught by those tests before commit.
+- Admin open-tickets list shows "البريد مرتجع" / "شكوى رسائل مزعجة"; notifications page lists email problems (masked,
+  audited reveal).

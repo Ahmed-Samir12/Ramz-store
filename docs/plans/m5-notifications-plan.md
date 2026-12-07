@@ -391,6 +391,10 @@ No new dependency is planned (platform `fetch` and `node:crypto` replace the `re
    payment intents these are equal; if they ever differ, the email states the wrong refund. Noted for T5.4 templates
    (the template says "the amount paid", not "the amount refunded", for the timeout notice).
 6. **`email_outbox` has no CHECK constraints**: fixed in T5.4 (needed for the worker's invariants).
+7. **Found during T5.6: the booking email schema accepted a 65-character local part and a 240-character domain
+   label** (RFC 5321: 64 and 63). Fixed in T5.6 (M5 scope). It still refuses internationalised domains (`.السعودية`,
+   punycode `xn--`): kept as a known limit (ADR-041 update).
+8. **`gh` CLI is not installed on this machine**: the PR was opened through the app instead.
 
 ## 7. Open questions (yours to decide)
 

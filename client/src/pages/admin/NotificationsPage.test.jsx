@@ -128,3 +128,51 @@ describe('admin notifications page (T5.3)', () => {
     expect(screen.queryByRole('link', { name: 'إبلاغ العميل عبر واتساب' })).toBeNull();
   });
 });
+
+describe('email problems on the notifications page (T5.5/T5.6)', () => {
+  const problems = {
+    items: [
+      {
+        maskedEmail: 's***@example.com',
+        reason: 'BOUNCED',
+        ticketId: 9,
+        publicCode: 'RZ-CCCCCCCC',
+        firstSeenAt: '2026-12-06T08:00:00.000Z',
+        lastSeenAt: '2026-12-06T08:00:00.000Z',
+      },
+    ],
+  };
+
+  it('lists masked addresses and loads the full one only on request (audited on the server)', async () => {
+    const user = userEvent.setup();
+    const server = renderPage({
+      'GET /admin/reports/notifications?days=30': report(),
+      'GET /admin/email-problems?limit=50': problems,
+      'GET /admin/tickets/9/email': {
+        ticketId: 9,
+        publicCode: 'RZ-CCCCCCCC',
+        email: 'sara.k@example.com',
+        reason: 'BOUNCED',
+      },
+    });
+
+    const row = await screen.findByRole('row', { name: /RZ-CCCCCCCC/ });
+    expect(row).toHaveTextContent('s***@example.com');
+    expect(row).toHaveTextContent('البريد مرتجع');
+    expect(server.calls.some((c) => c.path === '/admin/tickets/9/email')).toBe(false);
+
+    await user.click(
+      within(row).getByRole('button', { name: /إظهار البريد كاملاً للطلب RZ-CCCCCCCC/ }),
+    );
+    expect(await within(row).findByText('sara.k@example.com')).toBeInTheDocument();
+    expect(server.calls.filter((c) => c.path === '/admin/tickets/9/email')).toHaveLength(1);
+  });
+
+  it('says so when there is no problem', async () => {
+    renderPage({
+      'GET /admin/reports/notifications?days=30': report(),
+      'GET /admin/email-problems?limit=50': { items: [] },
+    });
+    expect(await screen.findByText('لا توجد مشاكل في البريد.')).toBeInTheDocument();
+  });
+});

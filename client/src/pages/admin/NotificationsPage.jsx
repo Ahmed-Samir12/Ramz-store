@@ -4,10 +4,95 @@ import { useApi } from '../../hooks/useApi.js';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 import { formMessage } from '../../lib/apiErrors.js';
 import { formatDateTime } from '../../lib/format.js';
-import { formatMinutes } from '../../lib/notifications.js';
+import { emailReason, formatMinutes } from '../../lib/notifications.js';
 import { safeWhatsAppUrl } from '../../lib/staffTicket.js';
 
 const WINDOWS = [7, 30, 90];
+
+// T5.5/T5.6 (ADR-041, product decision 5): addresses we stopped emailing (a permanent bounce or a spam complaint).
+// Masked by the server; the full address is loaded only when the admin asks, and every load is audited.
+function EmailProblems() {
+  const { data, error, loading } = useApi('/admin/email-problems?limit=50');
+  const [revealed, setRevealed] = useState({}); // ticketId -> address
+  const [busy, setBusy] = useState(null);
+  const [problem, setProblem] = useState(null);
+
+  async function reveal(ticketId) {
+    setBusy(ticketId);
+    setProblem(null);
+    try {
+      const answer = await api.get(`/admin/tickets/${ticketId}/email`);
+      setRevealed((all) => ({ ...all, [ticketId]: answer.email }));
+    } catch (err) {
+      setProblem(err);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-labelledby="email-problems-title">
+      <h3 id="email-problems-title" className="section-title">
+        عناوين بريد لا نرسل إليها
+      </h3>
+      <p className="muted">
+        ارتدّت رسائلها نهائياً أو اشتكى صاحبها. لن تُرسل لها رسائل أخرى؛ أبلغ العميل عبر واتساب إن
+        لزم.
+      </p>
+      {loading && !data && (
+        <p className="state" role="status">
+          جارٍ التحميل…
+        </p>
+      )}
+      {error && <p className="alert">تعذّر تحميل مشاكل البريد: {formMessage(error)}</p>}
+      {problem && <p className="alert">{formMessage(problem)}</p>}
+      {data &&
+        (data.items.length === 0 ? (
+          <p className="state">لا توجد مشاكل في البريد.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <caption className="sr-only">عناوين بريد موقوفة، الأحدث أولاً</caption>
+              <thead>
+                <tr>
+                  <th scope="col">الطلب</th>
+                  <th scope="col">البريد</th>
+                  <th scope="col">السبب</th>
+                  <th scope="col">آخر حدث</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((item) => (
+                  <tr key={`${item.maskedEmail}-${item.ticketId}`}>
+                    <td>{item.publicCode ?? '—'}</td>
+                    <td>
+                      <bdi dir="ltr">{revealed[item.ticketId] ?? item.maskedEmail}</bdi>
+                      {item.ticketId && !revealed[item.ticketId] && (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="btn btn--small btn--ghost"
+                            disabled={busy !== null}
+                            aria-label={`إظهار البريد كاملاً للطلب ${item.publicCode}`}
+                            onClick={() => reveal(item.ticketId)}
+                          >
+                            إظهار
+                          </button>
+                        </>
+                      )}
+                    </td>
+                    <td>{emailReason(item.reason)}</td>
+                    <td>{formatDateTime(item.lastSeenAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+    </section>
+  );
+}
 
 // The customer's contact for one ticket, loaded only when the admin asks (every load is audited on the server,
 // product decision 2).
@@ -234,6 +319,8 @@ export function NotificationsPage() {
           )}
         </>
       )}
+
+      <EmailProblems />
     </section>
   );
 }

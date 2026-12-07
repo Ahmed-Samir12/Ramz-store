@@ -121,6 +121,22 @@ describe('admin open tickets and reassignment', () => {
     expect(within(rows[2]).getByRole('timer')).toHaveTextContent('00:30:00');
   });
 
+  it('flags a ticket whose customer email bounced (T5.6), in words', async () => {
+    renderPage({
+      'GET /admin/tickets': {
+        ...TICKETS,
+        tickets: TICKETS.tickets.map((t, i) => ({
+          ...t,
+          emailProblem: i === 0 ? 'BOUNCED' : null,
+        })),
+      },
+    });
+    const table = await screen.findByRole('table', { name: 'الطلبات المفتوحة' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('البريد مرتجع');
+    expect(rows[2]).not.toHaveTextContent('البريد مرتجع');
+  });
+
   it('offers only the other employees of the SAME branch', async () => {
     const user = userEvent.setup();
     renderPage();

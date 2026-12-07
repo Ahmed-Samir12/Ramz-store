@@ -49,3 +49,19 @@
   vector), `test/integration/email.bounces.int.test.js` (18, real app and Postgres). Mutations that turned tests red:
   signature check bypassed, worker ignoring suppression, reveal without the suppression join, every bounce
   suppressing, no audit row.
+
+## Update 2026-12-07: T5.6 booking email and the bounced flag
+
+- `booking.schemas.bookingEmail`: zod's email pattern plus the RFC 5321 lengths it did not check (64 before the
+  `@`, 63 per domain label; 254 in total was already there), trimmed and lower-cased. Before this, a 65-character
+  local part and a 240-character label were accepted. **Known limit:** internationalised domains (`user@مثال.السعودية`
+  and its punycode `xn--` form) are refused by zod's pattern; the customer sees the normal invalid-email error. Rare
+  for this business; revisit if a customer reports it.
+- Found by the new tests before commit: zod runs `.refine` even after the email check failed, so the domain check
+  crashed on `""` (it would have been a 500). The refinement no longer assumes an `@`.
+- **No enumeration:** booking never reads `email_suppressions`; a suppressed address books exactly like any other and
+  the answer never mentions email. A test pins the only two readers of the table (the notifications repository and the
+  admin ticket list).
+- **Flag:** the admin open-tickets list carries `emailProblem` (BOUNCED / COMPLAINED / null, never the address) and the
+  page shows it in words; the notifications page lists the problems (masked) with an audited "show" button. Employees
+  never see email (ADR-036).
