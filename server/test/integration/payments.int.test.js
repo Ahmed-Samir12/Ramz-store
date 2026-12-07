@@ -5,6 +5,8 @@ import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js
 import { expireUnpaidTickets } from '../../src/modules/booking/booking.service.js';
 import * as payments from '../../src/modules/payments/payments.service.js';
 import { GatewayError } from '../../src/modules/payments/gateway.js'; // the mocked class
+import { lockBranchAssignment } from '../../src/modules/tickets/assignment.repository.js';
+import { idle } from '../../src/modules/tickets/assignment.trigger.js';
 import { resetDb } from '../helpers/db.js';
 
 const gw = vi.hoisted(() => ({
@@ -340,16 +342,55 @@ integrationDescribe('payments (M3) on a real database', () => {
     const { paymentId } = await payments.createPaymentIntent(t.publicCode);
 
     expect(await payments.settle(paid(paymentId))).toBe('paid');
+    await idle(); // assignment runs after settle returns (review S8)
 
     const row = await prisma.ticket.findUniqueOrThrow({ where: { id: t.id } });
     expect(row.status).toBe('ASSIGNED');
     expect(row.employeeId).toBe(employee.id);
   });
 
+  it('settle does not wait for assignment: a payment returns while the branch is busy (review S8)', async () => {
+    await prisma.employee.create({
+      data: {
+        email: 'busy@ramz.test',
+        fullName: 'منى',
+        passwordHash: 'x',
+        role: 'EMPLOYEE',
+        branchId: ctx.branch.id,
+        lastSeenAt: new Date(),
+      },
+    });
+    const t = await ticket();
+    const { paymentId } = await payments.createPaymentIntent(t.publicCode);
+
+    // Another transaction holds the branch's assignment lock for 1.5 s (a long pass during a burst).
+    let locked;
+    const held = new Promise((resolve) => (locked = resolve));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await lockBranchAssignment(ctx.branch.id, tx);
+        locked();
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      },
+      { timeout: 10_000 },
+    );
+    await held;
+
+    const started = Date.now();
+    expect(await payments.settle(paid(paymentId))).toBe('paid');
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED'); // not yet: the pass waits for the lock
+
+    await holder;
+    await idle();
+    expect(await statusOf(t.id)).toBe('ASSIGNED');
+  });
+
   it('with nobody online the ticket stays PAID_UNASSIGNED and the payment still succeeds', async () => {
     const t = await ticket();
     const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     expect(await payments.settle(paid(paymentId))).toBe('paid');
+    await idle(); // let the assignment pass run, so "stays unassigned" is a real check
     expect(await statusOf(t.id)).toBe('PAID_UNASSIGNED');
   });
 
@@ -368,6 +409,7 @@ integrationDescribe('payments (M3) on a real database', () => {
     const { paymentId } = await payments.createPaymentIntent(t.publicCode);
     const g = paid(paymentId);
     await Promise.all([payments.settle(g), payments.settle(g)]);
+    await idle(); // assignment runs after settle returns (review S8)
     expect(await prisma.ticketEvent.count({ where: { ticketId: t.id, type: 'assigned' } })).toBe(1);
   });
 });
