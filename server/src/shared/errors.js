@@ -62,3 +62,12 @@ export class TooManyRequestsError extends AppError {
     super(message, { status: 429, code: 'TOO_MANY_REQUESTS', expose: true });
   }
 }
+
+// The server is too busy to do this now (review S2: too many password checks at once). Retry-After tells the client
+// when to try again. Nothing was checked, so it says nothing about the account or the password.
+export class ServerBusyError extends AppError {
+  constructor(retryAfterSeconds = 5) {
+    super('Server busy', { status: 503, code: 'SERVER_BUSY', expose: true });
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
