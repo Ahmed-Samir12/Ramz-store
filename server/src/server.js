@@ -8,6 +8,7 @@ import { startExpiryJob } from './modules/booking/expiry.job.js';
 import { primePasswordHashing } from './shared/password.js';
 import { startReconcileJob } from './modules/payments/reconcile.job.js';
 import { startAssignmentJob } from './modules/tickets/assignment.job.js';
+import { idle as assignmentIdle } from './modules/tickets/assignment.trigger.js';
 import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 import { startRefundJob } from './modules/refunds/refunds.job.js';
 import { startEmailJob } from './modules/notifications/email.job.js';
@@ -73,13 +74,16 @@ async function shutdown(reason, exitCode) {
   stopping = true;
   logger.info({ reason }, 'shutting down');
 
-  for (const stop of stopJobs) stop(); // no new job runs while we shut down
+  // No new job runs while we shut down; the runs in progress, and an assignment pass a payment started, are awaited
+  // before the database closes (review B3, ADR-042). The 10-second limit below still applies to all of it.
+  const jobsFinished = Promise.all([...stopJobs.map((stop) => stop()), assignmentIdle()]);
 
   setTimeout(() => process.exit(1), 10_000).unref(); // give up after 10 seconds
 
   server.close(async () => {
     let code = exitCode;
     try {
+      await jobsFinished;
       await prisma.$disconnect();
       await redis.close();
     } catch (err) {
