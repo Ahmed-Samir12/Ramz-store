@@ -143,6 +143,24 @@ Customer emails stay unsent until every box is ticked.
 Unsuppress an address (only when the customer confirms the mailbox works again):
 `DELETE FROM email_suppressions WHERE email = lower('<address>');` — write who asked and why in the ticket notes.
 
+## Data retention (ADR-042)
+
+- The `data-retention` job runs every hour (first run one hour after start). Periods are in
+  `server/src/modules/retention/retention.policy.js`: emails 30 days, webhook rows 90 days, closed tickets 24 months.
+- A run that removed something logs `retention_run` with counts only.
+- **Permanent:** anonymized tickets and cleared emails cannot be restored from the database. Change a period only with a
+  new decision in ADR-042, and keep the privacy notice (T8.4) and the backup retention in line with it.
+- Check what is waiting:
+  `SELECT count(*) FROM tickets WHERE anonymized_at IS NULL AND status IN ('COMPLETED','REFUNDED','CANCELLED') AND created_at < now() - interval '24 months';`
+
+## Thread pool (ADR-042)
+
+- argon2 and DNS lookups share libuv's pool (default 4 threads). The startup log line `server listening` shows
+  `uvThreadpoolSize`.
+- To raise it, set `UV_THREADPOOL_SIZE` (for example 8) in the **process environment** (systemd unit, container
+  env, PM2 config). Putting it in `server/.env` does not work: Node creates the pool before the app reads that file.
+- The hash gate (2 at a time) stays the same whatever the pool size; it only protects the other threads.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.
@@ -155,7 +173,8 @@ Unsuppress an address (only when the customer confirms the mailbox works again):
 - **Prisma CLI cannot download engines**: your network blocks `binaries.prisma.sh`. Allow it or use another network.
 - **Cannot connect to Postgres/Redis on Windows**: use `127.0.0.1` rather than `localhost` in the URLs (already the default in `server/.env.example`).
 - **No cookies in production**: `TRUST_PROXY` must be at least 1 behind a TLS-terminating proxy, otherwise `Secure` cookies are never set.
-- **429 responses during load tests**: the global limit is 600 requests per 15 minutes per IP.
+- **429 responses during load tests**: the global limit is 600 requests per 15 minutes per IP for anonymous requests, and per employee for a logged-in session (ADR-042).
+- **503 `SERVER_BUSY` on login**: more than 22 logins or password changes at the same moment (2 hashing, 20 waiting). It clears in seconds; the client may retry after `Retry-After`. Logged as `SERVER_BUSY` at warn level. If it happens in normal use, see "Thread pool" below.
 - **`npm install` fails with `Cannot read properties of null (reading 'edgesOut')`** (older npm): run `npm install --legacy-peer-deps` once to create `package-lock.json`, then use `npm ci` normally.
 
 ## Production notes (completed in T8.6)

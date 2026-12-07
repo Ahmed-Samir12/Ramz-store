@@ -11,6 +11,7 @@ const messages = {
   413: 'حجم البيانات المرسلة أكبر من المسموح.',
   429: 'تم إرسال طلبات كثيرة. حاول مرة أخرى بعد قليل.',
   500: 'حدث خطأ غير متوقع. نعتذر عن ذلك، حاول مرة أخرى لاحقاً.',
+  503: 'الخدمة مشغولة أو غير متاحة الآن. حاول مرة أخرى بعد قليل.',
 };
 
 // Turns any error into an AppError so there is only one kind to handle.
@@ -44,12 +45,15 @@ export function errorHandler(err, req, res, next) {
   const error = toAppError(err);
   const requestId = String(res.locals.requestId ?? '');
 
-  if (error.status >= 500) {
+  // SERVER_BUSY is load shedding, not a fault: a warning, so a flood does not page anyone with error logs.
+  if (error.status >= 500 && error.code !== 'SERVER_BUSY') {
     logger.error({ err: error.cause ?? error, code: error.code, requestId }, 'request failed');
   } else {
     logger.warn({ code: error.code, status: error.status, requestId }, 'request rejected');
   }
 
+  if (Number.isInteger(error.retryAfterSeconds))
+    res.set('Retry-After', String(error.retryAfterSeconds));
   res.status(error.status).json({
     error: {
       code: error.code,

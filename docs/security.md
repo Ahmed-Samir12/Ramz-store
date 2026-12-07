@@ -8,7 +8,8 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - **done** Helmet with a strict Content Security Policy (own origin only, no `unsafe-inline`, no `unsafe-eval`, no nonce needed because the Vite build has no inline scripts), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production, `X-Powered-By` removed.
 - **done** Cookie sessions in Redis: `HttpOnly`, `SameSite`, `Secure` and `__Host-` prefix in production.
 - **done** CSRF protection on every state-changing request, bound to the session; webhook paths are the only exemption.
-- **done** Global rate limit in Redis; a factory for stricter per-route limits (login, booking, AI) in later milestones.
+- **done** Global rate limit in Redis; a factory for stricter per-route limits (login, booking, AI) in later milestones. Keyed on the staff id for a logged-in session, otherwise on the IP (review S1, ADR-042).
+- **done** Password hashing is bounded (review S2, ADR-042): at most 2 argon2 hashes at once and 20 waiting; beyond that 503 `SERVER_BUSY`, never "wrong password". Keeps the libuv pool free for DNS (payments, emails).
 - **done** Small request body limits (20 KB) and typed validation with Zod; validation errors never echo submitted values.
 - **done** One error handler: stack traces and internal messages go to logs, never to clients. Every response carries a request id.
 - **done** Logs redact cookies, authorization headers, phone numbers, emails, ID numbers, tokens and secrets. Query strings are not logged.
@@ -29,7 +30,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - Payment webhook: constant-time `secret_token` check, re-fetch from the Moyasar API, amount and currency check, deduplication (T3.3).
 - File uploads, if any: type and size validation, private storage, malware scanning.
 - Audit log of staff views of client data (M7/M8).
-- Backups with a tested restore, alerts, PDPL retention and deletion (M8).
+- Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Still open: monthly package agreements (no rule yet) and backup retention (must match).
 
 - **done** Admin refund actions (T4.10, ADR-035): admin only, CSRF, per-admin rate limit, audit row in the same transaction, no customer data in the list, and no call to Moyasar from the action (the refund worker always fetches first).
 

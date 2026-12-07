@@ -11,6 +11,7 @@ import { startAssignmentJob } from './modules/tickets/assignment.job.js';
 import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 import { startRefundJob } from './modules/refunds/refunds.job.js';
 import { startEmailJob } from './modules/notifications/email.job.js';
+import { startRetentionJob } from './modules/retention/retention.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -29,7 +30,16 @@ if (config.isProduction && config.trustProxy === 0) {
 }
 
 const server = createApp().listen(config.port, () => {
-  logger.info({ port: config.port, env: config.env }, 'server listening');
+  // UV_THREADPOOL_SIZE is shared by argon2 (shared/password.js) and DNS lookups; review S2, ADR-042. It must be set in
+  // the process environment before Node starts (the .env file is read too late for it).
+  logger.info(
+    {
+      port: config.port,
+      env: config.env,
+      uvThreadpoolSize: Number(process.env.UV_THREADPOOL_SIZE) || 4,
+    },
+    'server listening',
+  );
 });
 
 // Background jobs. Each returns a function that stops it. Add the next job (T3.5, T4.9, ...) to this list.
@@ -47,6 +57,7 @@ const stopJobs = [
   startExpiryJob(),
   startAssignmentJob(),
   startTimeoutJob(),
+  startRetentionJob(),
   ...(config.moyasar.enabled ? [startReconcileJob(), startRefundJob()] : []),
   ...(config.email.enabled ? [startEmailJob()] : []),
 ];

@@ -1,6 +1,6 @@
 # ADR-019: Simple code structure (no wiring file, no type checking, no import rules)
 
-- **Status:** Accepted, 2026-11-08. Your decision. It amends ADR-001 and ADR-002.
+- **Status:** Accepted, 2026-11-08. Your decision. It amends ADR-001 and ADR-002. **Amended by ADR-042 (2026-12-07):** the money and email repositories (and the retention repository) are type-checked with `@ts-check` + JSDoc and `npm run typecheck`; the rest of the code is unchanged.
 - **Context:** The first version of the code copied the structure of a NestJS application by hand: factory functions that receive their dependencies as parameters, a `composition-root.js` that wires everything, type declarations, strict type checking through JSDoc, and an ESLint rule that limited who may import Prisma. For one developer and one office application this was more ceremony than benefit, and it made the code hard to read and learn.
 - **Decision:**
   - Plain files and plain functions. Modules import what they need directly (for example `import { prisma } from '../../database/prisma.js'`). There is no dependency injection and no wiring file.

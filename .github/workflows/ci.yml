@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - name: Type-check the repositories (ADR-042)
+        run: npm run typecheck
       - run: npm test
       - name: Build the React client
         run: npm run build

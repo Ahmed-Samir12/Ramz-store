@@ -278,3 +278,22 @@
 - `npm run email:preview | email:send-test | email:webhook-test` (server). The send test uses Resend's sandbox sender,
   so emails can be tried before a domain exists. Three tests cover the new repository helpers, including "never
   re-send a real ticket's email".
+
+## 2026-12-07 (review fixes, branch `fix/medium-review`, ADR-042)
+
+- The whole-project review found no critical or high issue and four medium ones; you chose to fix those first, on
+  their own branch and PR.
+- **S1:** the global rate limit is keyed on the staff id when logged in (office staff share one IP). The session now
+  runs before the limiter.
+- **S2:** argon2 runs behind a gate (2 at a time, 20 waiting, then 503 `SERVER_BUSY` with `Retry-After`), so a login
+  flood cannot starve the thread pool that payments and emails use for DNS.
+- **S3:** a retention job (hourly). Finished emails lose address and data after 30 days, webhook dedupe rows go after
+  90 days, closed tickets are anonymized 24 months after creation. Audit log and suppression list are kept. Approved
+  defaults; two changes from the approved text are recorded in ADR-042 (the email address is cleared too; hourly
+  instead of nightly). Found while testing: `IN (SELECT … LIMIT n FOR UPDATE SKIP LOCKED)` can change more than n rows,
+  so batches are picked in a CTE. The same pattern still exists in the unpaid expiry job (`cancelExpiredUnpaid`): it
+  can only exceed its batch size, not cancel a wrong ticket; left for a follow-up.
+- **Q4:** `@ts-check` + JSDoc on the payments, refunds, tickets, email and retention repositories; `npm run typecheck`
+  is part of `npm run check`; new dev dependency `typescript` 7.0.2. This partly reverses ADR-019 by your choice
+  ("Repositories only").
+- Open: `monthly_package_agreements` also hold contact data and have no retention rule yet (product decision).
