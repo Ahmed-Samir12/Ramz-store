@@ -51,6 +51,12 @@ export function AuthProvider({ children }) {
       setCsrfToken(csrfToken);
       setState((old) => ({ ...old, staff: { ...old.staff, mustChangePassword: false } }));
     },
+    // After the person edits their own name on /me (T7.5): show it everywhere at once, without a new "who am I?"
+    // round trip (which would reload the guards and restart the employee heartbeat). Only the name is kept here:
+    // the role and the rest always come from the server.
+    renameStaff(fullName) {
+      setState((old) => (old.staff ? { ...old, staff: { ...old.staff, fullName } } : old));
+    },
     async logout() {
       try {
         await api.post('/staff/logout');

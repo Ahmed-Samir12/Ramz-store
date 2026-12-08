@@ -1,5 +1,21 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { DashboardShell } from '../../components/dashboard/DashboardShell.jsx';
+
+// The frame of every admin page (M7, ADR-045): the dashboard sidebar with the admin's real pages only (no link to a
+// page that does not exist: employee management has an API but no page yet). The nav keeps its accessible name
+// "قائمة الإدارة" (tests and screen-reader users rely on it).
+const ADMIN_NAV = [
+  { to: '/admin', end: true, label: 'نظرة عامة', icon: 'grid' },
+  { to: '/admin/tickets', label: 'الطلبات', icon: 'ticket' },
+  { to: '/admin/services', label: 'الخدمات', icon: 'layers' },
+  { to: '/admin/categories', label: 'التصنيفات والمجموعات', icon: 'tag' },
+  { to: '/admin/branches', label: 'الفروع', icon: 'building' },
+  { to: '/admin/availability', label: 'الحضور', icon: 'users' },
+  { to: '/admin/refunds', label: 'الاستردادات', icon: 'refund' },
+  { to: '/admin/notifications', label: 'إبلاغ العملاء', icon: 'bell' },
+  { to: '/me', label: 'حسابي', icon: 'user' },
+];
 
 export function AdminLayout() {
   const { staff, logout } = useAuth();
@@ -10,26 +26,26 @@ export function AdminLayout() {
     navigate('/', { replace: true });
   }
 
+  const identity = (
+    <>
+      <span className="dash-identity__avatar" aria-hidden="true">
+        {staff.fullName.trim().charAt(0)}
+      </span>
+      <span className="dash-identity__text">
+        <strong>{staff.fullName}</strong>
+        <span className="muted">مدير النظام</span>
+      </span>
+    </>
+  );
+
   return (
-    <div className="wrap">
-      <nav className="admin-nav" aria-label="قائمة الإدارة">
-        <NavLink to="/admin" end>
-          نظرة عامة
-        </NavLink>
-        <NavLink to="/admin/services">الخدمات</NavLink>
-        <NavLink to="/admin/categories">التصنيفات والمجموعات</NavLink>
-        <NavLink to="/admin/branches">الفروع</NavLink>
-        <NavLink to="/admin/tickets">الطلبات</NavLink>
-        <NavLink to="/admin/availability">الحضور</NavLink>
-        <NavLink to="/admin/refunds">الاستردادات</NavLink>
-        <NavLink to="/admin/notifications">إبلاغ العملاء</NavLink>
-        <span className="admin-nav__spacer" />
-        <span className="muted">{staff.fullName}</span>
-        <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>
-          تسجيل الخروج
-        </button>
-      </nav>
+    <DashboardShell
+      navLabel="قائمة الإدارة"
+      items={ADMIN_NAV}
+      identity={identity}
+      onLogout={onLogout}
+    >
       <Outlet />
-    </div>
+    </DashboardShell>
   );
 }
