@@ -12,7 +12,14 @@ import {
   SYNONYMS,
   TOPIC_ORDER,
 } from './chat.policy.js';
-import { detectLanguage, hasAnyWord, tokenize, variantsOf, wordsMatch } from './chat.text.js';
+import {
+  detectLanguage,
+  hasAnyWord,
+  looksPersonal,
+  tokenize,
+  variantsOf,
+  wordsMatch,
+} from './chat.text.js';
 
 export function detectIntents(words) {
   return new Set(
@@ -78,8 +85,13 @@ export function compose({ message, serviceSlug }, knowledge) {
         ? [contextService]
         : [];
 
+  // Warnings come first. The message is never stored or logged, but people should not get used to typing these.
+  const personalData = looksPersonal(message);
+  const warnings = [];
+  if (intents.has('credentials')) warnings.push(phrase(lang, 'credentials'));
+  if (personalData) warnings.push(phrase(lang, 'personalData'));
+
   const parts = [];
-  if (intents.has('credentials')) parts.push(phrase(lang, 'credentials'));
 
   const summary = !asksAboutAService;
   for (const service of services) {
@@ -98,15 +110,14 @@ export function compose({ message, serviceSlug }, knowledge) {
     parts.push(topicAnswer(lang, topic, knowledge));
   }
 
-  const onlyWarnings = parts.length === (intents.has('credentials') ? 1 : 0);
   let showSuggestions = false;
-  if (onlyWarnings) {
+  if (parts.length === 0) {
     if (intents.has('greeting')) {
       parts.push(phrase(lang, 'greeting'));
       showSuggestions = true;
     } else if (intents.has('thanks')) {
       parts.push(phrase(lang, 'thanks'));
-    } else if (!intents.has('credentials')) {
+    } else if (warnings.length === 0) {
       parts.push(phrase(lang, 'notUnderstood'));
       showSuggestions = true;
     }
@@ -114,7 +125,7 @@ export function compose({ message, serviceSlug }, knowledge) {
 
   return {
     lang,
-    text: parts.join('\n\n'),
+    text: [...warnings, ...parts].join('\n\n'),
     services: links,
     suggestions: showSuggestions ? suggestions(lang, knowledge) : [],
     // For the metadata log line only (T6.3); never sent to the browser.
@@ -123,6 +134,7 @@ export function compose({ message, serviceSlug }, knowledge) {
       matched: services.length,
       candidates: services.length === 0 ? candidates.length : 0,
       contextUsed: services.length > 0 && matched.length === 0,
+      personalData,
     },
   };
 }

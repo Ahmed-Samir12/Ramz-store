@@ -83,6 +83,17 @@ export function wordsMatch(a, b) {
   return common >= 4 && common >= 0.75 * shorter;
 }
 
+// True when the message seems to hold personal data the assistant never needs: an email address, or a run of 9 or
+// more digits once spaces, dots and dashes between digits are removed (Saudi mobile 5XXXXXXXX / 05... / 9665...,
+// national ID or iqama, card numbers, IBAN digits). Prices and quantities ("150", "5 copies") stay under 9 digits.
+// Only used to show a warning: nothing is stored or sent anywhere.
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
+
+export function looksPersonal(text) {
+  const digits = normalize(text).replace(/(\d)\s+(?=\d)/g, '$1');
+  return EMAIL.test(String(text ?? '')) || /\d{9,}/.test(digits);
+}
+
 // The forms a word is compared in: itself, and without a joined "و" (and) when 4+ letters remain, so "وتجديد"
 // (in "إصدار وتجديد الرخصة") also counts as "تجديد". Both forms are kept because many words start with و
 // (وثائق, ورق): the extra form can only add a comparison, never lose one.
