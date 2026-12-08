@@ -31,6 +31,11 @@ import {
 import { refundsAdminRouter } from './modules/refunds/refunds.routes.js';
 import { staffTicketsRouter } from './modules/staff-tickets/staff-tickets.routes.js';
 import { ticketsAdminRouter } from './modules/tickets/admin-tickets.routes.js';
+import { accountRouter } from './modules/account/account.routes.js';
+import {
+  adminStatisticsRouter,
+  staffStatisticsRouter,
+} from './modules/statistics/statistics.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -100,6 +105,8 @@ export function createApp({
   app.use('/api/v1', staffRouter(useRedis));
   app.use('/api/v1/staff', presenceRouter(useRedis)); // after staffRouter: login, logout, me are answered there first
   app.use('/api/v1/staff/tickets', staffTicketsRouter(useRedis));
+  app.use('/api/v1/staff/statistics', staffStatisticsRouter(useRedis)); // M7: the employee's own numbers (ADR-045)
+  app.use('/api/v1/me', accountRouter(useRedis)); // T7.5: the logged-in staff member's own account (ADR-046)
 
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
@@ -112,6 +119,7 @@ export function createApp({
   app.use('/api/v1/admin', availabilityAdminRouter(useRedis));
   app.use('/api/v1/admin', refundsAdminRouter(useRedis));
   app.use('/api/v1/admin', ticketsAdminRouter(useRedis));
+  app.use('/api/v1/admin', adminStatisticsRouter(useRedis)); // M7, read only (ADR-045)
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

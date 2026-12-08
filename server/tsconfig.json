@@ -20,6 +20,7 @@
     "src/modules/refunds/refunds.repository.js",
     "src/modules/tickets/tickets.repository.js",
     "src/modules/notifications/email.repository.js",
-    "src/modules/retention/retention.repository.js"
+    "src/modules/retention/retention.repository.js",
+    "src/modules/statistics/statistics.repository.js"
   ]
 }
