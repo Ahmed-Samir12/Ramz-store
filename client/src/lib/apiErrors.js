@@ -36,6 +36,10 @@ const ISSUE_MESSAGES = {
   request_rejected: 'تعذّر قبول الطلب. حدّث الصفحة وحاول مرة أخرى.',
   details_too_large: 'حجم بيانات النموذج كبير جداً.',
   invalid_ticket_code: 'رقم الطلب غير صحيح. مثال: RZ-ABCD2345',
+  // Personal account and password (T7.5).
+  incorrect: 'كلمة المرور الحالية غير صحيحة.',
+  same_as_current: 'اختر كلمة مرور مختلفة عن الحالية.',
+  nothing_to_update: 'لا يوجد تغيير لحفظه.',
 };
 
 // Errors that are not about one field (409 and similar). The `code` comes from the server.
@@ -68,6 +72,7 @@ const CODE_MESSAGES = {
   TICKET_NOT_TIMED_OUT: 'هذا الطلب لم يعد في حالة انتهاء المهلة. حدّث الصفحة.',
   NO_PAID_PAYMENT:
     'لا توجد دفعة مدفوعة لهذا الطلب، فلا يمكن للنظام استرداد مبلغ له. راجع لوحة موسيار.',
+  EMAIL_TAKEN: 'هذا البريد مستخدم لحساب آخر.',
   TOO_MANY_PAYMENT_ATTEMPTS: 'تجاوزت عدد محاولات الدفع المسموحة لهذا الطلب. تواصل مع الفرع.',
 };
 

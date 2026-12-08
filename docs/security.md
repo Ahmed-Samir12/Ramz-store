@@ -49,6 +49,17 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
   proves the message never reaches the logs). Messages that look like they hold a phone, ID, card, IBAN or email, and
   questions about passwords or codes, get a warning.
 
+- **done** Statistics (M7, [plan](plans/m7-statistics-plan.md)): GET only, role guards on every route (401/403
+  tested), per-staff limits, strict queries (an `employeeId` or any unknown key is a 400). Employee statistics take the
+  id from the session only and filter on it in SQL (a two-employee test). No customer column is selected; a test
+  checks that the seeded customer name, phone and email never appear in any answer, and the employee table has no
+  email. Parameterized SQL only (`$queryRaw` and `sqltag` fragments).
+
+- **done** Personal account `/me` (T7.5, ADR-046): strict body (role, branch, active, capacity and password keys are
+  a 400), field-by-field update (no mass assignment), explicit selects (no hash in any answer), email change only with
+  the current password, password change only through the existing `change-password` (session regenerated, other
+  sessions revoked), CSRF, per-staff limits, audit rows without values. Open: a changed email is not verified.
+
 ## Threat list (short)
 
 | Threat                                      | Main defence                                                             |

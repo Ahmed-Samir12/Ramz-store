@@ -324,3 +324,32 @@
   migration), the admin email-problems list and bounced flag, `RESEND_WEBHOOK_SECRET`. Added: SMTP transport through
   Nodemailer for development (refused in production), `SMTP_*` settings. Trade-off accepted: bounces and complaints
   are watched in the Resend dashboard, not handled by the app. Branch `refactor/simple-email`.
+
+- **2026-12-08 (M7 statistics and dashboards, T7.5 `/me`, ADR-045, ADR-046):** Branch `feat/m7-statistics` from `main`
+  `b78c30f`. Your choices: Recharts for charts; name freely editable and email only with the current password; `/me`
+  reuses the existing change-password endpoint. Built:
+  - `modules/statistics/` (admin overview, trends, breakdowns, employee performance; employee overview and trends).
+    The metric definitions the build guide left open are now fixed in
+    [m7-statistics-plan.md](plans/m7-statistics-plan.md): Riyadh periods from the database clock, tickets by
+    `paid_at`, refunds only when SUCCEEDED and dated by their event, processing time and customer wait kept apart.
+  - `modules/account/` (`GET`/`PATCH /api/v1/me`).
+  - A dashboard shell with a sidebar, outside the public layout. The admin overview has charts, a performance table,
+    the live board and alerts. The employee dashboard has its own KPIs. The `/me` page serves both roles.
+
+  No migration, no index (no measurement needs one yet), and no change to auth, sessions, CSRF, payments, refunds,
+  state transitions, assignment, presence or deadlines.
+
+  Found in the browser, not by tests, and fixed:
+  - **chart labels over the bars:** RTL flips SVG `text-anchor`; fixed by making the chart surface LTR;
+  - **a 375px phone scrolled sideways:** an implicit `auto` grid track grew to the board table; fixed with
+    `minmax(0, 1fr)`;
+  - **already there before M7:** after an admin logs out, the login page can carry `from=/admin`, so the next employee to log
+    in on that computer landed on "admins only". `landing()` now honours an `/admin` `from` only for an admin; this is
+    the only change outside M7, with 6 new tests.
+
+  Open:
+  - No `EXPLAIN` on a large table.
+  - No custom-range picker in the UI (the API supports it).
+  - No CSV export.
+  - Email changes are not verified.
+  - No admin employee page in the sidebar yet.

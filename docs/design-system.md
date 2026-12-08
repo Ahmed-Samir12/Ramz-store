@@ -33,4 +33,16 @@ Radii `--radius-sm` to `--radius-xl` (12-18px for cards), `--radius-pill`. Spaci
 
 ## Not built yet (needs backend or later phases)
 
-Toasts, modals and dialogs (build when a screen needs them), dashboard sidebar layout, charts.
+Toasts, modals and dialogs (build when a screen needs them).
+
+## Dashboards (M7, ADR-045, built 2026-12-08)
+
+- `DashboardShell`: sidebar on the right (sticky, CSS grid) on wide screens; a drawer with a menu button on narrow
+  screens (`aria-expanded`, Escape, closes on navigation). Used by `AdminLayout` and `StaffLayout`; dashboards no
+  longer render inside the public `Layout`.
+- `DashboardHeader`, `StatCard` (value, hint, delta against the previous period), `ChartCard` (title, text summary,
+  "show as table", empty state), `PeriodSelect` (`aria-pressed` buttons), `EmptyState`, `ErrorState` (stale data
+  notice), `Skeleton`.
+- Charts (`components/charts/`, Recharts, lazy chunk): `TrendChart`, `GroupedBarChart`, `HorizontalBarChart`,
+  `DonutChart`. Colours come from the tokens at runtime; x-axis reversed and y-axis on the right for RTL; bars from 0.
+- Styles: `styles/dashboard.css`, `styles/account.css`. Tokens and logical properties only.

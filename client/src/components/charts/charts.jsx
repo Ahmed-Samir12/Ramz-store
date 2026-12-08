@@ -1,0 +1,245 @@
+import { useState } from 'react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+
+// The Recharts wrappers of the dashboards (ADR-045). Loaded lazily (./lazy.js), so the public booking pages never
+// download Recharts. Every chart here is drawn aria-hidden inside a ChartCard, which carries the text summary and the
+// data table. Rules: bars and areas start at 0 (no truncated axis), integers only for counts, RTL reading order
+// (time runs right to left, the value axis is on the right), Arabic tooltips.
+
+// Colours come from the design tokens (styles/tokens.css) at run time: no colour is defined twice (ADR-026).
+const TOKEN_NAMES = {
+  primary: '--primary',
+  indigo: '--indigo',
+  navy: '--navy',
+  success: '--success',
+  warning: '--warning',
+  danger: '--danger',
+  muted: '--muted',
+  line: '--line',
+  blue: '--tone-blue-ink',
+  lavender: '--lavender',
+};
+
+function useTokens() {
+  const [tokens] = useState(() => {
+    const css = getComputedStyle(document.documentElement);
+    return Object.fromEntries(
+      Object.entries(TOKEN_NAMES).map(([key, name]) => [key, css.getPropertyValue(name).trim()]),
+    );
+  });
+  return tokens;
+}
+
+const colorOf = (tokens, name) => tokens[name] || tokens.primary || 'currentColor';
+
+function ChartTooltip({ active, payload, label, labelFormatter, valueFormatter }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      {label !== undefined && (
+        <p className="chart-tooltip__label">{labelFormatter ? labelFormatter(label) : label}</p>
+      )}
+      <ul>
+        {payload.map((item) => (
+          <li key={item.dataKey ?? item.name}>
+            <span
+              className="chart-tooltip__dot"
+              style={{ background: item.color ?? item.payload?.fill }}
+            />
+            {item.name}: <strong>{valueFormatter ? valueFormatter(item.value) : item.value}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const AXIS_TICK = { fontSize: 12 };
+
+// Counts or money over time. `series`: [{ key, label, color }] (color is a token name).
+export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, height = 260 }) {
+  const tokens = useTokens();
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
+        <CartesianGrid vertical={false} stroke={tokens.line} />
+        <XAxis
+          dataKey={xKey}
+          reversed
+          tickFormatter={xFormatter}
+          tick={{ ...AXIS_TICK, fill: tokens.muted }}
+          tickLine={false}
+          axisLine={{ stroke: tokens.line }}
+          minTickGap={16}
+        />
+        <YAxis
+          orientation="right"
+          allowDecimals={false}
+          domain={[0, 'auto']}
+          tickFormatter={valueFormatter}
+          tick={{ ...AXIS_TICK, fill: tokens.muted }}
+          tickLine={false}
+          axisLine={false}
+          width={56}
+        />
+        <Tooltip
+          content={<ChartTooltip labelFormatter={xFormatter} valueFormatter={valueFormatter} />}
+        />
+        {series.map((s) => (
+          <Area
+            key={s.key}
+            type="monotone"
+            dataKey={s.key}
+            name={s.label}
+            stroke={colorOf(tokens, s.color)}
+            fill={colorOf(tokens, s.color)}
+            fillOpacity={0.12}
+            strokeWidth={2}
+            isAnimationActive={false}
+          />
+        ))}
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+// Side-by-side bars per bucket (collected vs refunded).
+export function GroupedBarChart({ data, xKey, xFormatter, series, valueFormatter, height = 260 }) {
+  const tokens = useTokens();
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} barGap={2}>
+        <CartesianGrid vertical={false} stroke={tokens.line} />
+        <XAxis
+          dataKey={xKey}
+          reversed
+          tickFormatter={xFormatter}
+          tick={{ ...AXIS_TICK, fill: tokens.muted }}
+          tickLine={false}
+          axisLine={{ stroke: tokens.line }}
+          minTickGap={16}
+        />
+        <YAxis
+          orientation="right"
+          domain={[0, 'auto']}
+          tickFormatter={valueFormatter}
+          tick={{ ...AXIS_TICK, fill: tokens.muted }}
+          tickLine={false}
+          axisLine={false}
+          width={64}
+        />
+        <Tooltip
+          cursor={{ fill: tokens.lavender }}
+          content={<ChartTooltip labelFormatter={xFormatter} valueFormatter={valueFormatter} />}
+        />
+        {series.map((s) => (
+          <Bar
+            key={s.key}
+            dataKey={s.key}
+            name={s.label}
+            fill={colorOf(tokens, s.color)}
+            radius={[4, 4, 0, 0]}
+            maxBarSize={28}
+            isAnimationActive={false}
+          />
+        ))}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+// Horizontal bars, one per named item (categories, branches). Bars grow from the right (RTL).
+export function HorizontalBarChart({ data, color = 'primary', valueFormatter, label = 'العدد' }) {
+  const tokens = useTokens();
+  const height = Math.max(120, data.length * 40 + 24);
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 16 }}>
+        <CartesianGrid horizontal={false} stroke={tokens.line} />
+        <XAxis
+          type="number"
+          reversed
+          allowDecimals={false}
+          domain={[0, 'auto']}
+          tickFormatter={valueFormatter}
+          tick={{ ...AXIS_TICK, fill: tokens.muted }}
+          tickLine={false}
+          axisLine={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="name"
+          orientation="right"
+          width={110}
+          tick={{ ...AXIS_TICK, fill: tokens.navy }}
+          tickLine={false}
+          axisLine={false}
+        />
+        <Tooltip
+          cursor={{ fill: tokens.lavender }}
+          content={<ChartTooltip valueFormatter={valueFormatter} />}
+        />
+        <Bar
+          dataKey="value"
+          name={label}
+          fill={colorOf(tokens, color)}
+          radius={[4, 0, 0, 4]}
+          maxBarSize={22}
+          isAnimationActive={false}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+// A donut of parts of a whole. `data`: [{ name, value, color }]; zero slices are dropped (they cannot be seen anyway
+// and the table still lists them).
+export function DonutChart({ data, valueFormatter, centerLabel, height = 240 }) {
+  const tokens = useTokens();
+  const slices = data.filter((d) => d.value > 0);
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <PieChart>
+        <Tooltip content={<ChartTooltip valueFormatter={valueFormatter} />} />
+        <Pie
+          data={slices}
+          dataKey="value"
+          nameKey="name"
+          innerRadius="58%"
+          outerRadius="88%"
+          paddingAngle={slices.length > 1 ? 2 : 0}
+          stroke="none"
+          isAnimationActive={false}
+        >
+          {slices.map((slice) => (
+            <Cell key={slice.name} fill={colorOf(tokens, slice.color)} />
+          ))}
+        </Pie>
+        {centerLabel && (
+          <text
+            x="50%"
+            y="50%"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            className="chart-center-label"
+          >
+            {centerLabel}
+          </text>
+        )}
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
