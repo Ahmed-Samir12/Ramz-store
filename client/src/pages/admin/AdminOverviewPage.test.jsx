@@ -472,7 +472,11 @@ describe('admin sidebar', () => {
     );
     expect(within(nav).getByRole('link', { name: 'الطلبات' })).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: 'حسابي' })).toHaveAttribute('href', '/me');
-    expect(within(nav).queryByRole('link', { name: 'الموظفون' })).toBeNull(); // no page yet: no dead link
+    // ADR-047: the employees page now exists, so the sidebar links to it (before, no page meant no link).
+    expect(within(nav).getByRole('link', { name: 'الموظفون' })).toHaveAttribute(
+      'href',
+      '/admin/employees',
+    );
   });
 
   it('the mobile menu button opens and closes the drawer and says so', async () => {

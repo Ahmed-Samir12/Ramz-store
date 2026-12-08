@@ -16,6 +16,10 @@ import { NotFound } from './pages/NotFound.jsx';
 // dashboard frames, is its own chunk, fetched the first time it is needed. A visitor booking a service never
 // downloads the admin or staff code.
 const AccountPage = lazyNamed(() => import('./pages/account/AccountPage.jsx'), 'AccountPage');
+const ConfirmEmailPage = lazyNamed(
+  () => import('./pages/account/ConfirmEmailPage.jsx'),
+  'ConfirmEmailPage',
+);
 const AdminLayout = lazyNamed(() => import('./pages/admin/AdminLayout.jsx'), 'AdminLayout');
 const AdminOverviewPage = lazyNamed(
   () => import('./pages/admin/AdminOverviewPage.jsx'),
@@ -41,6 +45,14 @@ const NotificationsPage = lazyNamed(
 const RefundsPage = lazyNamed(() => import('./pages/admin/RefundsPage.jsx'), 'RefundsPage');
 const ServiceEditor = lazyNamed(() => import('./pages/admin/ServiceEditor.jsx'), 'ServiceEditor');
 const ServicesPage = lazyNamed(() => import('./pages/admin/ServicesPage.jsx'), 'ServicesPage');
+const EmployeesPage = lazyNamed(
+  () => import('./pages/admin/employees/EmployeesPage.jsx'),
+  'EmployeesPage',
+);
+const EmployeeDetailPage = lazyNamed(
+  () => import('./pages/admin/employees/EmployeeDetailPage.jsx'),
+  'EmployeeDetailPage',
+);
 const Booking = lazyNamed(() => import('./pages/Booking.jsx'), 'Booking');
 const Category = lazyNamed(() => import('./pages/Category.jsx'), 'Category');
 const Pay = lazyNamed(() => import('./pages/Pay.jsx'), 'Pay');
@@ -96,6 +108,8 @@ export function App() {
                 <Route path="services/new" element={<ServiceEditor />} />
                 <Route path="services/:id" element={<ServiceEditor />} />
                 <Route path="branches" element={<BranchesPage />} />
+                <Route path="employees" element={<EmployeesPage />} />
+                <Route path="employees/:id" element={<EmployeeDetailPage />} />
                 <Route path="availability" element={<AvailabilityPage />} />
                 <Route path="refunds" element={<RefundsPage />} />
                 <Route path="tickets" element={<AdminTicketsPage />} />
@@ -107,6 +121,7 @@ export function App() {
             <Route path="me" element={<RequireSignedIn />}>
               <Route element={<RoleLayout />}>
                 <Route index element={<AccountPage />} />
+                <Route path="confirm-email" element={<ConfirmEmailPage />} />
               </Route>
             </Route>
           </Route>

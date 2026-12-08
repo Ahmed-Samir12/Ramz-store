@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import { DashboardShell } from '../../components/dashboard/DashboardShell.jsx';
 
 // The frame of every admin page (M7, ADR-045): the dashboard sidebar with the admin's real pages only (no link to a
-// page that does not exist: employee management has an API but no page yet). The nav keeps its accessible name
+// page that does not exist). الموظفون was added with its page (ADR-047). The nav keeps its accessible name
 // "قائمة الإدارة" (tests and screen-reader users rely on it).
 const ADMIN_NAV = [
   { to: '/admin', end: true, label: 'نظرة عامة', icon: 'grid' },
@@ -13,7 +13,8 @@ const ADMIN_NAV = [
   { to: '/admin/services', label: 'الخدمات', icon: 'layers' },
   { to: '/admin/categories', label: 'التصنيفات والمجموعات', icon: 'tag' },
   { to: '/admin/branches', label: 'الفروع', icon: 'building' },
-  { to: '/admin/availability', label: 'الحضور', icon: 'users' },
+  { to: '/admin/employees', label: 'الموظفون', icon: 'users' },
+  { to: '/admin/availability', label: 'الحضور', icon: 'clock' },
   { to: '/admin/refunds', label: 'الاستردادات', icon: 'refund' },
   { to: '/admin/notifications', label: 'إبلاغ العملاء', icon: 'bell' },
   { to: '/me', label: 'حسابي', icon: 'user' },
