@@ -2,8 +2,9 @@ import { Link, NavLink, Outlet } from 'react-router';
 import { LogoMark } from './Logo.jsx';
 import { Icon } from './Icon.jsx';
 import { ScrollToTop } from './ScrollToTop.jsx';
+import { ChatWidget } from './ChatWidget.jsx';
 
-// The frame shared by every page: skip link, header, main area, footer.
+// The frame shared by every page: skip link, header, main area, footer, and the chat assistant (hidden on staff pages).
 export function Layout() {
   return (
     <>
@@ -52,6 +53,7 @@ export function Layout() {
           <p className="foot__note">احجز خدماتك الإلكترونية واستلمها من أقرب فرع.</p>
         </div>
       </footer>
+      <ChatWidget />
     </>
   );
 }

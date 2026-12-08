@@ -10,6 +10,7 @@ import './styles/home.css';
 import './styles/catalog.css';
 import './styles/availability.css';
 import './styles/staff.css';
+import './styles/chat.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
