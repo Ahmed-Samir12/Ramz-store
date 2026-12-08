@@ -131,7 +131,7 @@ export function ChatWidget() {
         >
           <header className="chat__head">
             <h2 id={titleId} className="chat__title">
-              مساعد مكتبة الرمز
+              مساعد شركة الرمز
             </h2>
             <button
               type="button"

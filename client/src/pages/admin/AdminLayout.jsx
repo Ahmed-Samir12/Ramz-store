@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
+import { Loader } from '../../components/Loader.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { DashboardShell } from '../../components/dashboard/DashboardShell.jsx';
 
@@ -45,7 +47,9 @@ export function AdminLayout() {
       identity={identity}
       onLogout={onLogout}
     >
-      <Outlet />
+      <Suspense fallback={<Loader page />}>
+        <Outlet />
+      </Suspense>
     </DashboardShell>
   );
 }

@@ -24,7 +24,7 @@ export function completedMessage({ customerName, serviceName, publicCode, branch
   const text =
     `مرحباً ${clip(customerName, 80)}، خدمتك (${clip(serviceName, 120)}) ` +
     `برقم الطلب ${clip(publicCode, 20)} جاهزة للاستلام في ${clip(branchName, 80)}. ` +
-    'شكراً لاختيارك مكتبة الرمز الرقمية.';
+    'شكراً لاختيارك شركة الرمز الرقمية للخدمات العامة والتعقيب.';
   return text.slice(0, MAX_MESSAGE_LENGTH);
 }
 

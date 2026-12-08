@@ -40,7 +40,7 @@ describe('ChatWidget', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
     await user.keyboard('{Enter}');
-    const dialog = screen.getByRole('dialog', { name: 'مساعد مكتبة الرمز' });
+    const dialog = screen.getByRole('dialog', { name: 'مساعد شركة الرمز' });
     expect(screen.getByLabelText('اكتب سؤالك')).toHaveFocus();
     expect(
       screen.getByRole('button', { name: 'إغلاق المساعد', expanded: true }),

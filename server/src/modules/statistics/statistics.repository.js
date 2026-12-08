@@ -34,26 +34,49 @@ const bucketOf = (at, granularity) => sql`
     ELSE date_trunc('month', (${at}) AT TIME ZONE ${TZ})
   END`;
 
-// Refunds that really paid money back, with WHEN. The refunds table has no success timestamp, so the time is the
-// `refunded` / `refund_succeeded` ticket event the worker writes in the same transaction as status = SUCCEEDED
-// (refunds.service.js succeed()), matched by data.refundId. A row without that event (none are expected) falls back
-// to refunds.created_at. Only refunds of a payment with status PAID count: a duplicate charge is stored as a FAILED
-// payment, its money is never counted as collected, so its refund is not subtracted either (documented gap).
-const SUCCEEDED_REFUNDS = sql`
-  SELECT r.id,
-         p.ticket_id,
-         coalesce(r.amount_halalas, p.amount_halalas) AS amount_halalas,
-         coalesce(ev.at, r.created_at) AS refunded_at
+// Refunds that really paid money back IN A PERIOD, with WHEN. The refunds table has no success timestamp, so the time
+// is the first `refunded` / `refund_succeeded` ticket event the worker writes in the same transaction as
+// status = SUCCEEDED (refunds.service.js succeed()), matched by data.refundId. A refund without that event (none are
+// expected) falls back to refunds.created_at. Only refunds of a payment with status PAID count: a duplicate charge is
+// stored as a FAILED payment, its money is never counted as collected, so its refund is not subtracted either
+// (documented gap).
+//
+// Bounded by the period (M7 follow-up, ADR-047). The first version dated EVERY succeeded refund ever made and then
+// filtered, so its cost grew with all history (EXPLAIN on 21 443 refunds). Now it starts from the refund events inside
+// [from, to) (partial index ticket_events_refund_at_idx) and keeps an event only if no earlier refund event of the same
+// refund exists, which is exactly "the first event is in the period". Same definition, same results (tests unchanged).
+// The refundId is compared as text, so a malformed event can never make the query fail.
+/**
+ * @param {Date} from
+ * @param {Date} to
+ * @returns {Sql}
+ */
+const succeededRefundsIn = (from, to) => sql`
+  SELECT r.id, p.ticket_id, coalesce(r.amount_halalas, p.amount_halalas) AS amount_halalas,
+         e.created_at AS refunded_at
+  FROM ticket_events e
+  JOIN payments p ON p.ticket_id = e.ticket_id AND p.status = 'PAID'::"PaymentStatus"
+  JOIN refunds r ON r.payment_id = p.id AND r.id::text = e.data ->> 'refundId'
+                AND r.status = 'SUCCEEDED'::"RefundStatus"
+  WHERE e.type IN ('refunded', 'refund_succeeded')
+    AND e.created_at >= ${from} AND e.created_at < ${to}
+    AND NOT EXISTS (
+      SELECT 1 FROM ticket_events earlier
+      WHERE earlier.ticket_id = e.ticket_id
+        AND earlier.type IN ('refunded', 'refund_succeeded')
+        AND earlier.data ->> 'refundId' = e.data ->> 'refundId'
+        AND (earlier.created_at, earlier.id) < (e.created_at, e.id))
+  UNION ALL
+  SELECT r.id, p.ticket_id, coalesce(r.amount_halalas, p.amount_halalas), r.created_at
   FROM refunds r
   JOIN payments p ON p.id = r.payment_id AND p.status = 'PAID'::"PaymentStatus"
-  LEFT JOIN LATERAL (
-    SELECT min(e.created_at) AS at
-    FROM ticket_events e
-    WHERE e.ticket_id = p.ticket_id
-      AND e.type IN ('refunded', 'refund_succeeded')
-      AND e.data ->> 'refundId' = r.id::text
-  ) ev ON TRUE
-  WHERE r.status = 'SUCCEEDED'::"RefundStatus"`;
+  WHERE r.status = 'SUCCEEDED'::"RefundStatus"
+    AND r.created_at >= ${from} AND r.created_at < ${to}
+    AND NOT EXISTS (
+      SELECT 1 FROM ticket_events e
+      WHERE e.ticket_id = p.ticket_id
+        AND e.type IN ('refunded', 'refund_succeeded')
+        AND e.data ->> 'refundId' = r.id::text)`;
 
 // ---- periods --------------------------------------------------------------------------------------------------------
 
@@ -150,8 +173,8 @@ export async function moneyTotals({ from, to }, db = prisma) {
     SELECT
       (SELECT coalesce(sum(amount_halalas), 0)::float8 FROM payments
         WHERE status = 'PAID'::"PaymentStatus" AND paid_at >= ${from} AND paid_at < ${to}) AS "collectedHalalas",
-      (SELECT coalesce(sum(amount_halalas), 0)::float8 FROM (${SUCCEEDED_REFUNDS}) r
-        WHERE r.refunded_at >= ${from} AND r.refunded_at < ${to}) AS "refundedHalalas"
+      (SELECT coalesce(sum(amount_halalas), 0)::float8 FROM (${succeededRefundsIn(from, to)}) r)
+        AS "refundedHalalas"
   `;
   return rows[0] ?? { collectedHalalas: 0, refundedHalalas: 0 };
 }
@@ -242,7 +265,7 @@ export function trendBuckets({ from, to }, granularity, step, db = prisma) {
         FROM payments WHERE status = 'PAID'::"PaymentStatus" AND paid_at >= ${from} AND paid_at < ${to}
       UNION ALL
       SELECT r.refunded_at, 0, 0, 0, 0, r.amount_halalas
-        FROM (${SUCCEEDED_REFUNDS}) r WHERE r.refunded_at >= ${from} AND r.refunded_at < ${to}
+        FROM (${succeededRefundsIn(from, to)}) r
     ),
     bucketed AS (SELECT ${at} AS b, ev.* FROM ev),
     series AS (SELECT generate_series(${first}, ${last}, ${step}::interval) AS b)

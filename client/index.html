@@ -5,10 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#5141c8" />
-    <title>مكتبة الرمز الرقمية</title>
+    <title>شركة الرمز الرقمية للخدمات العامة والتعقيب</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Boot loader (ADR-047): shown until React renders, styled by styles/loader.css (linked in <head> by the build). -->
+      <div class="boot" role="status">
+        <span class="loader__mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <p class="boot__name">شركة الرمز الرقمية للخدمات العامة والتعقيب</p>
+        <span class="loader__label">جارٍ التحميل…</span>
+      </div>
+    </div>
     <noscript>هذا الموقع يحتاج إلى تفعيل جافاسكربت ليعمل.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

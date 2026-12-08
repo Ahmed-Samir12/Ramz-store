@@ -3,12 +3,15 @@ import {
   DashboardErrorState,
   DashboardSkeleton,
 } from '../../../components/dashboard/DashboardStates.jsx';
+import { Icon } from '../../../components/Icon.jsx';
 import { presenceInfo } from '../../../lib/availability.js';
+import { downloadCsv, toCsv } from '../../../lib/csv.js';
 import {
   formatCount,
   formatDuration,
   formatPercent,
   periodLabel,
+  riyadhToday,
 } from '../../../lib/statistics.js';
 
 // Sortable columns: the server sorts by one of these whitelisted keys (GET /admin/statistics/employees?sort=&order=).
@@ -27,6 +30,40 @@ const COLUMNS = [
 // out. Completion rate = completed / (completed + timed out) in the period; "—" when they finished nothing. The live
 // status comes from the availability board (the server's computeStatus, ADR-032), joined here by id: never recomputed.
 // No email, no customer data.
+
+// CSV export (ADR-047): the rows on screen, as raw numbers a spreadsheet can sum (minutes, percent), built in the
+// browser from data the page already has. Names go through csv.js, which neutralises formula injection.
+export function performanceCsv(data, live) {
+  const minutes = (s) => (s === null ? '' : Math.round(s / 60));
+  const percent = (r) => (r === null ? '' : Math.round(r * 1000) / 10);
+  return toCsv(
+    [
+      'الموظف',
+      'الفرع',
+      'الحساب',
+      'الحالة الآن',
+      'المفتوحة',
+      'السعة',
+      'المكتملة',
+      'منتهية المهلة',
+      'متوسط الإنجاز (دقيقة)',
+      'نسبة الإنجاز (%)',
+    ],
+    data.employees.map((e) => [
+      e.fullName,
+      e.branchName ?? '',
+      e.active ? 'نشط' : 'موقوف',
+      live.has(e.id) ? presenceInfo(live.get(e.id)).label : '',
+      e.openTickets,
+      e.capacity,
+      e.completed,
+      e.timedOut,
+      minutes(e.avgProcessingSeconds),
+      percent(e.completionRate),
+    ]),
+  );
+}
+
 export function EmployeePerformanceTable({ result, board, sort, onSort }) {
   const { data, error, reload } = result;
   const fresh = data && data.sort === sort.key && data.order === sort.order;
@@ -67,7 +104,23 @@ export function EmployeePerformanceTable({ result, board, sort, onSort }) {
         <h2 id="performance-title" className="dash-section__title">
           أداء الموظفين
         </h2>
-        {data && <p className="muted">{periodLabel(data.period.key)}</p>}
+        <div className="dash-section__actions">
+          {data && <p className="muted">{periodLabel(data.period.key, data.period)}</p>}
+          {data && data.employees.length > 0 && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              onClick={() => {
+                const from = riyadhToday(new Date(data.period.from));
+                const to = riyadhToday(new Date(new Date(data.period.to).getTime() - 1));
+                downloadCsv(`employee-performance_${from}_${to}.csv`, performanceCsv(data, live));
+              }}
+            >
+              <Icon name="download" size={18} />
+              تصدير CSV
+            </button>
+          )}
+        </div>
       </div>
       <p className="muted dash-section__note">
         نسبة الإنجاز = المكتملة ÷ (المكتملة + منتهية المهلة) خلال الفترة. يُنسب الطلب للموظف الذي

@@ -73,10 +73,49 @@ export const PERIODS = [
   { key: '30d', label: '30 يوماً' },
   { key: '90d', label: '90 يوماً' },
 ];
-export const periodLabel = (key) => {
+const rangeDayFormat = new Intl.DateTimeFormat(LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: REPORT_TIMEZONE,
+});
+
+// "آخر 30 يوماً" for a preset. For a custom range, give the server's period view ({ from, to } as ISO instants,
+// `to` exclusive) to get the real dates; without it the generic words "فترة مخصصة".
+export const periodLabel = (key, view) => {
   const found = PERIODS.find((p) => p.key === key);
-  return found ? `آخر ${found.label}` : 'فترة مخصصة';
+  if (found) return `آخر ${found.label}`;
+  if (key === 'custom' && view?.from && view?.to) {
+    const last = new Date(new Date(view.to).getTime() - 1);
+    return `من ${rangeDayFormat.format(new Date(view.from))} إلى ${rangeDayFormat.format(last)}`;
+  }
+  return 'فترة مخصصة';
 };
+
+// The longest custom range the server accepts (statistics.policy.js MAX_CUSTOM_DAYS).
+export const MAX_CUSTOM_DAYS = 366;
+
+// Today's date in Riyadh as YYYY-MM-DD (the format of <input type="date"> and of the API).
+const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: REPORT_TIMEZONE });
+export const riyadhToday = (date = new Date()) => isoDayFormat.format(date);
+
+// Checks a custom range the way the server will, so the admin gets an answer before any request. Returns null when
+// valid, otherwise a code: 'missing', 'order', 'in_future', 'too_long'. The server still checks (it is the authority).
+export function validateRange(from, to, today = riyadhToday()) {
+  const pattern = /^\d{4}-\d{2}-\d{2}$/;
+  if (!pattern.test(from ?? '') || !pattern.test(to ?? '')) return 'missing';
+  if (from > to) return 'order';
+  if (to > today) return 'in_future';
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+  if (days > MAX_CUSTOM_DAYS) return 'too_long';
+  return null;
+}
+
+// The query string of a selection: { key: '30d' } or { key: 'custom', from, to }.
+export const periodQuery = (selection) =>
+  selection.key === 'custom'
+    ? `from=${selection.from}&to=${selection.to}`
+    : `period=${selection.key}`;
 
 export const GRANULARITIES = [
   { key: 'day', label: 'يومي' },
@@ -128,3 +167,11 @@ export const STATUS_TONE = {
   REFUND_FAILED: 'danger',
   CANCELLED: 'muted',
 };
+
+// Whether the server's period view ({ key, from }) answers the selection the admin made: same preset, or the same
+// custom start day (Riyadh). Used to ignore a late answer for a previous choice.
+export function sameSelection(view, selection) {
+  if (!view || view.key !== selection.key) return false;
+  if (selection.key !== 'custom') return true;
+  return riyadhToday(new Date(view.from)) === selection.from;
+}

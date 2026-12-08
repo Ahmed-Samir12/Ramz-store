@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useAuth } from './AuthContext.jsx';
+import { Loader } from '../components/Loader.jsx';
 
 // Hides the employee screens from everybody else. Only a convenience: the API refuses them anyway.
 export function RequireEmployee() {
@@ -9,11 +10,7 @@ export function RequireEmployee() {
   usePageTitle('لوحة الموظف');
 
   if (status === 'loading') {
-    return (
-      <p className="state" role="status">
-        جارٍ التحميل…
-      </p>
-    );
+    return <Loader page />;
   }
   if (status === 'error') {
     return (

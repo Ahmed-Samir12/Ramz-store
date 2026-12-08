@@ -1,8 +1,13 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { LogoMark } from './Logo.jsx';
 import { Icon } from './Icon.jsx';
 import { ScrollToTop } from './ScrollToTop.jsx';
-import { ChatWidget } from './ChatWidget.jsx';
+import { lazyNamed } from '../lib/lazyNamed.js';
+import { Loader } from './Loader.jsx';
+
+// The chat widget is not needed for the first paint: its own chunk, loaded after the page (ADR-047).
+const ChatWidget = lazyNamed(() => import('./ChatWidget.jsx'), 'ChatWidget');
 
 // The frame shared by every page: skip link, header, main area, footer, and the chat assistant (hidden on staff pages).
 export function Layout() {
@@ -16,7 +21,7 @@ export function Layout() {
         <div className="top__inner">
           <NavLink to="/" className="logo">
             <LogoMark />
-            مكتبة الرمز الرقمية
+            شركة الرمز الرقمية للخدمات العامة والتعقيب
           </NavLink>
           <nav className="nav" aria-label="القائمة الرئيسية">
             <NavLink to="/" end>
@@ -31,13 +36,15 @@ export function Layout() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        <Suspense fallback={<Loader page />}>
+          <Outlet />
+        </Suspense>
       </main>
       <footer className="foot">
         <div className="foot__inner">
           <p className="foot__brand">
             <LogoMark />
-            مكتبة الرمز الرقمية
+            شركة الرمز الرقمية للخدمات العامة والتعقيب
           </p>
           <ul className="foot__links">
             <li>
@@ -53,7 +60,9 @@ export function Layout() {
           <p className="foot__note">احجز خدماتك الإلكترونية واستلمها من أقرب فرع.</p>
         </div>
       </footer>
-      <ChatWidget />
+      <Suspense fallback={null}>
+        <ChatWidget />
+      </Suspense>
     </>
   );
 }

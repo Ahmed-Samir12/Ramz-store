@@ -1,3 +1,5 @@
+// loader.css first: the boot loader in index.html must be styled before the rest (ADR-047).
+import './styles/loader.css';
 import '@fontsource/tajawal/arabic-400.css';
 import '@fontsource/tajawal/arabic-500.css';
 import '@fontsource/tajawal/arabic-700.css';

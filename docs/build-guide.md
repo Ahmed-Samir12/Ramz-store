@@ -1370,7 +1370,7 @@ export function buildWhatsAppLink({ phone, message }) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 export const completedMessage = ({ customerName, serviceName, code, branchName }) =>
-  `مرحباً ${customerName}، خدمتك (${serviceName}) برقم التذكرة ${code} جاهزة للاستلام في فرع ${branchName}. شكراً لاختيارك مكتبة الرمز الرقمية.`;
+  `مرحباً ${customerName}، خدمتك (${serviceName}) برقم التذكرة ${code} جاهزة للاستلام في فرع ${branchName}. شكراً لاختيارك شركة الرمز الرقمية للخدمات العامة والتعقيب.`;
 ```
 
 **Steps:** store phones normalized at booking (T2.3); cap the message length at 500 characters; render the link with `a(href=link target='_blank' rel='noopener noreferrer')`.
@@ -1444,7 +1444,7 @@ Then insert a `client_notified` event. A second click does nothing and shows the
 
 **Steps**
 
-1. Env vars: `RESEND_API_KEY`, `EMAIL_FROM` (for example `مكتبة الرمز الرقمية <no-reply@yourdomain.sa>`), `RESEND_WEBHOOK_SECRET`. Validate them in `env.js`.
+1. Env vars: `RESEND_API_KEY`, `EMAIL_FROM` (for example `شركة الرمز الرقمية للخدمات العامة والتعقيب <no-reply@yourdomain.sa>`), `RESEND_WEBHOOK_SECRET`. Validate them in `env.js`.
 2. Adapter: `POST https://api.resend.com/emails` with `Authorization: Bearer <key>` and `from`, `to`, `subject`, `html`, `text` (verify the current API, and whether the official `resend` package is preferable). Timeout 10 s; do not log the body or the recipient.
 3. Templates in `src/modules/notifications/templates/`: one function per kind returning `{ subject, html, text }`. Right-to-left HTML (`dir="rtl"`), plain table layout, no external images. **These are plain JavaScript functions, not React components, so nothing escapes for you: escape every dynamic value yourself** with an `escapeHtml` function and test it with `<script>` in a customer name.
 4. Domain setup (do this early, it takes time): in the Resend dashboard add the client's domain, copy the DNS records (SPF and DKIM) into the domain's DNS, wait until verified, then add a DMARC record, for example `_dmarc TXT "v=DMARC1; p=none; rua=mailto:you@yourdomain.sa"`; tighten the policy after you have seen reports.
@@ -1496,7 +1496,7 @@ Then insert a `client_notified` event. A second click does nothing and shows the
 1. Env: `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_DAILY_LIMIT` (maximum requests per day). Validate in `env.js`.
 2. Body schema: `{ messages: [{ role: 'user' | 'assistant', content: string (1..500 chars) }] }` with at most 10 messages, the last one from `user`, `.strict()`. The server is stateless: the browser keeps the history in memory and sends it each time. The server **never accepts a `system` role** from the client.
 3. The system prompt (Arabic) contains these rules, in order:
-   - you are the information assistant of مكتبة الرمز الرقمية; answer only from the data below; if the answer is not there, say you do not know and point to the branch phone numbers;
+   - you are the information assistant of شركة الرمز الرقمية للخدمات العامة والتعقيب; answer only from the data below; if the answer is not there, say you do not know and point to the branch phone numbers;
    - never ask for, accept or repeat passwords, verification codes, ID numbers, card numbers or any personal data; if the user types some, tell them not to share it;
    - you cannot book, pay or change anything; to book, send the user to the service page link `/s/<slug>`;
    - give no legal advice and no promises about timing beyond the stated policies;

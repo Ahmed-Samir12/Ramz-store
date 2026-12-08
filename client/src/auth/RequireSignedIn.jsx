@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useAuth } from './AuthContext.jsx';
+import { Loader } from '../components/Loader.jsx';
 
 // For pages every logged-in staff member may open, whatever the role (/me, T7.5). Same states as RequireAdmin and
 // RequireEmployee. Only a convenience: the API refuses anyone without a valid session anyway.
@@ -10,11 +11,7 @@ export function RequireSignedIn() {
   usePageTitle('حسابي');
 
   if (status === 'loading') {
-    return (
-      <p className="state" role="status">
-        جارٍ التحميل…
-      </p>
-    );
+    return <Loader page />;
   }
   if (status === 'error') {
     return (

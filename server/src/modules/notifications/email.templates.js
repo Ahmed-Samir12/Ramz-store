@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { ticketCode } from '../../shared/schemas.js';
 import { cleanText } from '../../shared/text.js';
 
-export const BRAND = 'مكتبة الرمز الرقمية';
+export const BRAND = 'شركة الرمز الرقمية للخدمات العامة والتعقيب';
 
 export class TemplateError extends Error {
   constructor(reason) {

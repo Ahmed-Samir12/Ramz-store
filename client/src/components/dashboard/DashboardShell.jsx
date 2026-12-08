@@ -59,14 +59,14 @@ export function DashboardShell({ navLabel, items, identity, onLogout, children }
         </button>
         <span className="dash-brand">
           <LogoMark />
-          مكتبة الرمز الرقمية
+          شركة الرمز الرقمية للخدمات العامة والتعقيب
         </span>
       </header>
 
       <aside id={sidebarId} className="dash-sidebar">
         <span className="dash-brand dash-sidebar__brand">
           <LogoMark />
-          مكتبة الرمز الرقمية
+          شركة الرمز الرقمية للخدمات العامة والتعقيب
         </span>
 
         <nav className="dash-nav" aria-label={navLabel}>
