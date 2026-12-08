@@ -1462,6 +1462,10 @@ Then insert a `client_notified` event. A second click does nothing and shows the
 
 ## M6: AI assistant
 
+> **Superseded on 2026-12-08 by [ADR-043](adr/0043-rule-based-catalog-assistant.md):** M6 was built as a rule-based
+> assistant with no language model (`server/src/modules/chat/`). The steps below (Claude API, system prompt, prompt
+> caching, `AI_*` settings, paid evaluation) are kept for history and in case a model is reconsidered.
+
 **Before you start:** open the current Claude API documentation (messages endpoint, system prompts, prompt caching, model names). Check which models you may use and their prices. Model ids at the time of writing include `claude-haiku-5-5` (cheapest, good for FAQ) and `claude-sonnet-5-5`; put the id in an environment variable so you can change it without code (`AI_MODEL`).
 
 ### T6.1 Catalog snapshot (the assistant's knowledge)

@@ -308,3 +308,12 @@
   a synchronously throwing job could have left the new runner stuck.
 - **S8:** payment confirmation no longer waits for ticket assignment.
 - Still open, low: S4 (bidi characters in names), S5 (anonymous session lifetime), S7, S9, B1, Q1–Q3, Q5–Q7.
+
+- **2026-12-08 (M6, ADR-043):** First M6 plan used the OpenAI Responses API (masking, budget, circuit breaker, spend
+  limit). You asked for a free chatbot and chose option 1: **a rule-based catalog assistant with no language model**,
+  Arabic answers to Arabic questions and English to English, simple, no place for a model. Built T6.1 to T6.5 on
+  `feat/m6-ai-assistant`: knowledge from the active catalog with a 60 s cache cleared after admin saves
+  (`shared/catalog-cache.js`), `POST /api/v1/chat`, guardrails (per-IP limit, strict body, warnings, metadata-only
+  log), an accessible widget, and a 49-case evaluation set that runs in CI (100%, developer-written questions). ADR-010
+  amended. The OpenAI research is kept in ADR-043. Findings outside M6 are listed in the plan (local `.env`, CRLF
+  and Prettier on Windows, no branch phone numbers, typecheck missing from CI).

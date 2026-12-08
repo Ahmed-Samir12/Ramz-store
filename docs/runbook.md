@@ -162,6 +162,22 @@ Unsuppress an address (only when the customer confirms the mailbox works again):
   env, PM2 config). Putting it in `server/.env` does not work: Node creates the pool before the app reads that file.
 - The hash gate (2 at a time) stays the same whatever the pool size; it only protects the other threads.
 
+## Chat assistant (ADR-043)
+
+- **What it is:** a rule-based assistant at `POST /api/v1/chat` and a floating button on public pages. No AI
+  provider, no key, no cost per message, nothing stored. It reads the public catalog; an admin save is visible at
+  once on the same instance, within 60 seconds on another one.
+- **Improving answers:** the word lists, synonyms and limits are in `server/src/modules/chat/chat.policy.js`, the
+  sentences in `chat.answers.js`. After a change, `npm test -w server` runs the evaluation set
+  (`server/test/chat/eval.json`): every case must pass. Add the office's real questions there.
+- **Reading usage:** one `chat answered` log line per answer with `lang`, `intents`, `matched`, `candidates`,
+  `contextUsed`, `personalData` and `ms`, never the text. Many lines with `intents: []` and `matched: 0` mean
+  questions are not understood: ask the office which questions customers ask and extend the lists.
+- **Turning it off:** there is no switch (your choice, "keep it simple"). To hide it, remove `<ChatWidget />` from
+  `client/src/components/Layout.jsx` and deploy; the route can stay.
+- **When policies change** (24-hour rule, refunds, refund email), update the sentences in `chat.answers.js` in the
+  same change.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.
