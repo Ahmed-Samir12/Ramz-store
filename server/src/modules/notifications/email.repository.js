@@ -13,17 +13,6 @@ import { LEASE_MINUTES, MAX_ATTEMPTS, STALE_HOURS } from './email.policy.js';
  * @property {number} attempts
  * @property {boolean} stale
  */
-/** @typedef {{ id: number, ticketId: number | null, toEmail: string }} SentEmailRow */
-/**
- * @typedef {object} SuppressionRow
- * @property {string} email
- * @property {'BOUNCED' | 'COMPLAINED'} reason
- * @property {Date} createdAt
- * @property {Date} updatedAt
- * @property {number | null} ticketId
- * @property {string | null} publicCode
- */
-/** @typedef {{ ticketId: number, publicCode: string, email: string, reason: 'BOUNCED' | 'COMPLAINED' }} SuppressedEmail */
 /**
  * @typedef {object} OutboxRow
  * @property {number} id
@@ -137,29 +126,11 @@ export function scheduleRetry(id, attempts, delayMinutes, errorCode, db = prisma
   `;
 }
 
-// ---- bounces and complaints (T5.5, ADR-041) -------------------------------------------------------------------------
-
-// true when this webhook delivery is new; false when Resend (Svix) already delivered it.
-/**
- * @param {string} eventId
- * @param {string} type
- * @param {Db} [db]
- * @returns {Promise<boolean>}
- */
-export async function recordResendEvent(eventId, type, db = prisma) {
-  /** @type {{ id: number }[]} */
-  const rows = await db.$queryRaw`
-    INSERT INTO webhook_events (provider, event_id, type) VALUES ('resend', ${eventId}, ${type})
-    ON CONFLICT (provider, event_id) DO NOTHING
-    RETURNING id
-  `;
-  return rows.length === 1;
-}
+// ---- retention (review S3, ADR-042) ---------------------------------------------------------------------------------
 
 // Review S3 (ADR-042): blanks the address and the template data (the customer's name, the ticket code) of emails that
 // finished (SENT or FAILED) more than `days` days ago, at most `limit` per call. The row itself stays: kind, status,
-// attempts, provider id and error code are the delivery history. A complaint that arrives after this can no longer
-// suppress the address (suppression.service.js answers 'address_removed'). Returns how many rows were cleared.
+// attempts, provider id and error code are the delivery history. Returns how many rows were cleared.
 /**
  * @param {{ days: number, limit: number }} options
  * @param {Db} [db]
@@ -181,86 +152,6 @@ export function clearFinished({ days, limit }, db = prisma) {
     SET to_email = '', template_data = '{}'::jsonb
     WHERE id IN (SELECT id FROM batch)
   `;
-}
-
-/**
- * @param {string} providerMessageId
- * @param {Db} [db]
- * @returns {Promise<SentEmailRow | null>}
- */
-export async function findByProviderMessageId(providerMessageId, db = prisma) {
-  /** @type {SentEmailRow[]} */
-  const rows = await db.$queryRaw`
-    SELECT id, ticket_id AS "ticketId", to_email AS "toEmail"
-    FROM email_outbox WHERE provider_message_id = ${providerMessageId}
-  `;
-  return rows[0] ?? null;
-}
-
-// One row per mailbox (lower-cased). A later event updates the reason and the ticket: the newest problem is shown.
-/**
- * @param {{ email: string, reason: 'BOUNCED' | 'COMPLAINED', ticketId: number | null, providerMessageId: string }} row
- * @param {Db} [db]
- * @returns {Promise<number>}
- */
-export function suppress({ email, reason, ticketId, providerMessageId }, db = prisma) {
-  return db.$executeRaw`
-    INSERT INTO email_suppressions (email, reason, ticket_id, provider_message_id)
-    VALUES (lower(${email}), ${reason}, ${ticketId}, ${providerMessageId})
-    ON CONFLICT (email) DO UPDATE
-    SET reason = EXCLUDED.reason,
-        ticket_id = COALESCE(EXCLUDED.ticket_id, email_suppressions.ticket_id),
-        provider_message_id = EXCLUDED.provider_message_id,
-        updated_at = now()
-  `;
-}
-
-/**
- * @param {string} email
- * @param {Db} [db]
- * @returns {Promise<boolean>}
- */
-export async function isSuppressed(email, db = prisma) {
-  /** @type {unknown[]} */
-  const rows = await db.$queryRaw`
-    SELECT 1 FROM email_suppressions WHERE email = lower(${email})
-  `;
-  return rows.length === 1;
-}
-
-// The admin "email problems" list. The address leaves this function only masked (product decision 5): the full one
-// needs readSuppressedEmail, which the service audits.
-/**
- * @param {number} limit
- * @param {Db} [db]
- * @returns {Promise<SuppressionRow[]>}
- */
-export function listSuppressions(limit, db = prisma) {
-  return db.$queryRaw`
-    SELECT s.email, s.reason, s.created_at AS "createdAt", s.updated_at AS "updatedAt",
-           t.id AS "ticketId", t.public_code AS "publicCode"
-    FROM email_suppressions s
-    LEFT JOIN tickets t ON t.id = s.ticket_id
-    ORDER BY s.updated_at DESC, s.email
-    LIMIT ${limit}::int
-  `;
-}
-
-// The ticket's address, only when that address is suppressed (an admin has no reason to read the others).
-/**
- * @param {number} ticketId
- * @param {Db} [db]
- * @returns {Promise<SuppressedEmail | null>}
- */
-export async function readSuppressedEmail(ticketId, db = prisma) {
-  /** @type {SuppressedEmail[]} */
-  const rows = await db.$queryRaw`
-    SELECT t.id AS "ticketId", t.public_code AS "publicCode", t.customer_email AS email, s.reason
-    FROM tickets t
-    JOIN email_suppressions s ON s.email = lower(t.customer_email)
-    WHERE t.id = ${ticketId}
-  `;
-  return rows[0] ?? null;
 }
 
 // ---- developer send test (scripts/email-send-test.js) ---------------------------------------------------------------

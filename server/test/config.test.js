@@ -94,24 +94,85 @@ describe('buildConfig', () => {
   });
 });
 
-describe('email settings (T5.4)', () => {
+describe('email settings (T5.4, ADR-044)', () => {
   const key = 're_test_0123456789abcdef';
+  const sandbox = { SMTP_HOST: 'sandbox.smtp.mailtrap.io', SMTP_USER: 'u1', SMTP_PASS: 'p1' };
 
   it('leaves the email worker off without settings', () => {
-    expect(buildConfig(parseEnv(goodEnv)).email).toMatchObject({ enabled: false, apiKey: null });
+    expect(buildConfig(parseEnv(goodEnv)).email).toMatchObject({
+      transport: 'smtp',
+      enabled: false,
+    });
+    expect(buildConfig(parseEnv(production)).email).toMatchObject({
+      transport: 'resend',
+      enabled: false,
+      apiKey: null,
+    });
   });
 
-  it('turns it on with a key and a sender, in both sender forms', () => {
+  it('production sends through Resend with a key and a sender, in both sender forms', () => {
     for (const from of ['مكتبة الرمز <no-reply@ramz.example>', 'no-reply@ramz.example']) {
-      const config = buildConfig(parseEnv({ ...goodEnv, RESEND_API_KEY: key, EMAIL_FROM: from }));
-      expect(config.email).toMatchObject({ enabled: true, apiKey: key, from });
+      const config = buildConfig(
+        parseEnv({ ...production, RESEND_API_KEY: key, EMAIL_FROM: from }),
+      );
+      expect(config.email).toMatchObject({ transport: 'resend', enabled: true, apiKey: key, from });
     }
   });
 
-  it('needs both settings together', () => {
-    expect(() => parseEnv({ ...goodEnv, RESEND_API_KEY: key })).toThrow(/EMAIL_FROM/);
-    expect(() => parseEnv({ ...goodEnv, EMAIL_FROM: 'a@ramz.example' })).toThrow(/RESEND_API_KEY/);
+  it('development sends through SMTP, default port 2525, and ignores a Resend key', () => {
+    const config = buildConfig(
+      parseEnv({ ...goodEnv, ...sandbox, RESEND_API_KEY: key, EMAIL_FROM: 'a@ramz.example' }),
+    );
+    expect(config.email).toEqual({
+      transport: 'smtp',
+      enabled: true,
+      smtp: { host: 'sandbox.smtp.mailtrap.io', port: 2525, user: 'u1', pass: 'p1' },
+      from: 'a@ramz.example',
+      replyTo: null,
+    });
+    expect(config.email).not.toHaveProperty('apiKey');
   });
+
+  it('development stays off without EMAIL_FROM or SMTP_HOST', () => {
+    expect(buildConfig(parseEnv({ ...goodEnv, ...sandbox })).email.enabled).toBe(false);
+    expect(buildConfig(parseEnv({ ...goodEnv, EMAIL_FROM: 'a@ramz.example' })).email.enabled).toBe(
+      false,
+    );
+  });
+
+  it('production needs the Resend key and the sender together', () => {
+    expect(() => parseEnv({ ...production, RESEND_API_KEY: key })).toThrow(/EMAIL_FROM/);
+    expect(() => parseEnv({ ...production, EMAIL_FROM: 'a@ramz.example' })).toThrow(
+      /RESEND_API_KEY/,
+    );
+  });
+
+  it('production refuses SMTP (the sandbox would swallow real customer emails)', () => {
+    expect(() =>
+      parseEnv({ ...production, ...sandbox, RESEND_API_KEY: key, EMAIL_FROM: 'a@ramz.example' }),
+    ).toThrow(/SMTP_HOST/);
+  });
+
+  it('needs SMTP_USER and SMTP_PASS together, without printing the password', () => {
+    expect(() => parseEnv({ ...goodEnv, SMTP_HOST: 'h.example', SMTP_USER: 'u1' })).toThrow(
+      /SMTP_PASS/,
+    );
+    let message = '';
+    try {
+      parseEnv({ ...goodEnv, SMTP_HOST: 'h.example', SMTP_PASS: 'very-secret-pass' });
+    } catch (err) {
+      message = err.message;
+    }
+    expect(message).toMatch(/SMTP_USER/);
+    expect(message).not.toContain('very-secret-pass');
+  });
+
+  it.each(['smtp://h.example', 'h.example:2525', 'h example'])(
+    'refuses the SMTP host %j',
+    (host) => {
+      expect(() => parseEnv({ ...goodEnv, SMTP_HOST: host })).toThrow(/SMTP_HOST/);
+    },
+  );
 
   it.each([
     'no-at-sign',
@@ -120,7 +181,7 @@ describe('email settings (T5.4)', () => {
     'a@ramz.example, b@evil.example',
     '"Ramz" <a@ramz.example>',
   ])('refuses the sender %j (no header injection, one address)', (from) => {
-    expect(() => parseEnv({ ...goodEnv, RESEND_API_KEY: key, EMAIL_FROM: from })).toThrow(
+    expect(() => parseEnv({ ...production, RESEND_API_KEY: key, EMAIL_FROM: from })).toThrow(
       /EMAIL_FROM/,
     );
   });
@@ -129,7 +190,7 @@ describe('email settings (T5.4)', () => {
     let message = '';
     try {
       parseEnv({
-        ...goodEnv,
+        ...production,
         RESEND_API_KEY: 'sk_live_secretvalue123',
         EMAIL_FROM: 'a@ramz.example',
       });
@@ -139,43 +200,17 @@ describe('email settings (T5.4)', () => {
     expect(message).toMatch(/RESEND_API_KEY/);
     expect(message).not.toContain('secretvalue');
   });
-});
 
-describe('email settings (T5.5)', () => {
-  it('reads an optional reply address and webhook secret', () => {
-    const secret = 'whsec_' + Buffer.from('a'.repeat(24)).toString('base64');
-    const config = buildConfig(
-      parseEnv({
-        ...goodEnv,
-        EMAIL_REPLY_TO: 'support@ramz.example',
-        RESEND_WEBHOOK_SECRET: secret,
-      }),
-    );
-    expect(config.email).toMatchObject({ replyTo: 'support@ramz.example', webhookSecret: secret });
-    expect(buildConfig(parseEnv(goodEnv)).email).toMatchObject({
-      replyTo: null,
-      webhookSecret: null,
-    });
+  it('reads an optional reply address', () => {
+    const config = buildConfig(parseEnv({ ...goodEnv, EMAIL_REPLY_TO: 'support@ramz.example' }));
+    expect(config.email.replyTo).toBe('support@ramz.example');
+    expect(buildConfig(parseEnv(goodEnv)).email.replyTo).toBeNull();
   });
 
   it.each(['a@x.example, b@y.example', 'Ramz <a@x.example>', 'a@x.example\r\nBcc: b@y.example'])(
     'refuses the reply address %j',
     (value) => {
       expect(() => parseEnv({ ...goodEnv, EMAIL_REPLY_TO: value })).toThrow(/EMAIL_REPLY_TO/);
-    },
-  );
-
-  it.each(['whsec_short', 'secret-without-prefix-0123456789', 'whsec_not base64 at all!!'])(
-    'refuses the webhook secret %j, without printing it',
-    (value) => {
-      let message = '';
-      try {
-        parseEnv({ ...goodEnv, RESEND_WEBHOOK_SECRET: value });
-      } catch (err) {
-        message = err.message;
-      }
-      expect(message).toMatch(/RESEND_WEBHOOK_SECRET/);
-      expect(message).not.toContain(value);
     },
   );
 });

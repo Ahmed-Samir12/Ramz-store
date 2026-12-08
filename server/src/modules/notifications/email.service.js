@@ -27,10 +27,10 @@ const validAddress = (value) => address.safeParse(value).success && !/[\r\n]/.te
 
 const trackUrl = () => new URL('/track', config.baseUrl).toString();
 
-async function fail(claim, code, level = 'error') {
+async function fail(claim, code) {
   const done = await repo.markFailed(claim.id, claim.attempts, code);
   if (done) {
-    logger[level](
+    logger.error(
       { event: 'email_failed', outboxId: claim.id, kind: claim.kind, code },
       'email will not be sent: needs a person',
     );
@@ -80,8 +80,6 @@ export async function attemptEmail(claim) {
     throw err;
   }
   if (!validAddress(claim.toEmail)) return fail(claim, 'INVALID_ADDRESS');
-  // T5.5 (ADR-041): a permanent bounce or a complaint on this address. Sending again hurts the domain's reputation.
-  if (await repo.isSuppressed(claim.toEmail)) return fail(claim, 'SUPPRESSED', 'warn');
 
   let sent;
   try {
@@ -106,7 +104,7 @@ export async function attemptEmail(claim) {
       case 'config':
         logger.error(
           { event: 'email_provider_config', outboxId: claim.id, code },
-          'the email provider refused our key or domain: check RESEND_API_KEY and the sending domain',
+          'the email provider refused our settings: check RESEND_API_KEY and the domain (production) or SMTP_USER and SMTP_PASS (development)',
         );
         return { ...(await retryLater(claim, code, err.retryAfterSeconds)), stop: true };
       default:

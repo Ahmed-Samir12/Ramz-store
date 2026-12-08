@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/database/prisma.js';
 import { clearFinished } from '../../src/modules/notifications/email.repository.js';
-import { handleResendEvent } from '../../src/modules/notifications/suppression.service.js';
 import { deleteOldWebhookEvents } from '../../src/modules/retention/retention.repository.js';
 import { runRetention } from '../../src/modules/retention/retention.service.js';
 import { anonymizeClosed } from '../../src/modules/tickets/tickets.repository.js';
@@ -206,19 +205,6 @@ integrationDescribe('data retention (review S3, ADR-042)', () => {
       expect(await clearFinished({ days: 30, limit: 2 })).toBe(2);
       expect(await clearFinished({ days: 30, limit: 2 })).toBe(2);
       expect(await clearFinished({ days: 30, limit: 2 })).toBe(1);
-    });
-
-    it('a complaint that arrives after the address was removed is answered, not retried forever', async () => {
-      const row = await outboxRow({ status: 'SENT', days: 31 });
-      await clearFinished({ days: 30, limit: 100 });
-
-      const result = await handleResendEvent({
-        eventId: 'msg_late_complaint',
-        event: { type: 'email.complained', data: { email_id: row.providerMessageId } },
-      });
-
-      expect(result).toBe('address_removed');
-      expect(await prisma.emailSuppression.count()).toBe(0);
     });
   });
 

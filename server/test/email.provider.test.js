@@ -8,6 +8,7 @@ import {
 // The Resend adapter (T5.5) against a stubbed fetch: request shape and error mapping. No network. This checks what we
 // SEND matches Resend's documented API; it cannot prove what Resend does with it.
 const settings = {
+  transport: 'resend',
   enabled: true,
   apiKey: 're_test_key_123456',
   from: 'مكتبة الرمز <no-reply@ramz.example>',

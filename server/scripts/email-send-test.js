@@ -1,11 +1,9 @@
-// Sends ONE fake customer email through the real worker code and the real Resend adapter, then prints what the outbox
-// row became. Development and staging only. Needs RESEND_API_KEY and EMAIL_FROM in .env.
+// Sends ONE fake customer email through the real worker code and the SMTP transport (ADR-044), then prints what the
+// outbox row became. Development only: the email lands in your Mailtrap inbox, never in a real one. Needs SMTP_HOST,
+// SMTP_USER, SMTP_PASS and EMAIL_FROM in server/.env (docs/runbook.md, "Emails in development").
 //
-//   npm run email:send-test -- --to you@example.com [--kind BOOKING_CONFIRMED|TICKET_TIMED_OUT|TICKET_REFUNDED]
-//   npm run email:send-test -- --again 42      (sends row 42 again: same idempotency key, Resend must NOT send twice)
-//
-// Without a verified domain, Resend only accepts EMAIL_FROM=onboarding@resend.dev and only delivers to the address of
-// your Resend account (and to its test addresses delivered@ / bounced@ / complained@resend.dev).
+//   npm run email:send-test -- --to anyone@example.com [--kind BOOKING_CONFIRMED|TICKET_TIMED_OUT|TICKET_REFUNDED]
+//   npm run email:send-test -- --again 42      (sends row 42 again)
 import { parseArgs } from 'node:util';
 import { config } from '../src/config.js';
 import { prisma } from '../src/database/prisma.js';
@@ -24,7 +22,8 @@ function stop(message) {
 
 async function main() {
   if (config.isProduction) return stop('Refused: never run the send test in production.');
-  if (!config.email.enabled) return stop('Set RESEND_API_KEY and EMAIL_FROM in server/.env first.');
+  if (!config.email.enabled)
+    return stop('Set SMTP_HOST, SMTP_USER, SMTP_PASS and EMAIL_FROM in server/.env first.');
 
   let id;
   if (values.again) {
@@ -46,10 +45,9 @@ async function main() {
     outboxId: id,
     outcome: outcome.result,
     ...row,
-    idempotencyKey: `ramz-email-${id}`,
   });
   if (row.status === 'SENT')
-    console.log('Check the inbox and the Resend dashboard (Emails, filter by tag outbox_id).');
+    console.log('Open your Mailtrap inbox (Email Testing -> Inboxes) to see it.');
 }
 
 try {

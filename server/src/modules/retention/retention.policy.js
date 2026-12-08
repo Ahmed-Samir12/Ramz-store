@@ -11,8 +11,7 @@ export const WEBHOOK_EVENT_DAYS = 90;
 // after the ticket was created. Open tickets and tickets with money still moving (TIMED_OUT, REFUND_*) are never touched.
 export const TICKET_DATA_MONTHS = 24;
 
-// Kept on purpose: audit_log (who did what, needed for disputes) and the suppression list (forgetting a bounced or
-// complaining address would mean emailing it again).
+// Kept on purpose: audit_log (who did what, needed for disputes).
 
 // Work is done in short statements of BATCH_SIZE rows, so no statement holds locks for long, and at most
 // MAX_BATCHES_PER_RUN per table per run, so the first run on a large backlog does not run for minutes.

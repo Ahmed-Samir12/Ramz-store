@@ -10,7 +10,3 @@ export function formatMinutes(minutes) {
   const restHours = hours % 24;
   return restHours === 0 ? `${days} يوم` : `${days} يوم و${restHours} ساعة`;
 }
-
-// T5.6 (ADR-041): why we stopped emailing an address, in words an admin understands.
-const EMAIL_REASONS = { BOUNCED: 'البريد مرتجع', COMPLAINED: 'شكوى رسائل مزعجة' };
-export const emailReason = (reason) => EMAIL_REASONS[reason] ?? 'مشكلة في البريد';

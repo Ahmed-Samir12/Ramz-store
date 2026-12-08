@@ -36,7 +36,6 @@ export async function listOpenTickets() {
       employeeName: row.employeeName,
       dueAt: iso(row.dueAt),
       assignedAt: iso(row.assignedAt),
-      emailProblem: row.emailProblem ?? null, // BOUNCED | COMPLAINED | null (T5.6)
     })),
   };
 }

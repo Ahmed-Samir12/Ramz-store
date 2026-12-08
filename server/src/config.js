@@ -45,15 +45,39 @@ export function buildConfig(values) {
       apiBase: 'https://api.moyasar.com/v1',
     },
 
-    // Customer emails (M5, ADR-040). Off until both settings exist; the outbox keeps the rows meanwhile.
-    email: {
-      enabled: Boolean(values.RESEND_API_KEY && values.EMAIL_FROM),
+    // Customer emails (M5, ADR-040, ADR-044). Resend in production, SMTP (Mailtrap) in development and tests. Off
+    // until the transport's settings and EMAIL_FROM exist; the outbox keeps the rows meanwhile.
+    email: emailSettings(values),
+  };
+}
+
+// The email transport follows NODE_ENV only, so a development machine can never send a real customer email by
+// accident (an SMTP sandbox catches everything) and production can never send into the sandbox (env.js refuses
+// SMTP_HOST there).
+function emailSettings(values) {
+  const from = values.EMAIL_FROM ?? null;
+  const replyTo = values.EMAIL_REPLY_TO ?? null;
+  if (values.NODE_ENV === 'production') {
+    return {
+      transport: 'resend',
+      enabled: Boolean(values.RESEND_API_KEY && from),
       apiKey: values.RESEND_API_KEY ?? null,
-      from: values.EMAIL_FROM ?? null,
-      replyTo: values.EMAIL_REPLY_TO ?? null,
-      webhookSecret: values.RESEND_WEBHOOK_SECRET ?? null,
       apiBase: 'https://api.resend.com',
+      from,
+      replyTo,
+    };
+  }
+  return {
+    transport: 'smtp',
+    enabled: Boolean(values.SMTP_HOST && from),
+    smtp: {
+      host: values.SMTP_HOST ?? null,
+      port: values.SMTP_PORT,
+      user: values.SMTP_USER ?? null,
+      pass: values.SMTP_PASS ?? null,
     },
+    from,
+    replyTo,
   };
 }
 
