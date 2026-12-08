@@ -56,13 +56,14 @@ export function matchServices(words, knowledge) {
   return { matched: [], candidates: ranked.slice(0, MAX_SERVICES).map(([s]) => s) };
 }
 
-// The general topics to answer, in TOPIC_ORDER, at most MAX_TOPICS. Branches already list the hours, and "when do
-// you open" is about hours, not about the 24-hour deadline.
-function topicsFor(intents, { serviceFound }) {
+// The general topics to answer, in TOPIC_ORDER, at most MAX_TOPICS. The contact answer already lists the branches
+// with their hours, the branch list has the hours, and "when do you open" is about hours, not the 24-hour deadline.
+// The booking answer stays even next to a service: it is the one that says "I cannot book for you".
+function topicsFor(intents) {
   const topics = TOPIC_ORDER.filter((topic) => intents.has(topic)).filter((topic) => {
-    if (topic === 'hours') return !intents.has('branches');
+    if (topic === 'branches') return !intents.has('contact');
+    if (topic === 'hours') return !intents.has('branches') && !intents.has('contact');
     if (topic === 'duration') return !intents.has('hours');
-    if (topic === 'booking') return !serviceFound; // the service answer already says how to book
     return true;
   });
   return topics.slice(0, MAX_TOPICS);
@@ -106,7 +107,7 @@ export function compose({ message, serviceSlug }, knowledge) {
     parts.push(phrase(lang, 'whichService'));
   }
 
-  for (const topic of topicsFor(intents, { serviceFound: services.length > 0 })) {
+  for (const topic of topicsFor(intents)) {
     parts.push(topicAnswer(lang, topic, knowledge));
   }
 

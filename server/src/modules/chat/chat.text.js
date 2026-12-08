@@ -94,11 +94,13 @@ export function looksPersonal(text) {
   return EMAIL.test(String(text ?? '')) || /\d{9,}/.test(digits);
 }
 
-// The forms a word is compared in: itself, and without a joined "و" (and) when 4+ letters remain, so "وتجديد"
-// (in "إصدار وتجديد الرخصة") also counts as "تجديد". Both forms are kept because many words start with و
-// (وثائق, ورق): the extra form can only add a comparison, never lose one.
+// The forms a word is compared in: itself, and without one joined letter و / ل / ب / ف (and, for, with, so) when 4+
+// letters remain, so "وتجديد" (in "إصدار وتجديد الرخصة") and "لتجديد" also count as "تجديد". Both forms are kept
+// because many words really start with these letters (وثائق, بطاقة): the extra form can only add a comparison.
+const JOINED = ['و', 'ل', 'ب', 'ف'];
+
 export function variantsOf(word) {
-  return word.startsWith('و') && word.length >= 5 ? [word, word.slice(1)] : [word];
+  return JOINED.includes(word[0]) && word.length >= 5 ? [word, word.slice(1)] : [word];
 }
 
 // True when one of the words matches one of the keywords (both already normalised).
