@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { plainText } from '../../shared/schemas.js';
 import { PASSWORD_MAX_LENGTH } from '../../shared/password.js';
+import { EMAIL_CHANGE_TOKEN } from '../notifications/email.templates.js';
 
 // PATCH /api/v1/me (T7.5, ADR-046). `.strict()`: role, branchId, active, maxOpenTickets, mustChangePassword, password,
 // passwordHash or an `id` are REFUSED with a 400, not ignored. There is no target id: the account is always the
 // session's. The password is never changed here: POST /api/v1/staff/change-password is the only way.
-// The email is trimmed and lower-cased like the login form (the database also keeps emails lower-case).
+// The email is trimmed and lower-cased like the login form (the database also keeps emails lower-case). Since ADR-047
+// a new email is not applied here: it waits for the link sent to it (POST /me/email/confirm).
 export const updateAccountBody = z
   .object({
     fullName: plainText(2, 100).optional(),
@@ -18,3 +20,6 @@ export const updateAccountBody = z
     path: ['fullName'],
     message: 'nothing_to_update',
   });
+
+// POST /api/v1/me/email/confirm (ADR-047). Exactly the token from the link: 43 base64url characters, nothing else.
+export const confirmEmailBody = z.object({ token: z.string().regex(EMAIL_CHANGE_TOKEN) }).strict();

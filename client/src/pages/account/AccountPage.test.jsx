@@ -172,3 +172,105 @@ describe('/me personal account', () => {
     expect(within(form).getByLabelText('كلمة المرور الحالية')).toHaveValue('');
   });
 });
+
+// ADR-047: a new email is confirmed by a link sent to it. The server is the real check (account.int.test.js).
+describe('/me email confirmation', () => {
+  const TOKEN = 'abcDEF123_-'.padEnd(43, 'x');
+  const pending = {
+    pendingEmail: 'new@ramz.test',
+    pendingEmailExpiresAt: '2026-12-09T08:00:00.000Z',
+  };
+
+  function renderAt(path) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>,
+    );
+  }
+
+  it('after a request, shows the address waiting for its link and the old email stays', async () => {
+    const user = userEvent.setup();
+    fakeApi(routes('EMPLOYEE', { 'PATCH /me': account('EMPLOYEE', pending) }));
+    renderMe();
+    await user.click(await screen.findByRole('button', { name: 'تعديل' }));
+    const profile = screen.getByRole('heading', { name: 'المعلومات الشخصية' }).closest('section');
+    const email = within(profile).getByLabelText('البريد الإلكتروني');
+    await user.clear(email);
+    await user.type(email, 'new@ramz.test');
+    await user.type(within(profile).getByLabelText('كلمة المرور الحالية'), 'correct password');
+    await user.click(within(profile).getByRole('button', { name: 'حفظ' }));
+
+    expect(await within(profile).findByText(/بانتظار تأكيد البريد الجديد/)).toBeInTheDocument();
+    expect(within(profile).getByText('new@ramz.test')).toBeInTheDocument();
+    expect(within(profile).getByText('me@ramz.test')).toBeInTheDocument(); // still the login
+  });
+
+  it('a pending change can be cancelled', async () => {
+    const user = userEvent.setup();
+    const server = fakeApi(
+      routes('EMPLOYEE', {
+        'GET /me': account('EMPLOYEE', pending),
+        'DELETE /me/email/pending': account('EMPLOYEE', {
+          pendingEmail: null,
+          pendingEmailExpiresAt: null,
+        }),
+      }),
+    );
+    renderMe();
+    await user.click(await screen.findByRole('button', { name: 'إلغاء تغيير البريد' }));
+    await waitFor(() => expect(screen.queryByText(/بانتظار تأكيد البريد الجديد/)).toBeNull());
+    expect(server.calls.some((c) => c.method === 'DELETE' && c.path === '/me/email/pending')).toBe(
+      true,
+    );
+  });
+
+  it('the link page posts the token from the fragment once and shows the new email', async () => {
+    const server = fakeApi(
+      routes('EMPLOYEE', {
+        'POST /me/email/confirm': account('EMPLOYEE', { email: 'new@ramz.test' }),
+      }),
+    );
+    renderAt(`/me/confirm-email#token=${TOKEN}`);
+    expect(await screen.findByText(/تم تأكيد بريدك الجديد/)).toBeInTheDocument();
+    const posts = server.calls.filter((c) => c.path === '/me/email/confirm');
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body).toEqual({ token: TOKEN });
+  });
+
+  it('shows the server refusal for an old or used link, and sends nothing without a token', async () => {
+    const server = fakeApi(
+      routes('EMPLOYEE', {
+        'POST /me/email/confirm': [
+          400,
+          { error: { code: 'EMAIL_CONFIRMATION_INVALID', message: 'x' } },
+        ],
+      }),
+    );
+    const first = renderAt(`/me/confirm-email#token=${TOKEN}`);
+    expect(await screen.findByText(/رابط التأكيد غير صالح/)).toBeInTheDocument();
+    first.unmount();
+
+    renderAt('/me/confirm-email');
+    expect(await screen.findByText(/رابط التأكيد غير صالح/)).toBeInTheDocument();
+    expect(server.calls.filter((c) => c.path === '/me/email/confirm')).toHaveLength(1);
+  });
+
+  it('a link opened while logged out survives the login and is then confirmed', async () => {
+    const user = userEvent.setup();
+    const server = fakeApi(
+      routes('EMPLOYEE', {
+        'GET /staff/me': UNAUTHORIZED,
+        'POST /staff/login': { staff: staffMe('EMPLOYEE').staff, csrfToken: 't2' },
+        'POST /me/email/confirm': account('EMPLOYEE', { email: 'new@ramz.test' }),
+      }),
+    );
+    renderAt(`/me/confirm-email#token=${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'دخول الموظفين' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('البريد الإلكتروني'), 'me@ramz.test');
+    await user.type(screen.getByLabelText('كلمة المرور'), 'a long passphrase');
+    await user.click(screen.getByRole('button', { name: 'دخول' }));
+    expect(await screen.findByText(/تم تأكيد بريدك الجديد/)).toBeInTheDocument();
+    expect(server.calls.find((c) => c.path === '/me/email/confirm').body).toEqual({ token: TOKEN });
+  });
+});

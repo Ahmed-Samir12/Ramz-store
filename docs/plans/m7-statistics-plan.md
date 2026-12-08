@@ -98,6 +98,9 @@ There is **no `employeeId` parameter**. The id always comes from `req.staff.id`;
 - `PATCH /me` with strict `{ fullName?, email?, currentPassword? }` → `{ account }`. Limiter `account-update` 20 per
   15 min. Email change needs `currentPassword` (400 `currentPassword: required | incorrect`); a taken email is 409
   `EMAIL_TAKEN`. Password changes stay on the existing `POST /api/v1/staff/change-password`.
+- **Since ADR-047:** a new email is only requested by `PATCH /me` (the answer has `pendingEmail`,
+  `pendingEmailExpiresAt`); `POST /me/email/confirm {token}` applies it (400 `EMAIL_CONFIRMATION_INVALID`, 409
+  `EMAIL_TAKEN`), `DELETE /me/email/pending` cancels it.
 
 ## 4. Security
 
@@ -123,8 +126,28 @@ There is **no `employeeId` parameter**. The id always comes from `req.staff.id`;
 - At the expected volume (a few thousand tickets a month, a handful of admins, a 5-minute refresh, a limiter) a
   sequential scan is cheap. **No index was added**: there is no measurement that needs one, and each index slows every
   ticket write.
-- **Not done:** `EXPLAIN ANALYZE` on a large seeded table. It is the first step if the dashboard gets slow. Candidate
-  indexes then: `tickets(paid_at)`, `tickets(completed_at)`, `payments(paid_at) WHERE status = 'PAID'`.
+- **Done later (ADR-047):** `EXPLAIN ANALYZE` on a throwaway database with 300,000 tickets, 257,361 payments, 21,443
+  refunds and 428,654 events. Migration `20261209090000_statistics_indexes` added partial indexes on
+  `tickets(paid_at)`, `tickets(completed_at)`, `tickets(timed_out_at)` (each where set), `payments(paid_at) WHERE
+status = 'PAID'` and `ticket_events(created_at)` for refund events; the refunded-money query now starts from the
+  period's refund events. Median times, before → after:
+
+  | Query                         | Before | After  |
+  | ----------------------------- | ------ | ------ |
+  | admin overview, 30 days       | 559 ms | 232 ms |
+  | admin overview, 90 days       | 579 ms | 325 ms |
+  | admin overview, 366 days      | 642 ms | 692 ms |
+  | trends, 90 days by day        | 598 ms | 261 ms |
+  | trends, 366 days by month     | 990 ms | 808 ms |
+  | breakdowns, 30 days           | 241 ms | 169 ms |
+  | employee performance, 30 days | 113 ms | 43 ms  |
+  | employee overview             | 20 ms  | 20 ms  |
+  | employee trends               | 19 ms  | 11 ms  |
+
+  A year is most of the table, so the 366-day plans stay sequential scans (expected). What is left: the refunds that
+  have no event are matched by a hash over all payments, and parallel workers cost about 85 ms to start. The next step,
+  if needed, is a `refunded_at` column on refunds (a refund-workflow change, outside M7).
+
 - Client: charts are a separate lazy chunk (`charts-*.js`, about 457 kB, 129 kB gzipped), loaded only by the
   dashboards; the public booking pages do not download it.
 
@@ -150,3 +173,6 @@ There is **no `employeeId` parameter**. The id always comes from `req.staff.id`;
   also a contract for the client.
 - **2026-12-08:** "Employees" was left out of the admin sidebar: the admin employee API exists, but no page yet. A link
   to nothing would be worse than no link.
+- **2026-12-08 (ADR-047):** You asked for the five open items. Done: measured indexes (§5), custom-range picker, CSV
+  export of the employee table, employees pages (now in the sidebar), and email changes confirmed by a link. Also
+  lazy pages with a loader, and the new company name.

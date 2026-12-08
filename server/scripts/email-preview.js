@@ -4,13 +4,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from '../src/modules/notifications/email.templates.js';
-import { KINDS, SAMPLE_DATA } from './email-samples.js';
+import { KINDS, sampleData } from './email-samples.js';
 
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'email-preview');
 mkdirSync(out, { recursive: true });
 
 for (const kind of KINDS) {
-  const email = render(kind, SAMPLE_DATA, { trackUrl: 'http://localhost:5173/track' });
+  const email = render(kind, sampleData(kind), { trackUrl: 'http://localhost:5173/track' });
   const base = path.join(out, kind.toLowerCase());
   writeFileSync(`${base}.html`, email.html);
   writeFileSync(`${base}.txt`, `Subject: ${email.subject}\n\n${email.text}\n`);

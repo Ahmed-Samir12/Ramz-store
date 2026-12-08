@@ -353,3 +353,36 @@
   - No CSV export.
   - Email changes are not verified.
   - No admin employee page in the sidebar yet.
+
+- **2026-12-08 (M7 follow-ups, ADR-047):** Branch `feat/m7-followups` from `feat/m7-statistics`. You asked why five
+  items were left open and to do them, and also asked for lazy loading, a loading animation and the new name
+  **شركة الرمز الرقمية للخدمات العامة والتعقيب** everywhere. Why they had been left open:
+  - CSV was optional in T7.4.
+  - Email verification needs a token, which the M7 brief forbade.
+  - The employees page and the range picker were outside M7.
+  - The large-table EXPLAIN was simply not done.
+
+  Built:
+  - **Rename** in titles, headers, emails, WhatsApp, chat and docs.
+  - **Lazy pages:** the first download went from 124 kB to 75 kB gzipped. Added a `Loader`, a CSS boot loader, and a
+    `Suspense` in every frame.
+  - **Indexes:** EXPLAIN on 300,000 tickets, five partial indexes, and the refund query starts from the period's
+    events. The common periods are 2–3 times faster; the table is in the plan document.
+  - **Custom range** and **CSV export** with a formula guard.
+  - **Admin employees pages**, on the existing API.
+  - **Email change confirmed by a link** to the new address: hashed token, URL fragment, same session only, a notice
+    to the old address, cancel. This amends ADR-046.
+
+  Found by tests and fixed:
+  - the employee detail page lost the one-time password on reload;
+  - the account tests shared one app, so the per-staff limiter carried counts across tests.
+
+  Handled at design time: an email link opened while logged out would lose its token at the login.
+  `RequireSignedIn` now keeps the fragment, and `landing()` accepts only the confirm-link shape. This is covered by a
+  test and was checked in the browser: logged out, open the link, log in, the email is confirmed.
+
+  Still open:
+  - after a deploy, a tab on the old version can fail to load a chunk (a reload fixes it);
+  - the admin employee routes have no limiter of their own;
+  - `notifications.int.test.js` took 6.1 s (over the 5 s limit) once in a full run and passed alone (load-related,
+    file untouched).

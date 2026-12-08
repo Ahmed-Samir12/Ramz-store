@@ -1,6 +1,7 @@
 # ADR-046: Self-service account page (`/me`) for admins and employees
 
-- **Status:** Accepted, 2026-12-08 (T7.5). These were your choices: "name freely editable, email needs the current
+- **Status:** Accepted, 2026-12-08 (T7.5). **Amended by ADR-047** (same day): decision 4 no longer applies the new email
+  at once; it waits for a link sent to the new address. These were your choices: "name freely editable, email needs the current
   password" and "reuse the existing change-password endpoint". Branch `feat/m7-statistics`.
 - **Related:** ADR-020 (password hashing), ADR-021 (staff sessions and CSRF), ADR-022 (admin-provisioned accounts),
   ADR-042 (argon2 gate).

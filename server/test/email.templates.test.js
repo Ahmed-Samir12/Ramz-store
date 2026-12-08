@@ -5,6 +5,7 @@ import {
   TemplateError,
   escapeHtml,
   formatSar,
+  maskEmail,
   render,
 } from '../src/modules/notifications/email.templates.js';
 
@@ -19,8 +20,15 @@ const data = (over = {}) => ({
 const opts = { trackUrl: 'https://ramz.example/track' };
 
 describe('email templates (T5.4)', () => {
-  it('knows the three kinds the outbox holds', () => {
-    expect(EMAIL_KINDS).toEqual(['BOOKING_CONFIRMED', 'TICKET_TIMED_OUT', 'TICKET_REFUNDED']);
+  // ADR-047 added the two staff kinds (the user asked for email-change verification).
+  it('knows the five kinds the outbox holds', () => {
+    expect(EMAIL_KINDS).toEqual([
+      'BOOKING_CONFIRMED',
+      'TICKET_TIMED_OUT',
+      'TICKET_REFUNDED',
+      'STAFF_EMAIL_CONFIRM',
+      'STAFF_EMAIL_CHANGE_NOTICE',
+    ]);
   });
 
   it.each(['BOOKING_CONFIRMED', 'TICKET_TIMED_OUT', 'TICKET_REFUNDED'])(
@@ -105,5 +113,53 @@ describe('email templates (T5.4)', () => {
 
   it('escapes the five HTML characters', () => {
     expect(escapeHtml(`<>&"'`)).toBe('&lt;&gt;&amp;&quot;&#39;');
+  });
+});
+
+describe('staff email-change templates (ADR-047)', () => {
+  const token = 'abcDEF123_-'.padEnd(43, 'x');
+
+  it('the confirmation link is built from the server origin, with the token in the fragment only', () => {
+    const out = render('STAFF_EMAIL_CONFIRM', { fullName: 'سارة', token }, opts);
+    const link = `https://ramz.example/me/confirm-email#token=${token}`;
+    expect(out.text).toContain(link);
+    expect(out.html).toContain(`href="${link}"`);
+    expect(out.subject).toContain(BRAND);
+    expect(out.html).toMatch(/^<!DOCTYPE html><html lang="ar" dir="rtl">/);
+    expect(out.text).not.toMatch(/<[a-z]/i);
+    // The query string never carries it (servers and proxies log query strings).
+    expect(out.html).not.toContain('?token');
+  });
+
+  it('refuses a token that is not 43 base64url characters, and any extra field such as a URL', () => {
+    for (const bad of ['short', `${token}"><script>`, 'x'.repeat(42) + '/']) {
+      expect(() => render('STAFF_EMAIL_CONFIRM', { fullName: 'س', token: bad }, opts)).toThrow(
+        TemplateError,
+      );
+    }
+    // A stored link is ignored: only the token is read, the link is always ours.
+    const out = render(
+      'STAFF_EMAIL_CONFIRM',
+      { fullName: 'س', token, confirmUrl: 'https://evil.example/' },
+      opts,
+    );
+    expect(out.html).not.toContain('evil.example');
+  });
+
+  it('escapes the name and shows only the masked new address in the notice', () => {
+    const out = render(
+      'STAFF_EMAIL_CHANGE_NOTICE',
+      { fullName: '<img src=x onerror=alert(1)>', maskedEmail: maskEmail('newbox@example.test') },
+      opts,
+    );
+    expect(out.html).not.toContain('<img');
+    expect(out.html).toContain('&lt;img');
+    expect(out.text).toContain('n***@example.test');
+    expect(out.text).not.toContain('newbox');
+    expect(out.html).not.toContain('/me/confirm-email');
+  });
+
+  it('a staff kind with customer data is a template error, not a crash', () => {
+    expect(() => render('STAFF_EMAIL_CONFIRM', data(), opts)).toThrow(TemplateError);
   });
 });

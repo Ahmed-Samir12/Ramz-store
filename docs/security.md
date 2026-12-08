@@ -77,3 +77,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 ## Known advisories
 
 - **2026-10-30, moderate, dev tools only:** `minimatch` denial of service through glob patterns (GHSA-g3hv-75wg-m249), pulled in by ESLint and nodemon. Production dependencies have no known vulnerabilities (`npm audit --omit=dev`). The suggested `npm audit fix --force` would install a very old ESLint, so it is **not** applied. CI fails only on high severity. Re-check when ESLint or nodemon release a fix; Dependabot opens the pull requests.
+
+- **done** (ADR-047) Email change confirmed by a link: current password first, then a 256-bit token sent only to the new address, stored as its SHA-256, single use, 24 h, valid only from the same account's session (CSRF), constant-time compare, one answer for every failure; the token travels in the URL fragment (never sent to a server, not in logs or Referer) and the page removes it from history; the outbox blanks the token once the email is sent or failed; the old address gets a notice with the new one masked; an admin email change clears a pending one.
+- **done** (ADR-047) CSV export of the employee table: built in the browser from data the page already shows (no customer fields); text cells starting with `= + - @`, tab or CR get a leading `'` (formula injection).
+- **open** (ADR-047) The admin employee routes have no rate limiter of their own (admin only, CSRF, audited). For T8.1.

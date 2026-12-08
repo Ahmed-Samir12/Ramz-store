@@ -23,8 +23,19 @@ export function RequireSignedIn() {
       </div>
     );
   }
-  if (!staff) return <Navigate to="/staff/login" replace state={{ from: location.pathname }} />;
+  // The hash is kept (ADR-047): the email-confirmation link carries its token there. landing() accepts only that exact
+  // shape, so nothing else can ride along.
+  if (!staff)
+    return (
+      <Navigate to="/staff/login" replace state={{ from: location.pathname + location.hash }} />
+    );
   if (staff.mustChangePassword)
-    return <Navigate to="/staff/change-password" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to="/staff/change-password"
+        replace
+        state={{ from: location.pathname + location.hash }}
+      />
+    );
   return <Outlet />;
 }

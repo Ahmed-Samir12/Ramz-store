@@ -234,6 +234,35 @@ integrationDescribe('email outbox worker (T5.4) on a real database, provider moc
     expect(fake.state.calls.map((m) => m.to)).not.toContain(stale.toEmail);
   });
 
+  // ADR-047: the staff confirmation row carries the raw token only until it is finished.
+  it('sends a staff email-change link, then blanks its token; an old one is not sent and is blanked too', async () => {
+    const token = 'T'.repeat(43);
+    const data = { fullName: 'سارة', token };
+    const fresh = await enqueue({ kind: 'STAFF_EMAIL_CONFIRM', data });
+    const old = await enqueue({
+      kind: 'STAFF_EMAIL_CONFIRM',
+      data,
+      createdAt: new Date(Date.now() - 25 * HOUR),
+    });
+    const notice = await enqueue({
+      kind: 'STAFF_EMAIL_CHANGE_NOTICE',
+      data: { fullName: 'سارة', maskedEmail: 's***@example.test' },
+    });
+    await runEmailWorker();
+
+    expect(await row(fresh.id)).toMatchObject({ status: 'SENT', templateData: {} });
+    expect(await row(old.id)).toMatchObject({
+      status: 'FAILED',
+      lastErrorCode: 'STALE',
+      templateData: {},
+    });
+    // Other kinds keep their data until the retention job (ADR-042).
+    expect((await row(notice.id)).templateData).toMatchObject({ maskedEmail: 's***@example.test' });
+    const sent = fake.state.deliveries.find((m) => m.to === fresh.toEmail);
+    expect(sent.text).toContain(`/me/confirm-email#token=${token}`);
+    expect(fake.state.calls.map((m) => m.to)).not.toContain(old.toEmail);
+  });
+
   it('fails bad template data and a bad address without calling the provider', async () => {
     const badData = await enqueue({ data: templateData({ amountHalalas: 'free' }) });
     const badCode = await enqueue({ data: templateData({ publicCode: 'nope' }) });

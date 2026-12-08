@@ -49,4 +49,5 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [043](0043-rule-based-catalog-assistant.md)              | Rule-based catalog assistant, no language model (M6)                            | Accepted              |
 | [044](0044-simpler-emails.md)                            | Simpler emails: Nodemailer + Mailtrap in dev, Resend in prod, no bounce webhook | Accepted              |
 | [045](0045-recharts-and-dashboard-shell.md)              | Recharts (lazy chunk) and a dashboard shell outside the public layout           | Accepted              |
-| [046](0046-self-service-account.md)                      | Self-service account /me: name, email with password, existing password change   | Accepted              |
+| [046](0046-self-service-account.md)                      | Self-service account /me: name, email with password, existing password change   | Amended by ADR-047    |
+| [047](0047-m7-followups.md)                              | M7 follow-ups: name, lazy pages, indexes, range, CSV, employees, email link     | Accepted              |
