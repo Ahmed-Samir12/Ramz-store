@@ -5,6 +5,7 @@
 // (and later changed) on its own.
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
+import { bumpCatalogVersion } from '../../shared/catalog-cache.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import * as repo from './catalog-admin.repository.js';
 import { quantityIssues, updateServiceIssues } from './catalog-admin.rules.js';
@@ -35,6 +36,14 @@ async function auditUpdate(tx, actorId, kind, current, data) {
   }
 }
 
+// Every write goes through here: the transaction, then (only once it has committed) the catalog version bump that
+// tells the chat assistant's cache to rebuild (ADR-043). A failed or rolled-back write bumps nothing.
+async function writeCatalog(work) {
+  const row = await runInTransaction(work);
+  bumpCatalogVersion();
+  return row;
+}
+
 function orNotFound(row) {
   if (!row) throw new NotFoundError();
   return row;
@@ -50,7 +59,7 @@ export async function getCategory(id) {
 
 export async function createCategory(actorId, data) {
   try {
-    return await runInTransaction(async (tx) => {
+    return await writeCatalog(async (tx) => {
       const row = await repo.createCategory(data, tx);
       await auditCreate(tx, actorId, 'category', row);
       return row;
@@ -61,7 +70,7 @@ export async function createCategory(actorId, data) {
 }
 
 export function updateCategory(actorId, id, data) {
-  return runInTransaction(async (tx) => {
+  return writeCatalog(async (tx) => {
     const current = orNotFound(await repo.findCategory(id, tx));
     const row = await repo.updateCategory(id, data, tx);
     await auditUpdate(tx, actorId, 'category', current, data);
@@ -79,7 +88,7 @@ export async function getGroup(id) {
 
 export async function createGroup(actorId, data) {
   try {
-    return await runInTransaction(async (tx) => {
+    return await writeCatalog(async (tx) => {
       if (!(await repo.findCategory(data.categoryId, tx))) {
         throw invalid('categoryId', 'invalid_category');
       }
@@ -93,7 +102,7 @@ export async function createGroup(actorId, data) {
 }
 
 export function updateGroup(actorId, id, data) {
-  return runInTransaction(async (tx) => {
+  return writeCatalog(async (tx) => {
     const current = orNotFound(await repo.findGroup(id, tx));
     const row = await repo.updateGroup(id, data, tx);
     await auditUpdate(tx, actorId, 'service_group', current, data);
@@ -111,7 +120,7 @@ export async function getService(id) {
 
 export async function createService(actorId, data) {
   try {
-    return await runInTransaction(async (tx) => {
+    return await writeCatalog(async (tx) => {
       if (!(await repo.findGroup(data.serviceGroupId, tx))) {
         throw invalid('serviceGroupId', 'invalid_group');
       }
@@ -127,7 +136,7 @@ export async function createService(actorId, data) {
 }
 
 export function updateService(actorId, id, data) {
-  return runInTransaction(async (tx) => {
+  return writeCatalog(async (tx) => {
     await repo.lockService(id, tx); // see the repository: the rules below read the stored row
     const current = orNotFound(await repo.findService(id, tx));
     // Only when the request moves the service to another group.
@@ -152,7 +161,7 @@ export async function getBranch(id) {
 
 export async function createBranch(actorId, data) {
   try {
-    return await runInTransaction(async (tx) => {
+    return await writeCatalog(async (tx) => {
       const row = await repo.createBranch(data, tx);
       await auditCreate(tx, actorId, 'branch', row);
       return row;
@@ -163,7 +172,7 @@ export async function createBranch(actorId, data) {
 }
 
 export function updateBranch(actorId, id, data) {
-  return runInTransaction(async (tx) => {
+  return writeCatalog(async (tx) => {
     const current = orNotFound(await repo.findBranch(id, tx));
     if (data.active === false && current.active) await assertBranchIsEmpty(tx, id);
     const row = await repo.updateBranch(id, data, tx);
