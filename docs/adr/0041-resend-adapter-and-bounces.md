@@ -1,6 +1,6 @@
 # ADR-041: Resend adapter, signed bounce webhook, suppression list
 
-- **Status:** Accepted, 2026-12-07. Implements T5.5. Builds on ADR-040 (the worker). Plan:
+- **Status:** Accepted, 2026-12-07. **Amended by [ADR-044](0044-simpler-emails.md) (2026-12-08):** the adapter is used in production only; the bounce webhook, the suppression list and the admin email-problems view were removed. Implements T5.5. Builds on ADR-040 (the worker). Plan:
   [m5-notifications-plan.md](../plans/m5-notifications-plan.md) (decisions 5, 6 and 7).
 - **Context:** The worker needs a real provider behind the contract `sendEmail(...) -> { id }` / `ProviderError`. A
   bounced or complaining address must not be emailed again (sender reputation, and the customer asked not to be). No

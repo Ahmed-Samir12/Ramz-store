@@ -1436,6 +1436,9 @@ Then insert a `client_notified` event. A second click does nothing and shows the
 
 ### T5.5 Resend adapter, templates and bounces
 
+> **Changed on 2026-12-08 by [ADR-044](adr/0044-simpler-emails.md):** Resend is used in production only; development
+> sends through Nodemailer to Mailtrap. The bounce webhook and suppression list (step 5 below) were removed.
+
 **Goal:** real emails that reach the inbox, in Arabic.
 **Depends on:** T5.4.
 

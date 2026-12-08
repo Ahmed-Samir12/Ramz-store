@@ -317,3 +317,10 @@
   log), an accessible widget, and a 49-case evaluation set that runs in CI (100%, developer-written questions). ADR-010
   amended. The OpenAI research is kept in ADR-043. Findings outside M6 are listed in the plan (local `.env`, CRLF
   and Prettier on Windows, no branch phone numbers, typecheck missing from CI).
+
+- **2026-12-08 (ADR-044, simpler emails):** You asked why the email code was bigger than Resend's five-line example and
+  chose "simple, keep the outbox, Nodemailer and Mailtrap in dev". Kept: the outbox worker (no lost or duplicated
+  emails), templates, booking email validation. Removed: the Resend bounce webhook, `email_suppressions` (dropped by a
+  migration), the admin email-problems list and bounced flag, `RESEND_WEBHOOK_SECRET`. Added: SMTP transport through
+  Nodemailer for development (refused in production), `SMTP_*` settings. Trade-off accepted: bounces and complaints
+  are watched in the Resend dashboard, not handled by the app. Branch `refactor/simple-email`.
