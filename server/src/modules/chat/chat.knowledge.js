@@ -60,7 +60,11 @@ export function buildKnowledge(rows) {
     address: cleanText(branch.addressAr),
     hours: cleanText(branch.workingHours),
   }));
-  return { services, branches, bySlug: new Map(services.map((s) => [s.slug, s])) };
+  // Categories that still show at least one service (the same rule as the public home page).
+  const categories = rows.categories
+    .filter((category) => category.serviceGroups.some((group) => group.services.length > 0))
+    .map((category) => cleanText(category.nameAr));
+  return { services, branches, categories, bySlug: new Map(services.map((s) => [s.slug, s])) };
 }
 
 // ---- cache -------------------------------------------------------------------------------------------------------

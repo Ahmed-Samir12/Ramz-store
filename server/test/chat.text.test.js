@@ -74,6 +74,8 @@ describe('chat text: wordsMatch', () => {
     ['تجديد', 'تجاري', false],
     ['registration', 'renewal', false],
     ['price', 'prices', true],
+    ['what', 'whatsapp', false], // more than 2 characters longer
+    ['appointment', 'appointments', true],
   ])('%s ~ %s = %s', (a, b, expected) => {
     expect(wordsMatch(a, b)).toBe(expected);
     expect(wordsMatch(b, a)).toBe(expected);

@@ -72,14 +72,22 @@ function commonPrefixLength(a, b) {
   return i;
 }
 
-// Two normalised words "match" when they are equal, or both have 4+ characters and share a prefix of at least 4
-// characters covering 75% of the shorter one: اقامتي ~ اقامه, certificate ~ certificates. No stemming library.
+// Two normalised words "match" when they are equal, or both have 4+ characters, differ in length by at most 2, and
+// share a prefix of at least 4 characters covering 75% of the shorter one: اقامتي ~ اقامه, certificate ~ certificates,
+// but not what ~ whatsapp. No stemming library.
 export function wordsMatch(a, b) {
   if (a === b) return true;
   const shorter = Math.min(a.length, b.length);
-  if (shorter < 4) return false;
+  if (shorter < 4 || Math.abs(a.length - b.length) > 2) return false;
   const common = commonPrefixLength(a, b);
   return common >= 4 && common >= 0.75 * shorter;
+}
+
+// The forms a word is compared in: itself, and without a joined "و" (and) when 4+ letters remain, so "وتجديد"
+// (in "إصدار وتجديد الرخصة") also counts as "تجديد". Both forms are kept because many words start with و
+// (وثائق, ورق): the extra form can only add a comparison, never lose one.
+export function variantsOf(word) {
+  return word.startsWith('و') && word.length >= 5 ? [word, word.slice(1)] : [word];
 }
 
 // True when one of the words matches one of the keywords (both already normalised).
