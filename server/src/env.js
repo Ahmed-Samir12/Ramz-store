@@ -38,12 +38,13 @@ const schema = z
     MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     // Live keys stay blocked in production until the refund worker (T4.10) exists. Set deliberately.
     MOYASAR_ALLOW_LIVE: z.enum(['true', 'false']).optional(),
-    // Resend (M5, ADR-040). Optional: without both, the email worker does not start and emails wait in the outbox.
+    // Resend (M5, ADR-040): PRODUCTION only (ADR-044). Optional: without both, the email worker does not start and
+    // emails wait in the outbox. Ignored outside production.
     RESEND_API_KEY: z
       .string()
       .regex(/^re_[A-Za-z0-9_]{8,200}$/, 'must be a Resend API key (re_...)')
       .optional(),
-    // "Name <address>" or a bare address, on a domain verified in Resend (SPF/DKIM, see docs/runbook.md).
+    // "Name <address>" or a bare address. In production on a domain verified in Resend (SPF/DKIM, docs/runbook.md).
     EMAIL_FROM: z
       .string()
       .max(200)
@@ -58,11 +59,16 @@ const schema = z
       .max(254)
       .regex(/^[^\s<>@,]+@[^\s<>@,]+\.[^\s<>@,]+$/, 'must be one email address')
       .optional(),
-    // Resend webhook signing secret (Svix format, "whsec_" + base64). Without it the bounce webhook answers 401.
-    RESEND_WEBHOOK_SECRET: z
+    // SMTP: DEVELOPMENT only (ADR-044), for an email sandbox such as Mailtrap, which catches every email so nothing
+    // reaches a real customer. Refused in production. Without SMTP_HOST (or EMAIL_FROM) the email worker does not start.
+    SMTP_HOST: z
       .string()
-      .regex(/^whsec_[A-Za-z0-9+/]{16,200}={0,2}$/, 'must be the Resend signing secret (whsec_...)')
+      .max(253)
+      .regex(/^[A-Za-z0-9.-]+$/, 'must be a host name')
       .optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(2525),
+    SMTP_USER: z.string().min(1).max(200).optional(),
+    SMTP_PASS: z.string().min(1).max(200).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -115,12 +121,29 @@ const schema = z
       }
     }
 
-    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.EMAIL_FROM)) {
-      const missing = env.RESEND_API_KEY ? 'EMAIL_FROM' : 'RESEND_API_KEY';
+    // Emails (ADR-044): Resend in production, SMTP (Mailtrap) everywhere else.
+    if (env.NODE_ENV === 'production') {
+      if (Boolean(env.RESEND_API_KEY) !== Boolean(env.EMAIL_FROM)) {
+        const missing = env.RESEND_API_KEY ? 'EMAIL_FROM' : 'RESEND_API_KEY';
+        ctx.addIssue({
+          code: 'custom',
+          path: [missing],
+          message: 'RESEND_API_KEY and EMAIL_FROM go together',
+        });
+      }
+      if (env.SMTP_HOST) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SMTP_HOST'],
+          message: 'is for development only: production sends through Resend',
+        });
+      }
+    }
+    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
       ctx.addIssue({
         code: 'custom',
-        path: [missing],
-        message: 'RESEND_API_KEY and EMAIL_FROM go together',
+        path: [env.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER'],
+        message: 'SMTP_USER and SMTP_PASS go together',
       });
     }
 

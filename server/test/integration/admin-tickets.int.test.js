@@ -180,26 +180,18 @@ integrationDescribe('admin reassignment (T4.8) on a real database', () => {
     });
   });
 
-  describe('email problem flag (T5.6)', () => {
-    it('flags a ticket whose address is suppressed (any case), never showing the address', async () => {
+  describe('customer address', () => {
+    it('the admin ticket list never shows the customer email', async () => {
       const a = await createStaff(ctx);
-      const bounced = await owned(a, { customerEmail: 'Bounced@Example.com' });
-      const fine = await owned(a, {
-        customerEmail: 'fine@example.com',
-        dueAt: new Date(Date.now() + 3 * HOUR),
-      });
-      await prisma.emailSuppression.create({
-        data: { email: 'bounced@example.com', reason: 'BOUNCED', ticketId: bounced.id },
-      });
+      await owned(a, { customerEmail: 'Sara.K@Example.com' });
       const admin = await login({ role: 'ADMIN' });
 
       const res = await admin.get('/admin/tickets');
 
       expect(res.status).toBe(200);
-      const byId = Object.fromEntries(res.body.tickets.map((x) => [x.ticketId, x]));
-      expect(byId[bounced.id].emailProblem).toBe('BOUNCED');
-      expect(byId[fine.id].emailProblem).toBeNull();
-      expect(JSON.stringify(res.body)).not.toMatch(/example.com/i);
+      expect(res.body.tickets).toHaveLength(1);
+      expect(res.body.tickets[0]).not.toHaveProperty('emailProblem');
+      expect(JSON.stringify(res.body)).not.toMatch(/example\.com/i);
     });
   });
 

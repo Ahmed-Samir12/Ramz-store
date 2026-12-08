@@ -6,7 +6,6 @@ import { usePolling } from '../../hooks/usePolling.js';
 import { formMessage } from '../../lib/apiErrors.js';
 import { presenceInfo } from '../../lib/availability.js';
 import { isFull, NOTE_MAX_LENGTH, REASONS, targetsFor } from '../../lib/reassign.js';
-import { emailReason } from '../../lib/notifications.js';
 import { staffStatus } from '../../lib/staffTicket.js';
 
 const POLL_MS = 30_000;
@@ -179,9 +178,6 @@ export function AdminTicketsPage() {
                   <tr>
                     <td>
                       {ticket.publicCode}
-                      {ticket.emailProblem && (
-                        <strong className="late-tag"> {emailReason(ticket.emailProblem)}</strong>
-                      )}
                       <br />
                       <span className="muted">{ticket.serviceName}</span>
                     </td>

@@ -31,10 +31,6 @@ import {
 import { refundsAdminRouter } from './modules/refunds/refunds.routes.js';
 import { staffTicketsRouter } from './modules/staff-tickets/staff-tickets.routes.js';
 import { ticketsAdminRouter } from './modules/tickets/admin-tickets.routes.js';
-import {
-  emailAdminRouter,
-  resendWebhookRouter,
-} from './modules/notifications/notifications.routes.js';
 
 // Builds the Express app (it does not start listening: server.js does that).
 // The ORDER of the lines below matters. Do not move them around without reading the notes.
@@ -68,7 +64,6 @@ export function createApp({
 
   // 4b. Payment webhooks (server to server): own JSON limit, before the global parser, rate limit, session and CSRF.
   app.use(webhookRouter(useRedis));
-  app.use(resendWebhookRouter(useRedis)); // raw body: the Svix signature covers the exact bytes (ADR-041)
 
   app.use(express.json({ limit: '20kb' }));
 
@@ -117,7 +112,6 @@ export function createApp({
   app.use('/api/v1/admin', availabilityAdminRouter(useRedis));
   app.use('/api/v1/admin', refundsAdminRouter(useRedis));
   app.use('/api/v1/admin', ticketsAdminRouter(useRedis));
-  app.use('/api/v1/admin', emailAdminRouter(useRedis));
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

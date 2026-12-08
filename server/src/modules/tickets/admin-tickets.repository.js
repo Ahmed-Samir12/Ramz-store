@@ -17,13 +17,10 @@ export function listOpen(limit, db = prisma) {
            t.employee_id AS "employeeId",
            e.full_name AS "employeeName",
            t.due_at AS "dueAt",
-           t.assigned_at AS "assignedAt",
-           es.reason AS "emailProblem"
+           t.assigned_at AS "assignedAt"
     FROM tickets t
     JOIN branches b ON b.id = t.branch_id
     LEFT JOIN employees e ON e.id = t.employee_id
-    -- T5.6 (ADR-041): the customer's address bounced permanently or complained. Only the reason, never the address.
-    LEFT JOIN email_suppressions es ON es.email = lower(t.customer_email)
     WHERE t.status IN ('ASSIGNED', 'IN_PROGRESS')
     ORDER BY t.due_at, t.id
     LIMIT ${limit}::int

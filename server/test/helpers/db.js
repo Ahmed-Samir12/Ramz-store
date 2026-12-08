@@ -34,7 +34,6 @@ export async function resetDb() {
       "ticket_events",
       "webhook_events",
       "email_outbox",
-      "email_suppressions",
       "employees",
       "audit_log",
       "services",

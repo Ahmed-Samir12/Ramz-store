@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { bookingEmail, createBookingBody } from '../src/modules/booking/booking.schemas.js';
 
@@ -61,19 +58,5 @@ describe('booking email (T5.6)', () => {
     };
     expect(createBookingBody.safeParse(body).success).toBe(false);
     expect(createBookingBody.safeParse({ ...body, email: 'a@example.com' }).success).toBe(true);
-  });
-
-  it('no enumeration: only the notifications module reads the suppression list', () => {
-    const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
-    const readers = readdirSync(src, { recursive: true, withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.endsWith('.js'))
-      .map((e) => path.join(e.parentPath, e.name))
-      .filter((file) => !file.includes(`${path.sep}generated${path.sep}`))
-      .filter((file) => /email_suppressions|emailSuppression/.test(readFileSync(file, 'utf8')))
-      .map((file) => path.relative(src, file).split(path.sep).join('/'));
-    expect(readers.sort()).toEqual([
-      'modules/notifications/email.repository.js',
-      'modules/tickets/admin-tickets.repository.js', // the admin flag (T5.6), behind admin guards
-    ]);
   });
 });
