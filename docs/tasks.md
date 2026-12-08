@@ -73,13 +73,30 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [ ] T5.5 Resend adapter with the sending domain verified (SPF and DKIM) and a DMARC record, plus Arabic templates for booking confirmation, timed out and refunded. Bounce and complaint events flagged to admins. **Code done (ADR-041); left open on purpose:** the domain verification (SPF, DKIM, DMARC) and the sandbox send test are manual steps not done yet (no Resend account, decision 6; see `runbook.md`, "Email sending setup").
 - [x] T5.6 Booking form collects and validates an email address; bounced addresses are flagged. Done (ADR-041 update): RFC 5321 lengths added to the schema, edge cases tested, flag on the admin open-tickets list and an "email problems" section (masked, full address on request, audited). Flag data needs T5.5's webhook, which is not live yet.
 
-## M6: AI assistant
+## M6: Catalog assistant (rule-based, ADR-043)
 
-- [ ] T6.1 Catalog retrieval: choose relevant services and branch info per question from the database.
-- [ ] T6.2 Assistant endpoint with an Arabic system prompt, answer-only-from-catalog rule, no write tools, service links.
-- [ ] T6.3 Guardrails: rate limits, input and output caps, cost alerts, fallback message pointing to a branch, logs without personal data.
-- [ ] T6.4 Chat widget in React component with accessible markup and service link buttons.
-- [ ] T6.5 Evaluation set of about 40 real client questions with expected facts, run before every prompt change.
+Changed on 2026-12-08 (your decision): no language model. The assistant answers from the catalog with fixed rules, in
+Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assistant-plan.md](plans/m6-ai-assistant-plan.md).
+
+- [x] T6.1 Knowledge from the catalog (done 2026-12-08): active categories, groups, services and branches only
+      (`chat.repository.js`), prices formatted from integer halalas in Arabic and English, admin text cleaned; cached 60 s,
+      rebuilt at once after an admin save (`shared/catalog-cache.js` version bumped after commit; a build that raced a
+      commit is not cached). Tests: price formats, cache and race (unit), inactive service/group/category/branch never
+      appear and an admin change is seen at once (real Postgres), module boundaries.
+- [x] T6.2 `POST /api/v1/chat` (done 2026-12-08): strict body `{ message 1..500, serviceSlug? }`, CSRF and a per-IP
+      limit; Arabic normalisation, intents, service scoring, page context, bilingual templates; returns
+      `{ lang, text, services, suggestions }`. No write path and no outside call exist.
+- [x] T6.3 Guardrails (done 2026-12-08): 60 requests per IP per 10 minutes (the 61st is a 429), 500-character cap, at
+      most 3 service links and 2 topics, personal-number and credentials warnings, one metadata-only log line (a test
+      proves the message, the page slug and the answer never reach the logs). No budget or provider controls are needed:
+      nothing is paid per message.
+- [x] T6.4 Chat widget (done 2026-12-08): floating button on public pages, non-modal dialog, `role=log` with
+      `aria-live=polite`, Escape returns focus, text-only rendering, links only from the validated `services`, fixed
+      fallback on any error, notice against personal data, history in React state only. **Not yet checked with a real
+      screen reader or a real phone.**
+- [x] T6.5 Evaluation set (done 2026-12-08): 49 cases in `server/test/chat/eval.json`, run in CI; baseline 100%
+      recorded in [chat-eval.md](chat-eval.md). **The questions are the developer's, written from the sample catalog**:
+      real customer questions from the office are still needed.
 
 ## M7: Statistics and dashboards
 

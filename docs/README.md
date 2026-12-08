@@ -10,6 +10,7 @@
 | [plans/](plans/m4-completion-plan.md)                            | Working plans for a block of tasks (state, order, risks)     |
 | [build-guide.md](build-guide.md)                                 | Step-by-step instructions for every task (build it yourself) |
 | [runbook.md](runbook.md)                                         | How to run, test and operate the system                      |
+| [chat-eval.md](chat-eval.md)                                     | Chat assistant evaluation set and its recorded results       |
 | [history.md](history.md)                                         | Dated log of what changed and why                            |
 
 Rule: any pull request that changes a decision updates the matching ADR and `history.md`.

@@ -40,6 +40,14 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 
 - **done** Mark as notified (T5.2, ADR-039): employee route filtered on the owner in SQL, admin route audited, CSRF, per-staff limits, idempotent, event without customer data. Admins may view the phone of a COMPLETED ticket only, and each view writes `ticket.contact_viewed`.
 
+- **done** Chat assistant (M6, ADR-043): rule-based, no language model and no outside call, so no customer text leaves
+  the server and nothing is stored. `POST /api/v1/chat` has a strict body (a role, a system text or a history is a
+  400), CSRF, a per-IP limit (60 per 10 minutes) and a 500-character cap. It reads only the public catalog (active rows,
+  explicit selects); there is no code path to tickets, payments or people. Answers are plain text; the widget renders
+  text only and links only to `/s/<slug>` from the validated list. One metadata-only log line per answer (a test
+  proves the message never reaches the logs). Messages that look like they hold a phone, ID, card, IBAN or email, and
+  questions about passwords or codes, get a warning.
+
 ## Threat list (short)
 
 | Threat                                      | Main defence                                                             |
@@ -47,7 +55,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 | Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text             |
 | Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services |
 | Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication          |
-| Prompt injection through chat               | AI has no write tools and answers only from catalog data                 |
+| Prompt injection through chat               | No model: the question is matched, never followed (ADR-043); read-only   |
 | Insider abuse                               | Roles, least privilege, audit log                                        |
 | XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                   |
 | CSRF                                        | Session-bound tokens on all state-changing requests                      |

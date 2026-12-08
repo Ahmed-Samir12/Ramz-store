@@ -22,6 +22,7 @@ import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { trackingRouter } from './modules/tracking/tracking.routes.js';
+import { chatRouter } from './modules/chat/chat.routes.js';
 import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
 import {
   availabilityAdminRouter,
@@ -108,6 +109,7 @@ export function createApp({
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
   app.use('/api/v1', trackingRouter(useRedis));
+  app.use('/api/v1', chatRouter(useRedis)); // rule-based assistant, read-only (ADR-043)
   app.use('/api/v1', paymentsRouter(useRedis));
 
   app.use('/api/v1/admin', employeesAdminRouter);

@@ -85,9 +85,6 @@ function ServiceDetails({ service }) {
 
         <PriceCard service={service} />
       </div>
-
-      {/* The chat assistant (T6.4) mounts here. */}
-      <div id="chat-widget" />
     </>
   );
 }

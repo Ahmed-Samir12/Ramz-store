@@ -9,6 +9,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src')
 const PUBLIC = path.join(SRC, 'modules', 'catalog');
 const ADMIN = path.join(SRC, 'modules', 'catalog-admin');
 const SHARED = path.join(SRC, 'shared');
+const CHAT = path.join(SRC, 'modules', 'chat');
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
@@ -43,6 +44,17 @@ describe('module boundaries', () => {
 
   it('catalog-admin does not import catalog (public)', () => {
     expect(violations(ADMIN, [PUBLIC])).toEqual([]);
+  });
+
+  // ADR-043: the chat assistant reads the catalog through its own repository, and the admin catalog tells it about
+  // changes only through shared/catalog-cache.js. Neither side imports the other.
+  it('catalog-admin and catalog do not import chat', () => {
+    expect(violations(ADMIN, [CHAT])).toEqual([]);
+    expect(violations(PUBLIC, [CHAT])).toEqual([]);
+  });
+
+  it('chat does not import catalog or catalog-admin', () => {
+    expect(violations(CHAT, [PUBLIC, ADMIN])).toEqual([]);
   });
 
   it('shared code does not import from any module', () => {

@@ -13,7 +13,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [007](0007-24-hour-deadline-with-stored-due-at.md)       | 24-hour deadline with stored `due_at`                             | Accepted              |
 | [008](0008-automatic-refunds-with-escalation.md)         | Automatic refunds with escalation                                 | Accepted              |
 | [009](0009-employee-availability-and-auto-assignment.md) | Employee availability and auto-assignment                         | Accepted              |
-| [010](0010-read-only-ai-assistant.md)                    | Read-only AI assistant                                            | Accepted              |
+| [010](0010-read-only-ai-assistant.md)                    | Read-only AI assistant                                            | Amended by ADR-043    |
 | [011](0011-guest-checkout-and-opaque-ticket-codes.md)    | Guest checkout, opaque ticket codes                               | Accepted              |
 | [012](0012-manual-whatsapp-notification.md)              | Manual WhatsApp notification                                      | Accepted              |
 | [013](0013-security-baseline-and-no-credentials-rule.md) | Security baseline, no credentials rule                            | Accepted              |
@@ -46,3 +46,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [040](0040-email-outbox-worker.md)                       | Email outbox worker: lease, idempotency key, fenced finish        | Accepted              |
 | [041](0041-resend-adapter-and-bounces.md)                | Resend adapter, signed bounce webhook, suppression list           | Accepted              |
 | [042](0042-review-hardening.md)                          | Review hardening: staff rate key, argon2 gate, retention, types   | Accepted              |
+| [043](0043-rule-based-catalog-assistant.md)              | Rule-based catalog assistant, no language model (M6)              | Accepted              |
