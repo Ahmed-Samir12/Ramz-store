@@ -554,6 +554,9 @@
 
 .dash-columns {
   display: grid;
+  /* minmax(0, 1fr), not the implicit auto track: an auto track grows to the board table's width and pushed the whole
+     page past a 375px phone screen (seen in the browser on 2026-12-08). Now the table scrolls inside .table-wrap. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
@@ -723,6 +726,14 @@
 
 .chart-card__plot {
   min-inline-size: 0;
+}
+
+/* Recharts places SVG labels with text-anchor start/end computed for a left-to-right page. Under the inherited
+   direction: rtl, "start" means the right edge, so labels of the right-hand category axis grew into the bars (seen in
+   the browser on 2026-12-08). Only the SVG surface is LTR: the RTL layout comes from `reversed` and
+   `orientation="right"` in charts.jsx, legends and tooltips stay HTML in RTL, and Arabic still shapes correctly. */
+.chart-card__plot .recharts-surface {
+  direction: ltr;
 }
 
 .chart-card__table summary {

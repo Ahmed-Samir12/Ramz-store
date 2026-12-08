@@ -48,3 +48,5 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [042](0042-review-hardening.md)                          | Review hardening: staff rate key, argon2 gate, retention, types                 | Accepted              |
 | [043](0043-rule-based-catalog-assistant.md)              | Rule-based catalog assistant, no language model (M6)                            | Accepted              |
 | [044](0044-simpler-emails.md)                            | Simpler emails: Nodemailer + Mailtrap in dev, Resend in prod, no bounce webhook | Accepted              |
+| [045](0045-recharts-and-dashboard-shell.md)              | Recharts (lazy chunk) and a dashboard shell outside the public layout           | Accepted              |
+| [046](0046-self-service-account.md)                      | Self-service account /me: name, email with password, existing password change   | Accepted              |

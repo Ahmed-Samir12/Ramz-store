@@ -65,6 +65,11 @@ function renderAt(path = '/staff') {
   );
 }
 
+// Once the lazy chart chunk is loaded (by an earlier test), Recharts renders in the same commit as the KPIs, and its
+// first render in jsdom (text measured through the DOM) can take more than Testing Library's 1 s default. Only the
+// waiting ceiling is longer; every assertion is unchanged. In a real browser the page renders at once.
+const SLOW_RENDER = { timeout: 5000 };
+
 const kpi = (label) => screen.getByRole('heading', { name: label }).closest('article');
 
 describe('employee dashboard (T7.2)', () => {
@@ -76,7 +81,7 @@ describe('employee dashboard (T7.2)', () => {
       await screen.findByRole('heading', { name: 'لوحة التحكم', level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText(/أهلاً سارة/)).toBeInTheDocument();
-    await screen.findByText('12');
+    await screen.findByText('12', {}, SLOW_RENDER);
     expect(kpi('الطلبات المكتملة')).toHaveTextContent('12');
     expect(kpi('الطلبات المفتوحة')).toHaveTextContent('3');
     expect(kpi('الطلبات قيد التنفيذ')).toHaveTextContent('2');
@@ -89,7 +94,7 @@ describe('employee dashboard (T7.2)', () => {
   it('only ever asks for its OWN statistics: no admin endpoint, no employee id', async () => {
     const server = fakeApi(routes());
     renderAt();
-    await screen.findByText('12');
+    await screen.findByText('12', {}, SLOW_RENDER);
     const paths = server.calls.map((c) => c.path);
     expect(paths.some((p) => p.startsWith('/admin'))).toBe(false);
     expect(paths.some((p) => /employeeId|staffId/.test(p))).toBe(false);
@@ -161,7 +166,7 @@ describe('employee sidebar and heartbeat', () => {
     const user = userEvent.setup();
     const server = fakeApi(routes());
     renderAt();
-    await screen.findByText('12');
+    await screen.findByText('12', {}, SLOW_RENDER);
 
     const nav = screen.getByRole('navigation', { name: 'قائمة الموظف' });
     await user.click(within(nav).getByRole('link', { name: 'طلباتي' }));
