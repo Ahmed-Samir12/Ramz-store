@@ -1,4 +1,4 @@
-/* Design tokens of Ramz (مكتبة الرمز الرقمية). The ONLY place where colours, spacing, radii, shadows and type
+/* Design tokens of Ramz (شركة الرمز الرقمية للخدمات العامة والتعقيب). The ONLY place where colours, spacing, radii, shadows and type
    sizes are defined; every other stylesheet uses var(--name). Values come from the approved UI board.
 
    Accessibility refinements to the brief (contrast measured against WCAG 2.2, text needs 4.5:1):

@@ -309,6 +309,91 @@ describe('admin dashboard (M7)', () => {
     expect(screen.getByRole('button', { name: '7 أيام' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('a custom range is checked first, then asked for with from/to (ADR-047)', async () => {
+    const user = userEvent.setup();
+    const custom = {
+      key: 'custom',
+      days: 30,
+      from: '2026-10-31T21:00:00.000Z',
+      to: '2026-11-30T21:00:00.000Z',
+      timezone: 'Asia/Riyadh',
+    };
+    const q = 'from=2026-11-01&to=2026-11-30';
+    const server = fakeApi(
+      routes({
+        [`GET /admin/statistics/overview?${q}`]: { ...overview('30d'), period: custom },
+        [`GET /admin/statistics/trends?${q}&granularity=day`]: {
+          ...trends('30d', 'day'),
+          period: custom,
+        },
+        [`GET /admin/statistics/breakdowns?${q}`]: { ...BREAKDOWNS, period: custom },
+        [`GET /admin/statistics/employees?${q}&sort=completed&order=desc`]: {
+          ...EMPLOYEES(),
+          period: custom,
+        },
+      }),
+    );
+    renderAt();
+    await screen.findByText('120');
+
+    await user.click(screen.getByRole('button', { name: 'فترة مخصصة' }));
+    const form = screen.getByRole('form', { name: 'فترة مخصصة' });
+    const [from, to] = within(form).getAllByDisplayValue('');
+    // Wrong order: answered in the page, no request.
+    await user.type(from, '2026-11-30');
+    await user.type(to, '2026-11-01');
+    await user.click(within(form).getByRole('button', { name: 'عرض' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('يجب أن يسبق');
+    expect(server.calls.some((c) => c.path.includes('from='))).toBe(false);
+
+    await user.clear(from);
+    await user.type(from, '2026-11-01');
+    await user.clear(to);
+    await user.type(to, '2026-11-30');
+    await user.click(within(form).getByRole('button', { name: 'عرض' }));
+
+    await waitFor(() =>
+      expect(server.calls.map((c) => c.path)).toEqual(
+        expect.arrayContaining([
+          `/admin/statistics/overview?${q}`,
+          `/admin/statistics/trends?${q}&granularity=day`,
+          `/admin/statistics/breakdowns?${q}`,
+          `/admin/statistics/employees?${q}&sort=completed&order=desc`,
+        ]),
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'فترة مخصصة' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await screen.findByText(/الفترة: من 1 .+ إلى 30 /)).toBeInTheDocument();
+  });
+
+  it('exports the employee table as CSV, built in the browser (ADR-047)', async () => {
+    const user = userEvent.setup();
+    const created = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob) => {
+        created.push(blob);
+        return 'blob:test';
+      },
+      revokeObjectURL: () => {},
+    });
+    HTMLAnchorElement.prototype.click = vi.fn();
+    fakeApi(routes());
+    renderAt();
+    await screen.findByText('منى');
+
+    await user.click(screen.getByRole('button', { name: 'تصدير CSV' }));
+    expect(created).toHaveLength(1);
+    const text = await created[0].text();
+    expect(text).toContain('"الموظف","الفرع"');
+    expect(text).toContain('"سارة","فرع الغروب","نشط","متاح","1","3","30","0","45","100"');
+    expect(text).toContain('"منى","فرع الغروب","نشط","","0","3","0","0","",""');
+    expect(text).not.toMatch(/@|email/i);
+  });
+
   it('charts carry a text summary and a data table; an empty period says so', async () => {
     fakeApi(
       routes({
@@ -387,7 +472,11 @@ describe('admin sidebar', () => {
     );
     expect(within(nav).getByRole('link', { name: 'الطلبات' })).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: 'حسابي' })).toHaveAttribute('href', '/me');
-    expect(within(nav).queryByRole('link', { name: 'الموظفون' })).toBeNull(); // no page yet: no dead link
+    // ADR-047: the employees page now exists, so the sidebar links to it (before, no page meant no link).
+    expect(within(nav).getByRole('link', { name: 'الموظفون' })).toHaveAttribute(
+      'href',
+      '/admin/employees',
+    );
   });
 
   it('the mobile menu button opens and closes the drawer and says so', async () => {

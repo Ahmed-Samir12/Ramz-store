@@ -2,7 +2,7 @@
   "name": "ramz-booking",
   "version": "0.2.0",
   "private": true,
-  "description": "Al-Ramz Digital booking platform: React client and Express API server",
+  "description": "Booking platform of Al-Ramz Digital Company for General Services and Follow-up: React client and Express API server",
   "workspaces": [
     "server",
     "client"

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useAuth } from './AuthContext.jsx';
+import { Loader } from '../components/Loader.jsx';
 
 // Hides the admin screens from people who are not logged-in admins.
 // This is only a convenience: the API refuses them anyway (requireStaff + requireAdmin).
@@ -10,11 +11,7 @@ export function RequireAdmin() {
   usePageTitle('لوحة الإدارة');
 
   if (status === 'loading') {
-    return (
-      <p className="state" role="status">
-        جارٍ التحميل…
-      </p>
-    );
+    return <Loader page />;
   }
   if (status === 'error') {
     return (

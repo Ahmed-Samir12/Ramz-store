@@ -116,7 +116,7 @@ Customer emails stay unsent in production until every box is ticked.
          read the reports for two weeks, then move to `p=quarantine`.
    - [ ] Wait until Resend shows the domain **Verified**.
 4. [ ] API key with **Sending access only**, restricted to that domain. Put it in the server's secret store as
-       `RESEND_API_KEY`; set `EMAIL_FROM` (for example `مكتبة الرمز الرقمية <no-reply@mail.<domain>>`) and, if someone
+       `RESEND_API_KEY`; set `EMAIL_FROM` (for example `شركة الرمز الرقمية للخدمات العامة والتعقيب <no-reply@mail.<domain>>`) and, if someone
        reads replies, `EMAIL_REPLY_TO`. Never commit the key. Do NOT set `SMTP_*` (the server refuses to start).
 5. [ ] **Send test on staging** (`NODE_ENV=production`, so it uses Resend):
    - Book a test ticket with your own address and with `delivered@resend.dev`: one email each, Arabic, right-to-left,

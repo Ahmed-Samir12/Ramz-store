@@ -56,7 +56,7 @@ function TicketTrend({ period, trends, granularity, onGranularity }) {
         className="chart-card--wide"
         title="حركة الطلبات"
         actions={picker}
-        summary={`${formatCount(tickets)} طلباً مدفوعاً، ${formatCount(sum(buckets, 'completed'))} مكتملاً و${formatCount(sum(buckets, 'timedOut'))} منتهي المهلة خلال ${periodLabel(period)}.`}
+        summary={`${formatCount(tickets)} طلباً مدفوعاً، ${formatCount(sum(buckets, 'completed'))} مكتملاً و${formatCount(sum(buckets, 'timedOut'))} منتهي المهلة خلال ${periodLabel(period, data.period)}.`}
         empty={tickets === 0 && sum(buckets, 'completed') === 0 && sum(buckets, 'timedOut') === 0}
         table={{
           columns: ['الفترة', 'المدفوعة', 'المكتملة', 'منتهية المهلة'],
@@ -89,7 +89,7 @@ function TicketTrend({ period, trends, granularity, onGranularity }) {
       <ChartCard
         className="chart-card--wide"
         title="الإيرادات والاستردادات"
-        summary={`حُصّل ${formatSar(collected)} واسترد ${formatSar(refunded)} خلال ${periodLabel(period)}. الاستردادات المعلقة أو الفاشلة غير محسوبة.`}
+        summary={`حُصّل ${formatSar(collected)} واسترد ${formatSar(refunded)} خلال ${periodLabel(period, data.period)}. الاستردادات المعلقة أو الفاشلة غير محسوبة.`}
         empty={collected === 0 && refunded === 0}
         table={{
           columns: ['الفترة', 'المحصل', 'المسترد', 'الصافي'],
@@ -139,7 +139,7 @@ function StatusDistribution({ overview }) {
       summary={
         total === 0
           ? undefined
-          : `${formatCount(total)} طلباً مدفوعاً في ${periodLabel(overview.period.key)}، أكثرها «${statusLabel(top.status)}» (${formatCount(top.count)}). الحالة هي الحالة الحالية لكل طلب.`
+          : `${formatCount(total)} طلباً مدفوعاً في ${periodLabel(overview.period.key, overview.period)}، أكثرها «${statusLabel(top.status)}» (${formatCount(top.count)}). الحالة هي الحالة الحالية لكل طلب.`
       }
       empty={total === 0}
       table={{

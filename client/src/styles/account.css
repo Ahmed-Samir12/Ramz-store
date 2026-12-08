@@ -84,3 +84,32 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+/* Admin employee pages (ADR-047): the one-time password box and the "are you sure" step. */
+.temp-password,
+.confirm {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--lavender);
+}
+
+.temp-password p,
+.confirm p {
+  margin: 0;
+}
+
+.temp-password__value code {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.btn--danger {
+  background: var(--danger-ink);
+  border-color: var(--danger-ink);
+  color: #fff;
+}

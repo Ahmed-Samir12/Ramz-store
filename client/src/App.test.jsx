@@ -73,7 +73,7 @@ describe('App', () => {
 
   it('sets the page title', () => {
     renderAt('/does-not-exist');
-    expect(document.title).toBe('الصفحة غير موجودة | مكتبة الرمز الرقمية');
+    expect(document.title).toBe('الصفحة غير موجودة | شركة الرمز الرقمية للخدمات العامة والتعقيب');
   });
 
   it('the hero button jumps to the categories (a link, not a dead button)', () => {

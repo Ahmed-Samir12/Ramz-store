@@ -9,7 +9,7 @@ import { config } from '../src/config.js';
 import { prisma } from '../src/database/prisma.js';
 import * as repo from '../src/modules/notifications/email.repository.js';
 import { attemptEmail } from '../src/modules/notifications/email.service.js';
-import { KINDS, SAMPLE_DATA } from './email-samples.js';
+import { KINDS, sampleData } from './email-samples.js';
 
 const { values } = parseArgs({
   options: { to: { type: 'string' }, kind: { type: 'string' }, again: { type: 'string' } },
@@ -34,7 +34,7 @@ async function main() {
     const kind = values.kind ?? 'BOOKING_CONFIRMED';
     if (!KINDS.includes(kind)) return stop(`--kind must be one of ${KINDS.join(', ')}`);
     if (!values.to) return stop('--to <address> is required');
-    id = await repo.insertTestEmail({ kind, toEmail: values.to, templateData: SAMPLE_DATA });
+    id = await repo.insertTestEmail({ kind, toEmail: values.to, templateData: sampleData(kind) });
   }
 
   const claim = await repo.claimById(id);

@@ -111,7 +111,7 @@ describe('email settings (T5.4, ADR-044)', () => {
   });
 
   it('production sends through Resend with a key and a sender, in both sender forms', () => {
-    for (const from of ['مكتبة الرمز <no-reply@ramz.example>', 'no-reply@ramz.example']) {
+    for (const from of ['شركة الرمز <no-reply@ramz.example>', 'no-reply@ramz.example']) {
       const config = buildConfig(
         parseEnv({ ...production, RESEND_API_KEY: key, EMAIL_FROM: from }),
       );

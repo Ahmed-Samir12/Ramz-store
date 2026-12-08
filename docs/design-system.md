@@ -46,3 +46,8 @@ Toasts, modals and dialogs (build when a screen needs them).
 - Charts (`components/charts/`, Recharts, lazy chunk): `TrendChart`, `GroupedBarChart`, `HorizontalBarChart`,
   `DonutChart`. Colours come from the tokens at runtime; x-axis reversed and y-axis on the right for RTL; bars from 0.
 - Styles: `styles/dashboard.css`, `styles/account.css`. Tokens and logical properties only.
+- `Loader` (ADR-047): three bouncing dots and a text label, `role="status"`; `page` variant fills the content area.
+  Used by `Suspense` around every lazy page, by `QueryBoundary` and the route guards. `index.html` has a CSS-only
+  boot loader with the company name until React mounts. Both stop moving under `prefers-reduced-motion`.
+- `CustomRange` (ADR-047): "فترة مخصصة" toggle (`aria-pressed`, `aria-expanded`) opening a from/to date form with
+  Arabic errors. Confirmation styles: `.confirm` (asks before a risky action), `.btn--danger`, `.temp-password`.

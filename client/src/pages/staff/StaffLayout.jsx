@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router';
+import { Loader } from '../../components/Loader.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { DashboardShell } from '../../components/dashboard/DashboardShell.jsx';
 import { useApi } from '../../hooks/useApi.js';
@@ -52,7 +54,9 @@ export function StaffLayout() {
       identity={identity}
       onLogout={onLogout}
     >
-      <Outlet context={{ ...presence, branchName: me?.account.branch?.nameAr ?? null }} />
+      <Suspense fallback={<Loader page />}>
+        <Outlet context={{ ...presence, branchName: me?.account.branch?.nameAr ?? null }} />
+      </Suspense>
     </DashboardShell>
   );
 }

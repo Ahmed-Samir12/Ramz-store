@@ -1,4 +1,4 @@
-# Al-Ramz Booking Platform
+# Al-Ramz Booking Platform (شركة الرمز الرقمية للخدمات العامة والتعقيب)
 
 Online booking, payment and ticketing for an electronic services office with three branches. Clients book a service, pay through Moyasar, and the ticket goes to an available employee who has 24 hours to complete it, or the client is refunded automatically.
 

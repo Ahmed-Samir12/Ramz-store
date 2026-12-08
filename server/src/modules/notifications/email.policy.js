@@ -30,7 +30,8 @@ export function retryDelayMinutes(attempts, retryAfterSeconds) {
 // Product decision 3 (2026-12-07): a booking confirmation that could not be sent within this time is not sent at
 // all (it would arrive after the work is done, or after a timeout notice). Timeout and refund notices have no age
 // limit.
-export const STALE_HOURS = Object.freeze({ BOOKING_CONFIRMED: 24 });
+// ADR-047: a staff email confirmation older than its link (24 hours) is useless, so it is not sent either.
+export const STALE_HOURS = Object.freeze({ BOOKING_CONFIRMED: 24, STAFF_EMAIL_CONFIRM: 24 });
 
 // One key per logical email, the same for every attempt: Resend returns the first answer for a repeated key and sends
 // nothing (keys are kept 24 hours, at most 256 characters).

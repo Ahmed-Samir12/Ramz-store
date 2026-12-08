@@ -104,18 +104,20 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       [m7-statistics-plan.md](plans/m7-statistics-plan.md): Riyadh periods from the database clock, tickets by
       `paid_at`, collected from PAID payments, refunded only from SUCCEEDED refunds dated by their event, processing
       time and customer wait kept apart, zero-filled buckets. Parameterized SQL only, no customer columns. 18 tests on
-      real Postgres with hand-computed results. **No EXPLAIN on a large table yet** (no index added).
+      real Postgres with hand-computed results. EXPLAIN on 300,000 tickets and partial indexes added later (ADR-047).
 - [x] T7.2 Employee overview (done 2026-12-08): `/staff` shows six personal KPIs and a completed-per-day chart above
       the unchanged ticket lists; `/staff/tickets` added. `GET /api/v1/staff/statistics/overview|trends` take the id
       from the session only; a test proves employee A never sees B's numbers.
 - [x] T7.3 Admin overview (done 2026-12-08): `/admin` with KPIs and deltas against the previous period, trends
       (day/week/month), status, money, category and branch charts (Recharts, lazy chunk, ADR-045), operational alerts
-      linking to the existing pages. Period presets in the UI; the API also takes a custom range (no UI yet).
+      linking to the existing pages. Period presets and a custom range (ADR-047).
 - [x] T7.4 Employee performance and availability (done 2026-12-08): sortable table (server whitelist) joined with the
-      existing live availability board by id; presence is not recomputed. CSV export (optional) not built.
+      existing live availability board by id; presence is not recomputed. CSV export with a formula guard (ADR-047).
 - [x] T7.5 Personal account `/me` (done 2026-12-08, ADR-046): both roles, inside their own sidebar; name editable,
       email change needs the current password, password change through the existing endpoint; strict body, audit rows,
-      per-staff limits. 11 server tests. Email ownership is not verified (deferred).
+      per-staff limits. Since ADR-047 a new email is confirmed by a link sent to it.
+- [x] T7.6 M7 follow-ups (done 2026-12-08, ADR-047): new company name everywhere, lazy pages and a loader, measured
+      statistics indexes, custom range, CSV export, admin employees pages, email change confirmed by a link.
 
 ## M8: Hardening and release
 

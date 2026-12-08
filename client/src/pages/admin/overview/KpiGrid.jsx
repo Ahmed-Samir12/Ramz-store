@@ -9,7 +9,7 @@ import { formatCount, periodLabel } from '../../../lib/statistics.js';
 export function KpiGrid({ overview, loading }) {
   const k = overview?.kpis;
   const p = overview?.previous;
-  const period = overview ? periodLabel(overview.period.key) : '';
+  const period = overview ? periodLabel(overview.period.key, overview.period) : '';
   const compare = (key, higherIsBetter = true) =>
     k && p ? { current: k[key], previous: p[key], higherIsBetter } : undefined;
 

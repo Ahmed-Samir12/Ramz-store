@@ -15,11 +15,41 @@ import { formatDateTime } from '../../lib/format.js';
 
 // T7.5 (ADR-046): the logged-in person's own account, for both roles. The server decides everything: the account is
 // always the session's (no id is ever sent), only the name and the email can change, and an email change needs the
-// current password. The password itself goes through the existing POST /staff/change-password (ADR-020/021), which
+// current password and then the link sent to the new address (ADR-047). The password itself goes through the existing POST /staff/change-password (ADR-020/021), which
 // keeps this browser logged in and ends every other session.
 
 const MIN_PASSWORD = 12; // the server rule (PASSWORD_MIN_LENGTH); the server is the real check
 const ROLE_LABEL = { ADMIN: 'مدير النظام', EMPLOYEE: 'موظف' };
+
+// ADR-047: a new email waits for its link. Shown with its expiry and a way to cancel it.
+function PendingEmail({ account, onSaved }) {
+  const cancel = useSubmit(async () => {
+    const { account: updated } = await api.delete('/me/email/pending');
+    onSaved(updated);
+  });
+  return (
+    <div className="notice" role="status">
+      <p>
+        بانتظار تأكيد البريد الجديد <bdi dir="ltr">{account.pendingEmail}</bdi>. أرسلنا إليه رابطاً
+        صالحاً حتى {formatDateTime(account.pendingEmailExpiresAt)}، افتحه وأنت مسجّل الدخول. يبقى
+        بريدك الحالي هو بريد الدخول حتى ذلك الحين.
+      </p>
+      <button
+        type="button"
+        className="btn btn--ghost btn--small"
+        disabled={cancel.busy}
+        onClick={() => cancel.run()}
+      >
+        إلغاء تغيير البريد
+      </button>
+      {cancel.error && (
+        <p className="alert" role="alert">
+          {formMessage(cancel.error)}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function ProfileSection({ account, onSaved }) {
   const [editing, setEditing] = useState(false);
@@ -70,6 +100,7 @@ function ProfileSection({ account, onSaved }) {
           حُفظت التغييرات.
         </p>
       )}
+      {!editing && account.pendingEmail && <PendingEmail account={account} onSaved={onSaved} />}
       {!editing ? (
         <dl className="account-facts">
           <div>
@@ -99,7 +130,7 @@ function ProfileSection({ account, onSaved }) {
             autoComplete="email"
             value={values.email}
             onChange={setValue}
-            hint="البريد هو اسم الدخول. تغييره يتطلب كلمة المرور الحالية."
+            hint="البريد هو اسم الدخول. تغييره يتطلب كلمة المرور الحالية، ثم فتح رابط نرسله إلى البريد الجديد."
             error={errors.email}
           />
           {emailChanged && (

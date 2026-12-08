@@ -11,7 +11,7 @@ const settings = {
   transport: 'resend',
   enabled: true,
   apiKey: 're_test_key_123456',
-  from: 'مكتبة الرمز <no-reply@ramz.example>',
+  from: 'شركة الرمز <no-reply@ramz.example>',
   replyTo: 'support@ramz.example',
   apiBase: 'https://api.resend.com',
 };

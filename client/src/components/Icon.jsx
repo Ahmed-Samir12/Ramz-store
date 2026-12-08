@@ -109,6 +109,14 @@ const PATHS = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  download: <path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  key: (
+    <>
+      <circle cx="8" cy="15" r="3.5" />
+      <path d="M10.5 12.5L19 4m-3.5 3.5l2.5 2.5M13.5 9.5l2 2" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

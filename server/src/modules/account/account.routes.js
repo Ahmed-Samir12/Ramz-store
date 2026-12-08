@@ -4,7 +4,7 @@ import { createLimiter } from '../../shared/middleware/rate-limit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import { requirePasswordChanged, requireStaff } from '../auth/auth.middleware.js';
 import * as controller from './account.controller.js';
-import { updateAccountBody } from './account.schemas.js';
+import { confirmEmailBody, updateAccountBody } from './account.schemas.js';
 
 const byStaff = (req) => `staff:${req.staff.id}`;
 
@@ -25,7 +25,20 @@ export function accountRouter(useRedis = !config.isTest) {
     useRedis,
   );
 
+  // ADR-047: the token is 256 random bits, so guessing is hopeless anyway; the limit only stops a loop.
+  const confirm = createLimiter(
+    { name: 'account-email-confirm', windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: byStaff },
+    useRedis,
+  );
+
   router.get('/', read, controller.getAccount);
   router.patch('/', update, validate({ body: updateAccountBody }), controller.updateAccount);
+  router.post(
+    '/email/confirm',
+    confirm,
+    validate({ body: confirmEmailBody }),
+    controller.confirmEmail,
+  );
+  router.delete('/email/pending', update, controller.cancelEmailChange);
   return router;
 }

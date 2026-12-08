@@ -51,6 +51,9 @@ enum EmailKind {
   BOOKING_CONFIRMED
   TICKET_TIMED_OUT
   TICKET_REFUNDED
+  // ADR-047: a staff member's own email change. CONFIRM goes to the new address with the link, NOTICE to the old one.
+  STAFF_EMAIL_CONFIRM
+  STAFF_EMAIL_CHANGE_NOTICE
 }
 
 enum EmailStatus {
@@ -144,6 +147,11 @@ model Employee {
   active             Boolean          @default(true)
   mustChangePassword Boolean          @default(true) @map("must_change_password")
   passwordChangedAt  DateTime?        @map("password_changed_at") @db.Timestamptz(3)
+  // ADR-047: an email change waiting for its confirmation link. All three set or all null (CHECK). Only the SHA-256
+  // of the token is stored; the token itself exists only in the email sent to the new address.
+  pendingEmail         String?   @map("pending_email")
+  emailChangeTokenHash String?   @map("email_change_token_hash")
+  emailChangeExpiresAt DateTime? @map("email_change_expires_at") @db.Timestamptz(3)
   availabilityPref   AvailabilityPref @default(AVAILABLE) @map("availability_pref")
   lastSeenAt         DateTime?        @map("last_seen_at") @db.Timestamptz(3)
   maxOpenTickets     Int              @default(3) @map("max_open_tickets")

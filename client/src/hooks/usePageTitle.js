@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const SITE = 'مكتبة الرمز الرقمية';
+const SITE = 'شركة الرمز الرقمية للخدمات العامة والتعقيب';
 
 // Sets the browser tab title. Screen readers announce title changes too.
 export function usePageTitle(title) {

@@ -103,7 +103,18 @@ export async function updateEmployee(actorId, id, changes) {
         if (current.openTickets > 0) throw openTicketsConflict();
       }
 
-      const updated = await repo.updateEmployee(id, changes, tx);
+      // ADR-047: an admin setting the email ends any change the employee had waiting for its link, so a late
+      // confirmation cannot undo the admin's choice.
+      const data =
+        changes.email !== undefined
+          ? {
+              ...changes,
+              pendingEmail: null,
+              emailChangeTokenHash: null,
+              emailChangeExpiresAt: null,
+            }
+          : changes;
+      const updated = await repo.updateEmployee(id, data, tx);
       await recordAudit(tx, { actorId, action: 'employee.update', targetId: id });
       return toPublic(updated);
     });

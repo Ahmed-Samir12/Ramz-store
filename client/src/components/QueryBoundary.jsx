@@ -1,4 +1,5 @@
 import { NotFound } from '../pages/NotFound.jsx';
+import { Loader } from './Loader.jsx';
 
 // Shows the loading, error and not-found states of a `useApi` query, so every page does not repeat them.
 //   <QueryBoundary query={query}>{(data) => <p>{data.name}</p>}</QueryBoundary>
@@ -7,11 +8,7 @@ const NOT_FOUND_STATUSES = new Set([400, 404]);
 
 export function QueryBoundary({ query, children }) {
   if (query.loading) {
-    return (
-      <p className="state" role="status">
-        جارٍ التحميل…
-      </p>
-    );
+    return <Loader />;
   }
   if (NOT_FOUND_STATUSES.has(query.error?.status)) return <NotFound />;
   if (query.error) {

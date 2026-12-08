@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { CustomRange } from '../../components/dashboard/CustomRange.jsx';
 import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { DashboardErrorState } from '../../components/dashboard/DashboardStates.jsx';
 import { PeriodSelect } from '../../components/dashboard/PeriodSelect.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 import { usePolling } from '../../hooks/usePolling.js';
-import { formatTime, formatToday, PERIODS, periodLabel } from '../../lib/statistics.js';
+import {
+  formatTime,
+  formatToday,
+  PERIODS,
+  periodLabel,
+  periodQuery,
+  sameSelection,
+} from '../../lib/statistics.js';
 import { EmployeePerformanceTable } from './overview/EmployeePerformanceTable.jsx';
 import { KpiGrid } from './overview/KpiGrid.jsx';
 import { LiveAvailabilityPanel } from './overview/LiveAvailabilityPanel.jsx';
@@ -24,24 +32,28 @@ const LIVE_POLL_MS = 30_000;
 export function AdminOverviewPage() {
   usePageTitle('نظرة عامة');
   const { staff } = useAuth();
-  const [period, setPeriod] = useState('30d');
+  // { key: '30d' } for a preset, { key: 'custom', from, to } for a custom range (ADR-047).
+  const [selection, setSelection] = useState({ key: '30d' });
+  const period = selection.key;
+  const q = periodQuery(selection);
   const [granularity, setGranularity] = useState('day');
   const [sort, setSort] = useState({ key: 'completed', order: 'desc' });
 
-  const overview = usePolling(`/admin/statistics/overview?period=${period}`, STATS_POLL_MS);
+  const overview = usePolling(`/admin/statistics/overview?${q}`, STATS_POLL_MS);
   const trends = usePolling(
-    `/admin/statistics/trends?period=${period}&granularity=${granularity}`,
+    `/admin/statistics/trends?${q}&granularity=${granularity}`,
     STATS_POLL_MS,
   );
-  const breakdowns = usePolling(`/admin/statistics/breakdowns?period=${period}`, STATS_POLL_MS);
+  const breakdowns = usePolling(`/admin/statistics/breakdowns?${q}`, STATS_POLL_MS);
   const employees = usePolling(
-    `/admin/statistics/employees?period=${period}&sort=${sort.key}&order=${sort.order}`,
+    `/admin/statistics/employees?${q}&sort=${sort.key}&order=${sort.order}`,
     STATS_POLL_MS,
   );
   const board = usePolling('/admin/availability', LIVE_POLL_MS);
   const notifications = usePolling('/admin/reports/notifications?days=7', STATS_POLL_MS);
 
-  const current = overview.data && overview.data.period.key === period ? overview.data : null;
+  const current =
+    overview.data && sameSelection(overview.data.period, selection) ? overview.data : null;
   const lastUpdate = overview.data ? new Date(overview.data.open.asOf) : null;
 
   function refreshAll() {
@@ -54,14 +66,23 @@ export function AdminOverviewPage() {
       <DashboardHeader
         title="نظرة عامة"
         titleId="admin-overview-title"
-        subtitle={`مرحباً ${staff.fullName}، هذا ملخص عمل المكتبة.`}
+        subtitle={`مرحباً ${staff.fullName}، هذا ملخص عمل الشركة.`}
         meta={[
           formatToday(),
-          `الفترة: ${periodLabel(period)}`,
+          `الفترة: ${periodLabel(period, current?.period)}`,
           lastUpdate ? `آخر تحديث: ${formatTime(lastUpdate)}` : null,
         ]}
       >
-        <PeriodSelect label="فترة التقرير" options={PERIODS} value={period} onChange={setPeriod} />
+        <PeriodSelect
+          label="فترة التقرير"
+          options={PERIODS}
+          value={period}
+          onChange={(key) => setSelection({ key })}
+        />
+        <CustomRange
+          value={selection.key === 'custom' ? selection : null}
+          onApply={(range) => setSelection({ key: 'custom', ...range })}
+        />
         <button type="button" className="btn btn--ghost btn--small" onClick={refreshAll}>
           <Icon name="refresh" size={18} />
           تحديث

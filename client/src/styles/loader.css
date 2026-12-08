@@ -1,0 +1,80 @@
+/* Loading animation (ADR-047). Imported FIRST in main.jsx so the production build links it in <head>: the boot
+   loader written in index.html is styled before any JavaScript runs. Tokens only (ADR-026), no inline styles (CSP). */
+
+.loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.loader--page {
+  min-block-size: 50vh;
+}
+
+.loader__mark {
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+.loader__mark span {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: loader-bounce 0.9s ease-in-out infinite;
+}
+
+.loader__mark span:nth-child(2) {
+  animation-delay: 0.15s;
+  background: var(--primary-hover);
+}
+
+.loader__mark span:nth-child(3) {
+  animation-delay: 0.3s;
+  background: var(--navy);
+}
+
+@keyframes loader-bounce {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* The first paint, before React starts (index.html). Same dots, centred on the page, with the company name. */
+.boot {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  min-block-size: 100vh;
+  padding: var(--space-4);
+  text-align: center;
+  font-family: var(--font);
+  color: var(--navy);
+}
+
+.boot__name {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader__mark span {
+    animation: none;
+    opacity: 0.8;
+  }
+}

@@ -5,7 +5,11 @@ import {
   formatPercent,
   periodDelta,
   periodLabel,
+  periodQuery,
+  riyadhToday,
+  sameSelection,
   statusLabel,
+  validateRange,
 } from './statistics.js';
 
 describe('statistics display helpers', () => {
@@ -42,5 +46,43 @@ describe('statistics display helpers', () => {
     expect(statusLabel('NEW_ONE')).toBe('NEW_ONE');
     expect(periodLabel('30d')).toBe('آخر 30 يوماً');
     expect(periodLabel('custom')).toBe('فترة مخصصة');
+  });
+});
+
+describe('custom periods (ADR-047)', () => {
+  const today = '2026-12-08';
+
+  it('checks a range like the server does', () => {
+    expect(validateRange('2026-11-01', '2026-11-30', today)).toBeNull();
+    expect(validateRange('2026-12-08', '2026-12-08', today)).toBeNull(); // one day, today
+    expect(validateRange('', '2026-11-30', today)).toBe('missing');
+    expect(validateRange('2026-11-30', '2026-11-01', today)).toBe('order');
+    expect(validateRange('2026-11-01', '2026-12-09', today)).toBe('in_future');
+    expect(validateRange('2025-12-08', '2026-12-08', today)).toBeNull(); // 366 days: allowed
+    expect(validateRange('2025-12-07', '2026-12-08', today)).toBe('too_long'); // 367 days
+  });
+
+  it('builds the query of a selection', () => {
+    expect(periodQuery({ key: '7d' })).toBe('period=7d');
+    expect(periodQuery({ key: 'custom', from: '2026-11-01', to: '2026-11-30' })).toBe(
+      'from=2026-11-01&to=2026-11-30',
+    );
+  });
+
+  it('labels a custom range with its real Riyadh dates (to is exclusive on the server)', () => {
+    const view = { from: '2026-10-31T21:00:00.000Z', to: '2026-11-30T21:00:00.000Z' };
+    const label = periodLabel('custom', view);
+    expect(label).toMatch(/^من 1 .+ إلى 30 /);
+  });
+
+  it('knows whether an answer belongs to the current selection', () => {
+    const view = { key: 'custom', from: '2026-10-31T21:00:00.000Z' };
+    expect(sameSelection(view, { key: 'custom', from: '2026-11-01', to: '2026-11-30' })).toBe(true);
+    expect(sameSelection(view, { key: 'custom', from: '2026-11-02', to: '2026-11-30' })).toBe(
+      false,
+    );
+    expect(sameSelection({ key: '30d' }, { key: '30d' })).toBe(true);
+    expect(sameSelection({ key: '30d' }, { key: '7d' })).toBe(false);
+    expect(riyadhToday(new Date('2026-12-08T21:30:00Z'))).toBe('2026-12-09'); // 00:30 in Riyadh
   });
 });

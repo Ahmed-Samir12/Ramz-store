@@ -19,6 +19,15 @@ describe('landing after login', () => {
     expect(landing(employee, '/admin/refunds')).toBe('/staff');
   });
 
+  it('accepts the email-confirmation link with its token, and nothing else under /me', () => {
+    const link = '/me/confirm-email#token=' + 'a'.repeat(43);
+    expect(landing(employee, link)).toBe(link);
+    expect(landing(admin, link)).toBe(link);
+    expect(landing(employee, '/me/confirm-email#token=short')).toBe('/staff');
+    expect(landing(employee, link + '&x=//evil.example')).toBe('/staff');
+    expect(landing(employee, '/me/other')).toBe('/staff');
+  });
+
   it('accepts /me for both roles', () => {
     expect(landing(admin, '/me')).toBe('/me');
     expect(landing(employee, '/me')).toBe('/me');

@@ -3,7 +3,7 @@ import { prisma } from '../../database/prisma.js';
 import { LEASE_MINUTES, MAX_ATTEMPTS, STALE_HOURS } from './email.policy.js';
 
 /** @typedef {import('../../database/types.js').Db} Db */
-/** @typedef {'BOOKING_CONFIRMED' | 'TICKET_TIMED_OUT' | 'TICKET_REFUNDED'} EmailKind */
+/** @typedef {'BOOKING_CONFIRMED' | 'TICKET_TIMED_OUT' | 'TICKET_REFUNDED' | 'STAFF_EMAIL_CONFIRM' | 'STAFF_EMAIL_CHANGE_NOTICE'} EmailKind */
 /**
  * @typedef {object} EmailClaim A leased outbox row: `attempts` is the fencing token for finishing it.
  * @property {number} id
@@ -54,8 +54,10 @@ export async function claimNext(db = prisma) {
               to_email AS "toEmail",
               template_data AS "templateData",
               attempts,
-              (kind = 'BOOKING_CONFIRMED'::"EmailKind"
-               AND created_at <= now() - (${STALE_HOURS.BOOKING_CONFIRMED}::int * interval '1 hour')) AS stale
+              ((kind = 'BOOKING_CONFIRMED'::"EmailKind"
+                AND created_at <= now() - (${STALE_HOURS.BOOKING_CONFIRMED}::int * interval '1 hour'))
+               OR (kind = 'STAFF_EMAIL_CONFIRM'::"EmailKind"
+                AND created_at <= now() - (${STALE_HOURS.STAFF_EMAIL_CONFIRM}::int * interval '1 hour'))) AS stale
   `;
   return rows[0] ?? null;
 }
@@ -76,6 +78,8 @@ export function listExhausted(db = prisma) {
   `;
 }
 
+// ADR-047: a finished STAFF_EMAIL_CONFIRM row has its template_data (the confirmation token) blanked at once by
+// markSent and markFailed: the token is needed only until the email is out, and is never rendered again after that.
 // The three ways an attempt ends. Each is FENCED on `attempts`: only the worker holding the current lease may finish
 // the row. A slow worker whose lease expired (another worker has claimed the row since) changes nothing and gets 0.
 
@@ -90,7 +94,8 @@ export function markSent(id, attempts, providerMessageId, db = prisma) {
   return db.$executeRaw`
     UPDATE email_outbox
     SET status = 'SENT'::"EmailStatus", sent_at = now(), provider_message_id = ${providerMessageId},
-        last_error_code = NULL
+        last_error_code = NULL,
+        template_data = CASE WHEN kind = 'STAFF_EMAIL_CONFIRM'::"EmailKind" THEN '{}'::jsonb ELSE template_data END
     WHERE id = ${id} AND status = 'PENDING'::"EmailStatus" AND attempts = ${attempts}
   `;
 }
@@ -105,7 +110,8 @@ export function markSent(id, attempts, providerMessageId, db = prisma) {
 export function markFailed(id, attempts, errorCode, db = prisma) {
   return db.$executeRaw`
     UPDATE email_outbox
-    SET status = 'FAILED'::"EmailStatus", last_error_code = ${errorCode}
+    SET status = 'FAILED'::"EmailStatus", last_error_code = ${errorCode},
+        template_data = CASE WHEN kind = 'STAFF_EMAIL_CONFIRM'::"EmailKind" THEN '{}'::jsonb ELSE template_data END
     WHERE id = ${id} AND status = 'PENDING'::"EmailStatus" AND attempts = ${attempts}
   `;
 }
