@@ -9,7 +9,7 @@ import {
   TICKET_DATA_MONTHS,
   WEBHOOK_EVENT_DAYS,
 } from './retention.policy.js';
-import { deleteOldWebhookEvents } from './retention.repository.js';
+import { anonymizeOldAgreements, deleteOldWebhookEvents } from './retention.repository.js';
 
 // Review S3 (ADR-042). Each step is a bounded statement that commits on its own; a crash halfway leaves every row
 // either done or untouched, and the next run carries on. Safe with several app instances (SKIP LOCKED).
@@ -33,9 +33,13 @@ export async function runRetention() {
     tickets: await drain(() =>
       anonymizeClosed(prisma, { months: TICKET_DATA_MONTHS, limit: BATCH_SIZE }),
     ),
+    // Plan decision Q15: the same 24 months as tickets (T8.4, ADR-055).
+    agreements: await drain(() =>
+      anonymizeOldAgreements({ months: TICKET_DATA_MONTHS, limit: BATCH_SIZE }),
+    ),
   };
   // Counts only: never an id list, never customer data.
-  if (counts.emails + counts.webhookEvents + counts.tickets > 0) {
+  if (counts.emails + counts.webhookEvents + counts.tickets + counts.agreements > 0) {
     logger.info({ event: 'retention_run', ...counts }, 'old personal data removed');
   }
   return counts;

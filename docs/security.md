@@ -31,7 +31,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - Payment webhook: constant-time `secret_token` check, re-fetch from the Moyasar API, amount and currency check, deduplication (T3.3).
 - File uploads, if any: type and size validation, private storage, malware scanning.
 - Audit log of staff views of client data (M7/M8).
-- Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Still open: monthly package agreements (no rule yet) and backup retention (must match).
+- Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Agreements (24 months after they end) **done** in T8.4 (ADR-055); backups are kept 93 days (ADR-053). No privacy notice on the site (owner's decision, accepted risk).
 
 - **done** Refund worker finish fenced on the claimed attempt, and the lease re-checked right before each refund request (review S6, ADR-042). Moyasar has no refund idempotency key, so a few milliseconds of double-refund risk remain; Moyasar refuses a second full refund.
 
@@ -118,3 +118,11 @@ test (recommended), PDPL items (T8.4).
   ciphertext owned by the backup user, so the app cannot read them.
 - The certificate check connects to Nginx without verifying the chain on purpose: it reads only the expiry date and
   sends nothing.
+
+## T8.4 privacy (2026-12-09, ADR-055)
+
+- No web endpoint can export or erase customer data: only an admin on the server, through `ramz.sh customer-data`,
+  after the ticket code AND the phone match. Every run is audited; the phone is asked, never an argument.
+- Erase locks the customer's rows and decides on the locked rows (no payment can land in between); it refuses open
+  tickets, moving money and running agreements.
+- Erased data stays in encrypted backups up to 93 days; the runbook says to repeat erases after a restore.

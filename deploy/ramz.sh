@@ -17,6 +17,7 @@
 #   sudo ./ramz.sh reconcile SINCE        after a restore: Moyasar payments since SINCE vs ours (read only)
 #   sudo ./ramz.sh alerts                 what is firing now, and when each background job last ran
 #   sudo ./ramz.sh sql "SELECT ..."       one query as the READ-ONLY backup role (for docs/alerts.md)
+#   sudo ./ramz.sh customer-data export|erase CODE ADMIN_EMAIL [--yes]   a customer's privacy request (runbook)
 #
 # Never run `docker compose down -v`: the -v deletes the database volume.
 set -euo pipefail
@@ -118,6 +119,12 @@ case "$cmd" in
     "${COMPOSE[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U "${RAMZ_BACKUP:-ramz_backup}" -d "${RAMZ_DB:-ramz}" \
       -c "$query"
     ;;
+  customer-data)
+    need_active
+    # -T: no terminal, so "> file" receives only the export; the phone question goes to stderr and is answered on
+    # stdin (never an argument: arguments end up in the shell history).
+    "${COMPOSE[@]}" exec -T "app-$ACTIVE" node scripts/customer-data.js "$@"
+    ;;
   alerts)
     "$0" sql "SELECT rule, firing_since, last_notified_at, last_value FROM alert_state WHERE firing_since IS NOT NULL ORDER BY firing_since"
     "$0" sql "SELECT name, last_success_at, last_error_at, last_error_code, last_duration_ms FROM job_runs ORDER BY name"
@@ -132,6 +139,6 @@ case "$cmd" in
     "${COMPOSE[@]}" --profile blue --profile green stop
     ;;
   *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

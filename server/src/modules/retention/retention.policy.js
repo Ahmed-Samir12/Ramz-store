@@ -1,5 +1,5 @@
 // Review S3 (ADR-042): how long personal data is kept. Product decision of 2026-12-07 ("Defaults I propose"). Change
-// a period here, in one place, and record the change in ADR-042. The privacy notice (T8.4) must say the same.
+// a period here, in one place, and record the change in ADR-042. A privacy notice, if one is published, must say the same.
 
 // Finished emails (SENT or FAILED): the address and the template data (name, ticket code) are blanked after this.
 export const EMAIL_DATA_DAYS = 30;
@@ -9,6 +9,7 @@ export const WEBHOOK_EVENT_DAYS = 90;
 
 // Closed tickets (COMPLETED, REFUNDED, CANCELLED): the customer's name, phone, email and answers are removed this long
 // after the ticket was created. Open tickets and tickets with money still moving (TIMED_OUT, REFUND_*) are never touched.
+// The same period applies to monthly package agreements that ended (EXPIRED, CANCELLED; plan decision Q15, T8.4).
 export const TICKET_DATA_MONTHS = 24;
 
 // Kept on purpose: audit_log (who did what, needed for disputes).

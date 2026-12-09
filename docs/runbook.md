@@ -128,12 +128,35 @@ Customer emails stay unsent in production until every box is ticked.
 ## Data retention (ADR-042)
 
 - The `data-retention` job runs every hour (first run one hour after start). Periods are in
-  `server/src/modules/retention/retention.policy.js`: emails 30 days, webhook rows 90 days, closed tickets 24 months.
+  `server/src/modules/retention/retention.policy.js`: emails 30 days, webhook rows 90 days, closed tickets 24 months,
+  ended monthly package agreements 24 months after their last period (T8.4, ADR-055). One run does at most 10,000 rows
+  per table; a larger backlog drains over the next hours.
 - A run that removed something logs `retention_run` with counts only.
 - **Permanent:** anonymized tickets and cleared emails cannot be restored from the database. Change a period only with a
-  new decision in ADR-042, and keep the privacy notice (T8.4) and the backup retention in line with it.
+  new decision in ADR-042, and keep the backup retention in line with it (and any privacy notice, if one is published later).
 - Check what is waiting:
   `SELECT count(*) FROM tickets WHERE anonymized_at IS NULL AND status IN ('COMPLETED','REFUNDED','CANCELLED') AND created_at < now() - interval '24 months';`
+
+## Customer data requests (T8.4, ADR-055)
+
+A customer asks (phone, email, in a branch) for a copy of their data or for its removal. Draft procedure; the
+response time and wording are for the lawyer to confirm (docs/privacy-lawyer-notes.md).
+
+1. Ask for the **ticket code** and the **phone number used for that booking**. Without both, do not act; record the
+   request and ask the owner.
+2. Export (a copy):
+   `sudo ./ramz.sh customer-data export RZ-XXXXXXXX you@company > /root/customer-RZ-XXXXXXXX.json`
+   It asks for the phone. Send the file **only to the email address inside it**, then delete it from the server
+   (`shred -u`). It lists every booking with the same phone and email.
+3. Erase: first `sudo ./ramz.sh customer-data erase RZ-XXXXXXXX you@company` (shows what would be erased, changes
+   nothing), then the same with `--yes`. Name, phone, email and answers are removed; ticket numbers, prices,
+   payments and refunds stay (money records). **Cannot be undone.**
+4. "refused: still open": a booking is not finished, money is moving, or a monthly agreement runs. Finish or cancel
+   it first, then erase.
+5. Every export and erase is in the audit log (`customer.data_exported`, `customer.data_erased` with the code).
+6. **After any restore from a backup**, repeat the erases done since that backup was taken (list them:
+   `sudo ./ramz.sh sql "SELECT created_at, target_id FROM audit_log WHERE action = 'customer.data_erased' ORDER BY 1"`),
+   because the backup still had the data. Backups are kept 93 days at most.
 
 ## Thread pool (ADR-042)
 
@@ -321,10 +344,11 @@ release-blocking incident: fix it before anything else.
 
 **Drill log:**
 
-| Date       | Where              | Backup restored        | Data                 | Restore | Total | By     |
-| ---------- | ------------------ | ---------------------- | -------------------- | ------- | ----- | ------ |
-| 2026-12-09 | dev laptop (WSL2)  | fake data, 330 MB      | 300k tickets         | 60 s    | 75 s  | Claude |
-| 2026-12-09 | CI boot test stack | fresh install (schema) | 13 migrations, empty | 6 s     | 9 s   | Claude |
+| Date       | Where              | Backup restored         | Data                                                     | Restore | Total | By     |
+| ---------- | ------------------ | ----------------------- | -------------------------------------------------------- | ------- | ----- | ------ |
+| 2026-12-09 | dev laptop (WSL2)  | fake data, 330 MB       | 300k tickets                                             | 60 s    | 75 s  | Claude |
+| 2026-12-09 | CI boot test stack | fresh install (schema)  | 13 migrations, empty                                     | 6 s     | 9 s   | Claude |
+| 2026-12-10 | dev laptop (WSL2)  | fake data, 300k tickets | 300k tickets + retention job on the restored copy (T8.4) | 40 s    | 45 s  | Claude |
 
 ## Alerts (T8.3, ADR-054)
 

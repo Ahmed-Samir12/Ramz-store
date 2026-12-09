@@ -444,3 +444,9 @@
   (decision Q6), once, with reminders and a resolved message; two app instances never send twice (tested on real
   Postgres). An outside monitor of your choice receives a heartbeat every minute, so a dead server also alerts.
   Each rule has check and fix steps in docs/alerts.md (ADR-054).
+- **2026-12-09 (T8.4):** Privacy (PDPL; not legal advice). You chose: erase removes personal data but keeps money
+  records; identity by ticket code plus phone. Built: `ramz.sh customer-data export|erase` (admin only, audited,
+  refused while a booking is open or money moves) and monthly agreements anonymised 24 months after they end (Q15);
+  the retention job was run on a restored backup copy of 300,000 fake tickets: exactly the 10,000 allowed per run were anonymised, open tickets and payment totals did not change. A privacy page with a cookie statement and a notice line on
+  the booking form were built, shown to you in the browser, and removed at your request: the site has no privacy
+  notice (accepted risk; questions for your lawyer in docs/privacy-lawyer-notes.md, ADR-055).

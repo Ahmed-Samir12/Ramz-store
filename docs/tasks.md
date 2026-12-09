@@ -134,7 +134,13 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
 - [x] T8.3 Monitoring and alerts. Job heartbeats, 15 kinds of alert rule checked every minute, Telegram and email,
       dead-man's switch, a runbook entry per rule in docs/alerts.md (ADR-054). Not done: real bot, mailbox and outside
       monitor (your accounts).
-- [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
+- [x] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
+      **Done 2026-12-09 (ADR-055):** customer export and erase by ticket code + phone (`ramz.sh customer-data`, admin
+      only, audited, refused while anything is open, money records kept), monthly agreements anonymised after 24
+      months, retention checked on a restored backup copy (300,000 tickets: the first run anonymised exactly 10,000 of 117,025 due, open tickets and payment totals unchanged). **No privacy notice on the site:** the owner removed the
+      drafted `/privacy` page and booking notice line (accepted risk, ADR-055).
+      **Still open (owner):** a lawyer's review: whether a notice is required, periods, transfers abroad
+      ([privacy-lawyer-notes.md](privacy-lawyer-notes.md)).
 - [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
 - [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.
       **Repository side done 2026-12-09 (ADR-048, ADR-049, ADR-050, plan: [m8-release-plan.md](plans/m8-release-plan.md)):**

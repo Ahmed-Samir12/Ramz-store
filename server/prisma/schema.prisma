@@ -336,6 +336,8 @@ model MonthlyAgreement {
 
   currentPeriodStartAt DateTime? @map("current_period_start_at") @db.Timestamptz(3)
   currentPeriodEndAt   DateTime? @map("current_period_end_at") @db.Timestamptz(3)
+  // T8.4, ADR-055: set when the customer's name, phone and email were removed (retention or a customer request).
+  anonymizedAt         DateTime? @map("anonymized_at") @db.Timestamptz(3)
 
   tickets Ticket[]
 

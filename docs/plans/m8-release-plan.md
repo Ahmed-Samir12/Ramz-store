@@ -354,6 +354,11 @@ MOYASAR_WEBHOOK_SECRET, MOYASAR_ALLOW_LIVE, RESEND_API_KEY, EMAIL_FROM, EMAIL_RE
   lawyer: breach notification duty and timeline, whether a DPO / records of processing are needed, transfers to
   Resend.
 
+**As built (2026-12-09, ADR-055):** the script is `server/scripts/customer-data.js`, run as
+`ramz.sh customer-data export|erase CODE ADMIN_EMAIL [--yes]` (phone asked on the terminal). Agreements use the
+same 24 months (Q15). **No privacy page or notice:** built, then removed at the owner's request (accepted risk). Retention was checked on a restored backup copy by the large drill (2026-12-10: 117,025 due, first run anonymised 10,000 in 45 s, open tickets and payments unchanged)
+(`deploy/ci/restore-drill-large.sh ramz-migrate:ci ramz:ci`). Lawyer questions: [privacy-lawyer-notes.md](../privacy-lawyer-notes.md).
+
 ## 8. Final look (T8.8)
 
 Audit every page at 320, 375, 768, 1024, 1440 px in RTL with Playwright screenshots (attached to the PR, not
