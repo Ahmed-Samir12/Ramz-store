@@ -30,6 +30,8 @@ sudo ./ramz.sh rollback          # go back to the version that ran before
 sudo ./ramz.sh restart           # restart the app without downtime
 sudo ./ramz.sh maintenance on    # show the Arabic maintenance page (off: maintenance off)
 sudo ./ramz.sh create-admin      # create a staff account
+sudo ./ramz.sh backup            # make a backup now (it also runs by itself every hour)
+sudo ./ramz.sh backups           # list the backups in the off-site bucket
 ```
 
 ## 3. "I changed the code. How do I put it live?"
@@ -93,6 +95,7 @@ the old copy. Every setting: [environment.md](environment.md).
 - Put secrets into git, chat, tickets or screenshots. They live only in `/opt/ramz/deploy/env/*.env`.
 - Open the database or Redis to the internet, or add ports to `compose.yml`.
 - Set `MOYASAR_ALLOW_LIVE=true` before the payment checklist (T3.7) is done.
+- Put the backup **private** key (`ramz-backup.key`) on the server for longer than one drill or restore.
 
 ## 7. First install (once per VPS)
 
@@ -101,7 +104,18 @@ Follow [runbook.md](runbook.md), "Production: first install on a VPS". In short:
 `REGISTRY_IMAGE` in `state/images.env`, start the database, log in to the registry, get the first certificate,
 `sudo ./ramz.sh deploy v1.0.0`, `sudo ./ramz.sh create-admin`.
 
-## 8. When the server restarts
+## 8. Backups: what you must remember
+
+- A backup runs by itself every hour and goes to a bucket outside Hostinger, encrypted. You do nothing day to day.
+- The backups can only be opened with **your key file** `ramz-backup.key`. It is not on the server, on purpose: a
+  thief who gets the server cannot read the backups. **If you lose the key, every backup is useless.** Keep it in
+  your password manager and on paper or a USB stick.
+- Once a month, test that a backup really restores (15 minutes): runbook, "Monthly restore drill".
+- If the server is ever lost: runbook, "Restore after a disaster". It ends with a list of payments made in the last
+  hour before the backup, which you check by hand in the Moyasar dashboard.
+- See if backups are running: `journalctl -t ramz-backup --since today` (one `backup: done` per hour).
+
+## 9. When the server restarts
 
 Nothing to do: every container has `restart: unless-stopped`, so Docker starts them again after a reboot. Check with
 `sudo ./ramz.sh status`. If Nginx shows "Restarting" for a minute, it is waiting for the app to come up; that is

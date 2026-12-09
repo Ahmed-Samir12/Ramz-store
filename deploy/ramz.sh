@@ -10,6 +10,11 @@
 #   sudo ./ramz.sh smoke                  read-only health check of the public site
 #   sudo ./ramz.sh create-admin           create a staff account (asks the questions; password never shown)
 #   sudo ./ramz.sh start | stop           start or stop everything (stop = downtime; data is kept)
+#   sudo ./ramz.sh backup                 encrypted backup now, copied off-site (cron runs it every hour)
+#   sudo ./ramz.sh backups                list the backups in the bucket, newest first
+#   sudo ./ramz.sh restore-drill KEYFILE  restore the newest backup into a scratch database and check it
+#   sudo ./ramz.sh restore KEYFILE OBJECT disaster recovery into a FRESH install (runbook first!)
+#   sudo ./ramz.sh reconcile SINCE        after a restore: Moyasar payments since SINCE vs ours (read only)
 #
 # Never run `docker compose down -v`: the -v deletes the database volume.
 set -euo pipefail
@@ -25,6 +30,13 @@ COMPOSE+=(--env-file "$STATE")
 ACTIVE="${ACTIVE:-none}"
 
 need_active() { [[ "$ACTIVE" != "none" ]] || { echo "nothing deployed yet: run ./ramz.sh deploy <version>" >&2; exit 1; }; }
+
+# Backups, restores and deploys take turns (deploy.sh takes the same lock; why: ADR-053).
+ops_lock() {
+  command -v flock >/dev/null || return 0
+  exec 9>state/.ops.lock
+  flock -w "$1" 9 || { echo "a deploy or backup is still running (state/.ops.lock); try again later" >&2; exit 1; }
+}
 
 # ghcr.io/owner/repo:v1.2.0 -> ghcr.io/owner/repo@sha256:... (deploys always use the exact digest)
 digest_of() {
@@ -77,11 +89,37 @@ case "$cmd" in
     "${COMPOSE[@]}" up -d --wait postgres redis
     if [[ "$ACTIVE" != "none" ]]; then "${COMPOSE[@]}" up -d "app-$ACTIVE" nginx certbot; fi
     ;;
+  backup)
+    ops_lock 1800
+    "${COMPOSE[@]}" run --rm -T backup
+    ;;
+  backups) "${COMPOSE[@]}" run --rm -T restore list ;;
+  restore-drill)
+    key=${1:?usage: ramz.sh restore-drill /path/to/ramz-backup.key [object]}
+    [[ -r "$key" ]] || { echo "cannot read $key" >&2; exit 1; }
+    # The key goes in on standard input and lives only in the container's RAM disk for this run.
+    "${COMPOSE[@]}" run --rm -T restore drill - "${2:-}" <"$key"
+    ;;
+  restore)
+    key=${1:?usage: ramz.sh restore /path/to/ramz-backup.key OBJECT   (OBJECT from: ramz.sh backups)}
+    object=${2:?which backup: run ramz.sh backups}
+    [[ -r "$key" ]] || { echo "cannot read $key" >&2; exit 1; }
+    ops_lock 60
+    "${COMPOSE[@]}" run --rm -T restore live - "$object" <"$key"
+    # Same grants as after every migration: the app and backup roles get their rights on the restored tables.
+    "${COMPOSE[@]}" exec -T postgres sh -c       'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "${RAMZ_DB:-ramz}" -v owner="${RAMZ_OWNER:-ramz_owner}" -v app="${RAMZ_APP:-ramz_app}" -v backup="${RAMZ_BACKUP:-ramz_backup}" -f /docker-entrypoint-initdb.d/sql/grants.sql'
+    echo "restored. Next: deploy, then the payment reconciliation (runbook, \"Restore after a disaster\")."
+    ;;
+  reconcile)
+    need_active
+    since=${1:?usage: ramz.sh reconcile 2026-12-09T13:00:00Z   (backup time minus 1 hour)}
+    "${COMPOSE[@]}" exec -T "app-$ACTIVE" node scripts/reconcile-moyasar.js --since "$since"
+    ;;
   stop)
     echo "stopping everything: the site is DOWN until ./ramz.sh start (data is kept)"
     "${COMPOSE[@]}" --profile blue --profile green stop
     ;;
   *)
-    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

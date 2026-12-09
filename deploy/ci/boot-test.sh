@@ -7,6 +7,8 @@
 #   - Postgres and Redis publish no port; Redis needs its password;
 #   - blue -> green -> rollback switches with no failed request (a client polls during each switch);
 #   - the maintenance switch answers 503 except for /webhooks/;
+#   - backup (T8.2): encrypted dump uploaded to a local S3 server (rclone), restore drill passes, a live restore
+#     refuses a database that has data, and the object in the bucket is ciphertext;
 #   - smoke test green through Nginx and TLS.
 #   deploy/ci/boot-test.sh <app image> <migrate image>
 # Needs docker compose v2, curl and openssl. Cleans up everything it created, also on failure.
@@ -29,6 +31,7 @@ fail() { printf '\nBOOT TEST FAILED: %s\n' "$*"; exit 1; }
 cleanup() {
   if [[ "${KEEP_ON_FAIL:-}" == 1 && "${PASSED:-}" != 1 ]]; then echo "kept: COMPOSE_PROJECT_NAME=$PROJECT WORK=$WORK"; return; fi
   [[ -n "$POLLER_PID" ]] && docker rm -f "$POLLER_PID" >/dev/null 2>&1 || true
+  docker rm -f "${PROJECT}-s3" >/dev/null 2>&1 || true
   "${COMPOSE[@]}" --profile blue --profile green --profile tools down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -163,6 +166,63 @@ code=$(curl -sk -o "$WORK/body" -w '%{http_code}' --resolve "$SMOKE_RESOLVE" -X 
 [[ "$code" != 503 ]] || fail "maintenance blocked the webhook"
 echo "  / -> 503, /webhooks/moyasar -> $code (reaches the app)"
 (cd "$WORK" && ./ramz.sh maintenance off)
+
+if command -v flock >/dev/null; then
+  say "a deploy does not start while a backup holds the lock"
+  flock "$WORK/state/.ops.lock" sleep 8 &
+  holder=$!
+  sleep 1
+  if (cd "$WORK" && OPS_LOCK_WAIT=2 ./deploy.sh --rollback) >"$WORK/lock.txt" 2>&1; then
+    fail "a deploy ran while the backup lock was held"
+  fi
+  grep -q 'still running' "$WORK/lock.txt" || fail "deploy failed for another reason: $(tail -3 "$WORK/lock.txt")"
+  wait "$holder"
+fi
+
+say "backup: encrypted dump to a local S3 server, then a restore drill"
+S3_KEY=$(secret) S3_SECRET=$(secret)
+docker run -d --name "${PROJECT}-s3" --network "${PROJECT}_edge" --network-alias s3 --entrypoint sh \
+  rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 \
+  -c "mkdir -p /data/ramz-backups && exec rclone serve s3 --addr :8080 --auth-key $S3_KEY,$S3_SECRET /data" >/dev/null
+"${COMPOSE[@]}" build -q backup
+docker run --rm --entrypoint age-keygen ramz-backup:local >"$WORK/age.key" 2>/dev/null
+AGE_PUB=$(grep -o 'age1[0-9a-z]*' "$WORK/age.key" | head -1)
+[[ -n "$AGE_PUB" ]] || fail "no age key"
+cat >"$WORK/env/backup.env" <<EOF
+PGHOST=postgres
+PGDATABASE=ramz
+PGUSER=ramz_backup
+PGPASSWORD=$BACKUP_PW
+BACKUP_AGE_RECIPIENT=$AGE_PUB
+BACKUP_BUCKET=ramz-backups
+RCLONE_CONFIG_OFFSITE_TYPE=s3
+RCLONE_CONFIG_OFFSITE_PROVIDER=Other
+RCLONE_CONFIG_OFFSITE_ENDPOINT=http://s3:8080
+RCLONE_CONFIG_OFFSITE_REGION=us-east-1
+RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=$S3_KEY
+RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=$S3_SECRET
+BACKUP_FORCE_DAILY=1
+EOF
+(cd "$WORK" && ./ramz.sh backup) | tee "$WORK/backup.txt"
+grep -q 'backup: done' "$WORK/backup.txt" || fail "backup did not finish"
+(cd "$WORK" && ./ramz.sh backups) | tee "$WORK/list.txt"
+grep -q 'hourly/ramz-' "$WORK/list.txt" && grep -q 'daily/ramz-' "$WORK/list.txt" || fail "backup not in the bucket"
+OBJECT=$(grep -o 'hourly/ramz-[^ ]*' "$WORK/list.txt" | head -1)
+head=$(docker exec "${PROJECT}-s3" head -c 21 "/data/ramz-backups/ramz/$OBJECT")
+[[ "$head" == "age-encryption.org/v1" ]] || fail "the object in the bucket is not age-encrypted"
+if docker exec "${PROJECT}-s3" grep -q 'CREATE TABLE' "/data/ramz-backups/ramz/$OBJECT"; then
+  fail "plain SQL readable in the bucket"
+fi
+(cd "$WORK" && ./ramz.sh restore-drill "$WORK/age.key") | tee "$WORK/drill.txt"
+grep -q 'DRILL PASSED' "$WORK/drill.txt" || fail "restore drill failed"
+grep -q 'constraints not valid: 0' "$WORK/drill.txt" || fail "drill did not check constraints"
+if (cd "$WORK" && ./ramz.sh restore "$WORK/age.key" "$OBJECT") >"$WORK/live.txt" 2>&1; then
+  fail "a live restore ran over a database that has data"
+fi
+grep -q 'refusing' "$WORK/live.txt" || fail "live restore failed for another reason: $(tail -3 "$WORK/live.txt")"
+left=$("${COMPOSE[@]}" exec -T postgres sh -c \
+  'psql -U "$POSTGRES_USER" -At -c "SELECT count(*) FROM pg_database WHERE datname LIKE '"'"'ramz_drill_%'"'"'"')
+[[ "$left" == "0" ]] || fail "the drill left its scratch database behind"
 
 say "graceful stop"
 start=$(date +%s)

@@ -1,0 +1,7 @@
+# Hourly encrypted backup off-site (T8.2, ADR-053). Install on the VPS:
+#   sudo install -m 0644 -o root -g root /opt/ramz/deploy/cron/ramz-backup /etc/cron.d/ramz-backup
+# Minute 17 of every hour (not :00, when many other servers run theirs). Output goes to the system journal:
+#   journalctl -t ramz-backup --since today
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 * * * * root /opt/ramz/deploy/ramz.sh backup 2>&1 | logger -t ramz-backup

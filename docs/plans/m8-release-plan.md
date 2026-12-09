@@ -80,6 +80,11 @@ The review document itself is not in the repository; the findings below are the 
   each of the 9 other files) all passed, in Los Angeles time and in local time. The output of the failed run was not
   saved, so the cause is unknown. Leases are 10 minutes, so a slow run does not explain it. Watch for it in CI and save
   the output if it happens again (refund money logic: do not ignore it).
+- **F18 (found in T8.2, open, not reproduced) Two odd test runs while Docker was busy.** In the T8.2 check run (the
+  boot test was building images at the same time) the server suite had 1 failure of 1383 and the client suite reported
+  only 35 files / 263 tests instead of 41 / 341. The output was cut to the summary lines, so the failing test and the
+  missing files are unknown. Reruns right after, with no code change: server 1383/1383, client 341/341. Next time:
+  keep the full output, and do not run the suites while the boot test runs.
 - **Testing note (T8.1):** in Git Bash on Windows, `TZ=...` never reaches Node (MSYS drops it); Node silently uses the
   local zone. Run time-zone tests from PowerShell (`$env:TZ = 'America/Los_Angeles'`) or in CI (Linux).
 - **Deviation (T8.1):** `/healthz` still returns `database` and `redis` as up/down (plan said status only): the
@@ -283,6 +288,9 @@ MOYASAR_WEBHOOK_SECRET, MOYASAR_ALLOW_LIVE, RESEND_API_KEY, EMAIL_FROM, EMAIL_RE
 
 ## 5. Backups and recovery (T8.2)
 
+> **As built (2026-12-09, ADR-053):** the owner chose hourly dumps without WAL archiving (RPO 1 h). Everything else
+> below was built as written; the drill numbers are in ADR-053 and the runbook drill log.
+
 - What: Postgres (all data). Configuration: the compose files and Caddyfile are in git. Secrets: **not** backed up in
   plain text; their recovery is "re-issue from the provider dashboards" (documented per secret). Redis: not backed up
   (sessions and counters; see 2.4).
@@ -432,12 +440,12 @@ Your answer: "Use recommendations, but I'll host the system on a **Hostinger VPS
 | Q   | Decision                                                                                                                                                                                                                                                                           |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Q1  | **Hostinger KVM VPS** (yours). One VM, Docker Compose. Staging: a second small VPS (Q17).                                                                                                                                                                                          |
-| Q2  | **Postgres 17 in a container on the VPS** (Hostinger offers no managed Postgres). Backups are ours: nightly encrypted `pg_dump` offsite **plus** WAL archiving for a 15 min RPO (T8.2).                                                                                            |
+| Q2  | **Postgres 17 in a container on the VPS** (Hostinger offers no managed Postgres). Backups are ours. **Changed 2026-12-09 (owner): hourly encrypted `pg_dump` off-site, no WAL archiving: RPO 1 h** (T8.2, ADR-053).                                                                |
 | Q3  | **Nginx** (your choice instead of Caddy) in a pinned container, TLS from Let's Encrypt through a **certbot** container (webroot challenge), renewal twice a day, Nginx reloaded after a renewal. Certificate expiry is monitored (T8.3) because renewal is now a moving part.      |
 | Q4  | Blue/green on the VPS: the deploy script starts the new container, waits for `/healthz`, rewrites the Nginx upstream include and runs `nginx -s reload` (graceful), then drains the old one. Nginx open source has no active health checks: the script does them before switching. |
 | Q5  | No error-tracking service at launch; error logs with request ids and log-based alert rules. Logs stay on the VPS (rotated).                                                                                                                                                        |
 | Q6  | Alert channel: **Telegram bot + email** (recommendation). Bot token and chat id are secrets you create; until they exist the evaluator logs alerts only.                                                                                                                           |
-| Q7  | RPO 15 min, RTO 2 h, backups 35 daily + 3 monthly (shorter monthly keeps removed personal data at most ~3 months in backups).                                                                                                                                                      |
+| Q7  | RPO 1 h (was 15 min, see Q2), RTO 2 h, backups 35 daily + 3 monthly (shorter monthly keeps removed personal data at most ~3 months in backups).                                                                                                                                    |
 | Q8  | H6 accepted for launch, with a clear Arabic message on the pay page when the browser is not the booking one.                                                                                                                                                                       |
 | Q9  | `SESSION_SECRET_PREVIOUS` and `CSRF_SECRET_PREVIOUS` supported.                                                                                                                                                                                                                    |
 | Q10 | Temporary password valid 72 h; admin idle timeout 2 h (background polling does not count); employees 8 h as today. **Changed 2026-12-09: 30 min -> 2 h (owner).**                                                                                                                  |

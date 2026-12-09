@@ -95,3 +95,15 @@ count); session and CSRF secrets can be rotated without logging everyone out (AD
 `TRUST_PROXY=0` and a Redis URL without a password; four password field names added to log redaction; `/healthz`
 not cached and rate limited. Still open before launch: the payment sandbox checklist (T3.7), an outside penetration
 test (recommended), PDPL items (T8.4).
+
+## T8.2 backups (2026-12-09, ADR-053)
+
+- Backups are encrypted with `age` while `pg_dump` streams: no plain dump is ever written to disk, and the bucket holds
+  only ciphertext (checked in the boot test). The decryption key is never stored on the server.
+- `pg_dump` runs as `ramz_backup` (read-only, `pg_read_all_data`); restores run as the superuser in a separate,
+  short-lived container with the key on standard input (RAM disk only).
+- A live restore refuses a database that has tables; it cannot overwrite production by mistake.
+- The reconciliation after a restore is read-only (Moyasar list API with the secret key, no writes) and prints no
+  customer data: booking code, amounts, statuses and Moyasar ids only.
+- Open: with a bucket key that may delete, root on the VPS can also delete the off-site copies. Use a write-only key
+  plus bucket lifecycle rules (`BACKUP_PRUNE=0`) when the provider is chosen.

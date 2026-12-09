@@ -432,3 +432,9 @@
   Before committing, the two dashboard tests that kept timing out in full runs were fixed at the cause (compiling the
   lazy chart chunk during a test, F13). The Los Angeles time-zone run found one unexplained refund-worker failure that
   eight reruns did not repeat (F17, open), and showed that Git Bash on Windows drops `TZ`.
+- **2026-12-09 (T8.2):** Backups. The plan asked for a 15-minute recovery point with WAL archiving; you chose hourly
+  encrypted dumps (one scheduled script, simple restore, up to one hour of bookings lost). Built: the backup image
+  (pg_dump + age + rclone), hourly cron, off-site upload with retention 48 h / 35 days / 93 days, restore drill,
+  disaster restore that refuses a database with data, and a read-only Moyasar reconciliation for the hour after the
+  backup. The drill on 300,000 fake tickets took 75 s (restore 60 s). Found while measuring: a backup and a migration
+  at the same time could hang the site (table locks), so deploys and backups now take turns (ADR-053).

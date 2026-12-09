@@ -266,3 +266,62 @@ while the app restarts; none is lost.
 **SSH deploy key (GitHub `SSH_PRIVATE_KEY`):** make a new key pair, add the public key to the VPS user's
 `~/.ssh/authorized_keys`, replace the GitHub environment secret, run a release to staging, then remove the old public
 key from the VPS.
+
+## Backups and restore (T8.2, ADR-053)
+
+Every hour (minute 17) the VPS makes an encrypted copy of the whole database and sends it to an off-site bucket. Up to
+one hour of data can be lost if the server dies; payments from that hour are recovered with the reconciliation list.
+
+**Set up (once per VPS, after the first install):**
+
+1. **Key pair, on YOUR computer** (never on the server): install `age` (`winget install FiloSottile.age` on Windows,
+   `brew install age`, or `apt install age`), then `age-keygen -o ramz-backup.key`. It prints `Public key: age1...`.
+   Save `ramz-backup.key` in your password manager **and** on paper or a USB stick kept somewhere safe. Without it no
+   backup can ever be read.
+2. **Bucket:** create a private bucket at an S3-compatible provider (another company or region than Hostinger; the
+   provider is your cost decision). Create an access key limited to that bucket. Safer: a key that may write but not
+   delete, plus lifecycle rules in the bucket (hourly/ 2 days, daily/ 35 days, monthly/ 93 days) and
+   `BACKUP_PRUNE=0`.
+3. **Settings:** `cp env/backup.env.example env/backup.env`, fill it in (the `ramz_backup` password is
+   `RAMZ_BACKUP_PASSWORD` from `env/postgres.env`; the public key goes in `BACKUP_AGE_RECIPIENT`), then
+   `sudo chown root:root env/backup.env && sudo chmod 600 env/backup.env`.
+4. **Build the image and test:** `docker compose --env-file state/images.env build backup`, then
+   `sudo ./ramz.sh backup` must end with `backup: done`, and `sudo ./ramz.sh backups` must list it.
+5. **Turn on the hourly run:**
+   `sudo install -m 0644 -o root -g root /opt/ramz/deploy/cron/ramz-backup /etc/cron.d/ramz-backup`.
+   Check the next hour with `journalctl -t ramz-backup --since -2h`.
+6. **First restore drill** (below), now, while you remember where the key is.
+
+**Monthly restore drill (15 minutes, first Monday of the month):** copy the key to the server only for the drill:
+`scp ramz-backup.key <you>@<vps>:/tmp/k`, then `sudo ./ramz.sh restore-drill /tmp/k && shred -u /tmp/k`. It restores
+the newest backup into a scratch database, compares row counts with the live database, checks every constraint and
+prints `DRILL PASSED` with the time. Write the date and time taken in the drill log below. A failed drill is a
+release-blocking incident: fix it before anything else.
+
+**Restore after a disaster (the VPS or its disk is gone):**
+
+1. `sudo ./ramz.sh maintenance on` if anything still runs. Tell the team that bookings are paused.
+2. New VPS: follow "Production: first install on a VPS" steps 1 to 7 with the **same** `env/*.env` values (from your
+   password manager). Start only Postgres and Redis. Do **not** deploy yet.
+3. Set up backups (steps 3 and 4 above, skipping the test backup), copy the key to `/tmp/k`, then
+   `sudo ./ramz.sh backups` and pick the newest file, for example `hourly/ramz-20261209T1317Z.dump.age`.
+4. `sudo ./ramz.sh restore /tmp/k hourly/ramz-20261209T1317Z.dump.age && shred -u /tmp/k`. It refuses a database
+   that already has tables. It applies the grants at the end.
+5. Certificate (first install step 8), then `sudo ./ramz.sh deploy <the version that was running>` and
+   `sudo ./ramz.sh smoke`. Keep maintenance on.
+6. **Money:** `sudo ./ramz.sh reconcile <backup time minus 1 hour>`, for example `2026-12-09T12:17:00Z`. It changes
+   nothing; it lists every Moyasar payment since then that differs from ours:
+   - `MISSING_HERE_MONEY_TAKEN`: the customer paid after the backup. Find the booking code in the Moyasar dashboard
+     (payment description), recreate the booking with the customer, or refund it in the Moyasar dashboard.
+   - `STATUS_DIFFERS`: our row is older than Moyasar. The reconciliation job settles most of these within minutes;
+     run the command again after 15 minutes and handle what is left by hand.
+   - `PARTLY_REFUNDED`: by hand (ADR-034). `NOT_OURS`: not made by this system; check, usually ignore.
+     Keep the list until every line is handled. Exit code 0 means nothing to handle.
+7. `sudo ./ramz.sh maintenance off`. Write down what happened (time lost, payments handled) in the incident log.
+
+**Drill log:**
+
+| Date       | Where              | Backup restored        | Data                 | Restore | Total | By     |
+| ---------- | ------------------ | ---------------------- | -------------------- | ------- | ----- | ------ |
+| 2026-12-09 | dev laptop (WSL2)  | fake data, 330 MB      | 300k tickets         | 60 s    | 75 s  | Claude |
+| 2026-12-09 | CI boot test stack | fresh install (schema) | 13 migrations, empty | 6 s     | 9 s   | Claude |

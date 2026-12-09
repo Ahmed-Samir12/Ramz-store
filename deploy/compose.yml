@@ -98,6 +98,38 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Backups (T8.2, ADR-053): run by cron through `ramz.sh backup` every hour. Built here from deploy/backup.
+  backup:
+    build: ./backup
+    image: ramz-backup:local
+    profiles: [tools]
+    env_file: [./env/backup.env]
+    read_only: true
+    tmpfs: ['/tmp:size=64m']
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    volumes: [backups:/backups]
+    networks: [data, edge] # data: the database; edge: the internet, for the off-site bucket
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Restore and restore drill (`ramz.sh restore-drill`, `ramz.sh restore`). Needs the database superuser to create
+  # and drop databases, so it also reads env/postgres.env. The private key comes in on standard input, never a file.
+  restore:
+    image: ramz-backup:local
+    profiles: [tools]
+    env_file: [./env/backup.env, ./env/postgres.env]
+    entrypoint: ['restore.sh']
+    read_only: true
+    tmpfs: ['/tmp:size=16m']
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    networks: [data, edge]
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+
   postgres:
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     restart: unless-stopped
@@ -160,6 +192,7 @@ networks:
 
 volumes:
   pgdata: {}
+  backups: {}
   redisdata: {}
   letsencrypt: {}
   acme: {}

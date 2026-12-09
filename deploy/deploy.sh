@@ -21,6 +21,13 @@ COMPOSE+=(--env-file "$STATE")
 log() { printf '%s deploy: %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "FAILED: $*"; exit 1; }
 
+# Deploys and backups take turns (T8.2, ADR-053): pg_dump holds a read lock on every table, a migration's ALTER TABLE
+# would wait behind it, and every app query would then queue behind the migration. Wait up to 15 min for a backup.
+if command -v flock >/dev/null; then
+  exec 9>state/.ops.lock
+  flock -w "${OPS_LOCK_WAIT:-900}" 9 || die "a backup or another deploy is still running (state/.ops.lock)"
+fi
+
 [[ -f "$STATE" ]] || die "$STATE is missing (copy state/images.env.example and set DOMAIN)"
 # shellcheck disable=SC1090
 source "$STATE"

@@ -108,3 +108,18 @@ export async function refundPayment(gatewayPaymentId, amountHalalas) {
     }),
   );
 }
+
+// READ ONLY, for the reconciliation after a restore (T8.2, scripts/reconcile-moyasar.js). Moyasar lists payments
+// newest first, one page at a time. A malformed row fails the whole page: a reconciliation report must not guess.
+export async function listPayments(page = 1) {
+  const body = await request('GET', `/payments?page=${encodeURIComponent(page)}`);
+  if (!Array.isArray(body?.payments)) throw new GatewayError(502, 'GATEWAY_BAD_RESPONSE');
+  return {
+    payments: body.payments.map((p) => {
+      const createdAt = new Date(p?.created_at);
+      if (Number.isNaN(createdAt.getTime())) throw new GatewayError(502, 'GATEWAY_BAD_RESPONSE');
+      return { ...toPayment(p), createdAt };
+    }),
+    nextPage: Number.isSafeInteger(body?.meta?.next_page) ? body.meta.next_page : null,
+  };
+}

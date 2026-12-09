@@ -128,7 +128,9 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       secrets for rotation, production refuses `TRUST_PROXY=0` and Redis without a password, redaction names,
       `/healthz` no-store and limit, admin employees limit, exact argon2. **Not done here:** T3.7 itself (staging,
       sandbox cards) and an outside penetration test.
-- [ ] T8.2 Backups and a tested restore.
+- [x] T8.2 Backups and a tested restore. Hourly encrypted dumps off-site, restore drill (CI and 300k tickets),
+      payment reconciliation after a restore, deploy/backup lock (ADR-053). Not done: a drill on the real VPS and bucket
+      (needs the provider choice).
 - [ ] T8.3 Monitoring and alerts: `refund_failed`, unassigned over 15 minutes, webhook failures, job failures, error tracking.
 - [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
 - [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
