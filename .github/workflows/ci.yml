@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17
@@ -33,16 +33,60 @@ jobs:
       TEST_DATABASE_URL: postgres://ramz:ramz_ci_password@127.0.0.1:5432/ramz_test
       TEST_REDIS_URL: redis://127.0.0.1:6379
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - name: Type check (typed repositories, ADR-042)
+        run: npm run typecheck -w server
       - run: npm test
       - name: Build the React client
         run: npm run build
       - name: Dependency audit (fails on high severity)
         run: npm run audit:deps
+
+  # T8.6 (ADR-049): the production image is built, booted with the real compose file and deploy script, scanned.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          tags: ramz:ci
+          load: true
+          provenance: false
+          cache-from: type=gha,scope=runtime
+          cache-to: type=gha,mode=max,scope=runtime
+      - name: Build migrate image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: migrate
+          tags: ramz-migrate:ci
+          load: true
+          provenance: false
+          cache-from: type=gha,scope=runtime
+      - name: Boot and deploy test (roles, migrations, blue/green, rollback, maintenance)
+        run: deploy/ci/boot-test.sh ramz:ci ramz-migrate:ci
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Image scan and SBOM
+        run: deploy/ci/scan.sh ramz:ci sbom
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sbom-and-scan
+          path: sbom/
+          retention-days: 30

@@ -51,3 +51,6 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [045](0045-recharts-and-dashboard-shell.md)              | Recharts (lazy chunk) and a dashboard shell outside the public layout           | Accepted              |
 | [046](0046-self-service-account.md)                      | Self-service account /me: name, email with password, existing password change   | Amended by ADR-047    |
 | [047](0047-m7-followups.md)                              | M7 follow-ups: name, lazy pages, indexes, range, CSV, employees, email link     | Accepted              |
+| [048](0048-hosting-and-topology.md)                      | Hosting: one Hostinger VPS, Docker Compose, Nginx + certbot, blue/green         | Accepted              |
+| [049](0049-container-image-and-database-roles.md)        | Container image, explicit migrations, least-privilege database roles            | Accepted              |
+| [050](0050-release-process.md)                           | Release process: digests, staging first, approval, expand/contract, rollback    | Accepted              |

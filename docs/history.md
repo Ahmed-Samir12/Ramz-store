@@ -386,3 +386,28 @@
   - the admin employee routes have no limiter of their own;
   - `notifications.int.test.js` took 6.1 s (over the 5 s limit) once in a full run and passed alone (load-related,
     file untouched).
+
+- **2026-12-09 (M8 plan and T8.6, branch `feat/m8-release`, ADR-048, ADR-049, ADR-050):** Plan
+  [m8-release-plan.md](plans/m8-release-plan.md) written after reading the docs, ADRs and code, with a baseline
+  (server 1350/1350 tests; one client timing flake; Prettier noise from CRLF on Windows). Your decisions: Hostinger
+  VPS with Nginx, recommendations elsewhere. You then asked whether PM2 would be simpler than Docker; after the
+  trade-offs (PM2: fewer concepts; Docker: the tested image is the deployed one, one-command rollback, isolation) you
+  chose to keep Docker and asked for plain instructions: [vps-guide.md](vps-guide.md) and one helper,
+  `deploy/ramz.sh` (status, deploy vX.Y.Z, rollback, logs, restart, maintenance, create-admin).
+  Built: multi-stage image (non-root, read-only, no npm in the runtime), `deploy/` compose with Nginx + certbot,
+  Postgres and Redis on an internal network, owner/app/backup database roles, explicit migrations, blue/green
+  `deploy.sh`, smoke test, maintenance switch that keeps webhooks flowing, CI image job (boot test, Trivy, SBOM),
+  release workflow (staging, then approval), Dependabot for npm and Docker, `.gitattributes` (LF everywhere).
+  Found and fixed while proving it:
+  - `npm ci --omit=dev` kept TypeScript's native compiler, Prisma Studio and PGlite in the runtime image, because
+    `@prisma/client` lists `prisma` and `typescript` as optional peers ("devOptional" in the lock file). The scan
+    showed 15 HIGH Go CVEs in a compiler the app never runs. Fix: `--omit=optional` as well.
+  - The Prisma engines must be downloaded at build time with `openssl` present, or `migrate deploy` tries to write
+    into a read-only `node_modules`.
+  - The base image had Debian security fixes not yet in it: `apt-get upgrade` in the runtime stage.
+  - Docker Desktop on Windows drops a host-port connection now and then; the switch test now polls from inside the
+    Docker network (Nginx never saw the failed request, which proved where it was lost).
+    Evidence: boot test passed (first deploy, blue -> green and rollback with 226 and 123 requests during the switches,
+    0 failed; app role refused CREATE/DROP/TRUNCATE/ALTER and the migration table; no published database ports; Redis
+    needs its password; maintenance 503 with webhooks still reaching the app; clean shutdown in 3 s). Scan: no fixable
+    HIGH/CRITICAL; 17 unfixed Debian findings listed. **Not done: anything on a real VPS.**

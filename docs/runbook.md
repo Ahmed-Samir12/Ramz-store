@@ -1,4 +1,4 @@
-# Runbook (development)
+# Runbook
 
 ## First run
 
@@ -175,6 +175,52 @@ Customer emails stay unsent in production until every box is ticked.
 - **503 `SERVER_BUSY` on login**: more than 22 logins or password changes at the same moment (2 hashing, 20 waiting). It clears in seconds; the client may retry after `Retry-After`. Logged as `SERVER_BUSY` at warn level. If it happens in normal use, see "Thread pool" below.
 - **`npm install` fails with `Cannot read properties of null (reading 'edgesOut')`** (older npm): run `npm install --legacy-peer-deps` once to create `package-lock.json`, then use `npm ci` normally.
 
-## Production notes (completed in T8.6)
+## Production: first install on a VPS (T8.6, ADR-048, ADR-049)
 
-Deployment, TLS, secrets handling, backups and alerts are defined in milestone M8. Do not deploy before T8.1 (security review) is done.
+Do this once per server (staging first, then production). Everything runs from `/opt/ramz/deploy`. New to Docker?
+Read [vps-guide.md](vps-guide.md) first: day to day you only use `deploy/ramz.sh`.
+
+1. **Server:** Hostinger KVM VPS, Ubuntu 24.04 LTS, 2 vCPU / 8 GB suggested. Create a sudo user, SSH keys only
+   (`PasswordAuthentication no`, `PermitRootLogin no`), `unattended-upgrades` on, time zone UTC. Hostinger panel
+   firewall and `ufw`: allow 22, 80, 443 only. Docker publishes past `ufw`, which is why only Nginx has published
+   ports.
+2. **Docker:** install Docker Engine and the compose plugin from Docker's own apt repository. `docker compose version`
+   must say v2.
+3. **Files:** copy the repository's `deploy/` folder to `/opt/ramz/deploy` (git clone and a symlink, or rsync).
+4. **Secrets:** in `deploy/env/`, copy each `*.example` without `.example`, replace every `REPLACE` with a value from
+   `openssl rand -base64 48 | tr '+/' '-_' | tr -d '='`, then
+   `sudo chown root:root env/*.env && sudo chmod 600 env/*.env`. The app's `DATABASE_URL` uses `ramz_app`;
+   `migrate.env` uses `ramz_owner`; `REDIS_URL` carries the Redis password. Every variable:
+   [environment.md](environment.md).
+5. **State:** `cp state/images.env.example state/images.env` and set `DOMAIN` and `REGISTRY_IMAGE`.
+6. **Database and Redis:** `docker compose --env-file state/images.env up -d --wait postgres redis`. The first start
+   creates the database and the three roles (`postgres/init/10-roles.sh`).
+7. **Registry login (read only):** a GitHub fine-grained token with `read:packages` only:
+   `echo "$TOKEN" | docker login ghcr.io -u <github user> --password-stdin`.
+8. **TLS certificate (first time):** DNS `A`/`AAAA` records must already point at the VPS and port 80 must be free:
+   `docker compose --env-file state/images.env run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone -d "$DOMAIN" --email <ops mailbox> --agree-tos --no-eff-email`.
+   Running this accepts the Let's Encrypt terms: the owner does it. Renewals then happen in the `certbot` container
+   through the webroot; Nginx reloads every 6 h.
+9. **Staging only:** `htpasswd -c deploy/nginx/staging/htpasswd <user>` (package `apache2-utils`) and always deploy
+   with `STAGING=true` (deploy.sh then adds `compose.staging.yml`).
+10. **First deploy:**
+    `sudo ./deploy.sh ghcr.io/<owner>/<repo>@sha256:<app> ghcr.io/<owner>/<repo>-migrate@sha256:<migrate>` (digests
+    from the release workflow). It migrates, starts `app-blue`, starts Nginx, runs the smoke test.
+11. **First admin:** `docker compose --env-file state/images.env exec app-blue node scripts/create-staff.js` (asks for
+    the details; the password is never echoed).
+
+## Production: deploy, rollback, maintenance (ADR-050)
+
+- **Normal deploy:** push a tag `vX.Y.Z`. The release workflow tests, scans, pushes, deploys to staging, then waits for
+  your approval on `production`. By hand: `sudo ./deploy.sh <app@sha256> <migrate@sha256>`.
+- **What deploy.sh does:** migrate (owner role) + grants -> start the idle colour -> wait for `/healthz` -> switch
+  Nginx (graceful reload) -> smoke test -> stop the old colour (SIGTERM, drains for up to 20 s). A failure before the
+  switch leaves traffic where it was; a failed smoke test switches back.
+- **Rollback:** `sudo ./deploy.sh --rollback` (previous image, no migration). It works because every migration is
+  expand/contract (PR template). Then `./smoke.sh https://$DOMAIN`.
+- **Smoke test any time:** `./smoke.sh https://$DOMAIN` (read-only).
+- **Maintenance:** `./maintenance.sh on` -> everything answers 503 with the Arabic page except `/webhooks/`;
+  `./maintenance.sh off`. For a restore or a major Postgres upgrade, not for normal deploys.
+- **Which version runs:** `cat state/images.env` (`ACTIVE` and its `*_IMAGE` digest).
+- **Logs:** `docker compose --env-file state/images.env logs --tail 200 app-blue` (or `app-green`, `nginx`,
+  `postgres`). JSON, rotated at 5 x 20 MB per container.

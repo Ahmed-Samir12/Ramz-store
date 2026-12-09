@@ -1,0 +1,4 @@
+upstream ramz_app {
+  server app-blue:3000;
+  keepalive 16;
+}

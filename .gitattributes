@@ -1,0 +1,9 @@
+# Plain-text files are stored AND checked out with LF on every OS (finding F12, T8.6): Prettier, the shell scripts in
+# deploy/ and the Docker build all expect LF. Without this, Windows checkouts (core.autocrlf=true) get CRLF and
+# `npm run format:check` fails locally while CI passes.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary

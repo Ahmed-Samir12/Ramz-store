@@ -10,3 +10,5 @@ dist/
 server/src/generated/
 # Rendered email previews (npm run email:preview).
 server/email-preview/
+# Image scan reports and SBOMs (deploy/ci/scan.sh); CI keeps them as artifacts.
+sbom/

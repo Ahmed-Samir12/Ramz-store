@@ -127,4 +127,10 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
 - [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
 - [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
 - [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.
+      **Repository side done 2026-12-09 (ADR-048, ADR-049, ADR-050, plan: [m8-release-plan.md](plans/m8-release-plan.md)):**
+      multi-stage image (non-root, read-only, no npm), `deploy/` compose for one Hostinger VPS with Nginx + certbot,
+      owner/app/backup database roles, explicit migrations, blue/green `deploy.sh` with smoke test and rollback,
+      maintenance switch, CI image build + boot test + Trivy + SBOM, release workflow with staging and an approval gate.
+      **Still open (owner, go-live checklist):** buying and installing the two VPS, DNS, the first certificate, GitHub
+      environments and secrets. Nothing was run on a real VPS yet.
 - [ ] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
