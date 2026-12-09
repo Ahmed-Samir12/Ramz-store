@@ -325,3 +325,25 @@ release-blocking incident: fix it before anything else.
 | ---------- | ------------------ | ---------------------- | -------------------- | ------- | ----- | ------ |
 | 2026-12-09 | dev laptop (WSL2)  | fake data, 330 MB      | 300k tickets         | 60 s    | 75 s  | Claude |
 | 2026-12-09 | CI boot test stack | fresh install (schema) | 13 migrations, empty | 6 s     | 9 s   | Claude |
+
+## Alerts (T8.3, ADR-054)
+
+Once a minute the app checks for problems (stopped jobs, failed refunds, old backups, low disk, expiring certificate
+and more) and sends a message. What each alert means and what to do: [alerts.md](alerts.md). Two read-only helpers:
+`sudo ./ramz.sh alerts` (what is firing, when each job last ran) and `sudo ./ramz.sh sql "SELECT ..."`.
+
+**Set up (once per VPS; until then alerts are only in the log):**
+
+1. **Telegram:** in Telegram, talk to `@BotFather`, `/newbot`, keep the token it gives you (a secret). Create a group
+   "Ramz ops", add the bot and the people on call, send one message in the group, then open
+   `https://api.telegram.org/bot<token>/getUpdates` in a browser and read `"chat":{"id":-100...}`. Put both in
+   `env/app.env`: `ALERT_TELEGRAM_BOT_TOKEN=...`, `ALERT_TELEGRAM_CHAT_ID=-100...`.
+2. **Email (optional, needs Resend):** `ALERT_EMAIL_TO=` an ops mailbox, not a customer-facing one.
+3. **Outside monitor (dead-man's switch), your choice of provider:** create (a) a "heartbeat" or "cron" check that
+   expects a ping every minute with 5 minutes of grace, and put its ping URL in `ALERT_HEARTBEAT_URL=` (a secret);
+   (b) an HTTP check of `https://<domain>/healthz` every minute. Send both to the same Telegram group or to your
+   phone.
+4. `sudo ./ramz.sh restart`. The startup log must no longer warn about missing alert channels.
+5. **Test it:** `sudo ./ramz.sh maintenance on` does not trigger anything (on purpose); instead stop the app for 6
+   minutes in a quiet hour (`sudo ./ramz.sh stop`, wait, `sudo ./ramz.sh start`) and confirm the outside monitor
+   alerted. Write the date in the drill log of "Backups and restore".

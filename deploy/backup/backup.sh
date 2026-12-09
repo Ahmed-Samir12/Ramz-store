@@ -9,6 +9,7 @@
 #   4. old copies removed: hourly after 48 h, daily after 35 days, monthly after 93 days (plan decision Q7)
 #   5. /backups/last-success records time, name and size (monitoring, T8.3)
 set -euo pipefail
+umask 077 # the dumps are ciphertext, but still nobody else's business
 
 : "${PGHOST:?}" "${PGDATABASE:?}" "${PGUSER:?}" "${PGPASSWORD:?}"
 : "${BACKUP_AGE_RECIPIENT:?public age key (age1...)}" "${BACKUP_BUCKET:?}"
@@ -48,5 +49,7 @@ if [[ "${BACKUP_PRUNE:-1}" == "1" ]]; then
 fi
 ls -1t "$DIR"/ramz-*.dump.age | tail -n +4 | xargs -r rm -f
 
-printf '%s %s %s\n' "$now" "$name" "$size" >"$DIR/last-success"
+printf '%s %s %s\n' "$now" "$name" "$size" >"$DIR/last-success.part"
+chmod 0644 "$DIR/last-success.part" # the app reads it (read-only mount) for the backup_stale alert (T8.3)
+mv "$DIR/last-success.part" "$DIR/last-success"
 log "done in $(($(date +%s) - start)) s"

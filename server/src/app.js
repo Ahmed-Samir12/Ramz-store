@@ -17,6 +17,7 @@ import { clientFiles } from './shared/middleware/client-files.js';
 import { csrfProtection } from './shared/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './shared/middleware/error-handler.js';
 import { httpLogger } from './shared/middleware/http-logger.js';
+import { signalsMiddleware } from './modules/monitoring/signals.js';
 import { createLimiter, globalLimitKey } from './shared/middleware/rate-limit.js';
 import { requestId } from './shared/middleware/request-id.js';
 import { noStore, securityHeaders } from './shared/middleware/security-headers.js';
@@ -56,6 +57,7 @@ export function createApp({
   // 1. Every request gets an id and a log line, and every answer gets the security headers.
   app.use(requestId);
   app.use(httpLogger);
+  app.use(signalsMiddleware); // 5xx count and response times for the alert rules (T8.3), in memory only
   app.use(securityHeaders(config));
 
   // 2. Health checks come early: monitors must always get an answer, with no session or limits.

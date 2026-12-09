@@ -107,3 +107,14 @@ test (recommended), PDPL items (T8.4).
   customer data: booking code, amounts, statuses and Moyasar ids only.
 - Open: with a bucket key that may delete, root on the VPS can also delete the off-site copies. Use a write-only key
   plus bucket lifecycle rules (`BACKUP_PRUNE=0`) when the provider is chosen.
+
+## T8.3 monitoring (2026-12-09, ADR-054)
+
+- Alert messages carry counts, rule names and times only; heartbeats store an error code, never an error message.
+- The Telegram bot token is in the request URL: errors from the channel carry a status code only (tested), never the
+  URL or the response body.
+- `ramz.sh sql` runs as the read-only backup role (checked in the boot test: a DELETE fails).
+- The app mounts the backups volume read-only for the backup age and disk checks; the dumps in it are `0600` age
+  ciphertext owned by the backup user, so the app cannot read them.
+- The certificate check connects to Nginx without verifying the chain on purpose: it reads only the expiry date and
+  sends nothing.

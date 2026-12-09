@@ -311,6 +311,11 @@ MOYASAR_WEBHOOK_SECRET, MOYASAR_ALLOW_LIVE, RESEND_API_KEY, EMAIL_FROM, EMAIL_RE
 
 ## 6. Monitoring and alerts (T8.3)
 
+> **As built (2026-12-09, ADR-054):** the recommended design (in-app evaluator, Telegram and email, outside monitor
+> with a dead-man's switch). Error rate, p95 and refused webhooks are counted in app memory instead of from logs
+> (logs stay on the VPS, Q5). Backup age, disk and certificate are read through a read-only mount and from Nginx.
+> Backup age threshold is 3 h (hourly backups, ADR-053), not 26 h.
+
 - Endpoints: `/livez` (process only, cheap) and `/healthz` (DB and Redis, 2 s timeouts, already) stay; `/healthz`
   gets `no-store`, a limiter and a status-only body.
 - **Job heartbeats:** a `job_runs` table (name, last_started_at, last_success_at, last_error_at, last_error_code),

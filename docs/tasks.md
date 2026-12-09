@@ -131,7 +131,9 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
 - [x] T8.2 Backups and a tested restore. Hourly encrypted dumps off-site, restore drill (CI and 300k tickets),
       payment reconciliation after a restore, deploy/backup lock (ADR-053). Not done: a drill on the real VPS and bucket
       (needs the provider choice).
-- [ ] T8.3 Monitoring and alerts: `refund_failed`, unassigned over 15 minutes, webhook failures, job failures, error tracking.
+- [x] T8.3 Monitoring and alerts. Job heartbeats, 15 kinds of alert rule checked every minute, Telegram and email,
+      dead-man's switch, a runbook entry per rule in docs/alerts.md (ADR-054). Not done: real bot, mailbox and outside
+      monitor (your accounts).
 - [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
 - [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
 - [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.

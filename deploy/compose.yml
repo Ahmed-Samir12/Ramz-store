@@ -21,6 +21,9 @@ x-app: &app
   <<: *hardening
   env_file: [./env/app.env]
   tmpfs: ['/tmp:size=64m']
+  # Read-only, for the alert rules (T8.3, ADR-054): backups/last-success gives the backup age, and the volume's disk
+  # is the host disk, so its free space is the server's. The dumps in it are age ciphertext, readable only by owner.
+  volumes: ['backups:/backups:ro']
   networks: [edge, data]
   stop_grace_period: 15s
   mem_limit: 768m

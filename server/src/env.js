@@ -73,6 +73,28 @@ const schema = z
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(2525),
     SMTP_USER: z.string().min(1).max(200).optional(),
     SMTP_PASS: z.string().min(1).max(200).optional(),
+
+    // Alerts (T8.3, ADR-054). Every channel is optional: without one, alerts are only logged (level error,
+    // event "alert"). The bot token and the heartbeat URL are secrets.
+    ALERT_TELEGRAM_BOT_TOKEN: z
+      .string()
+      .regex(/^\d{5,}:[A-Za-z0-9_-]{30,}$/, 'must look like 123456:ABC... (from @BotFather)')
+      .optional(),
+    ALERT_TELEGRAM_CHAT_ID: z
+      .string()
+      .regex(/^-?\d{1,20}$/, 'must be the numeric chat id')
+      .optional(),
+    ALERT_EMAIL_TO: z.email().max(254).optional(),
+    // Dead-man's switch: an outside monitor this app calls after every alert check. If the calls stop, it alerts.
+    ALERT_HEARTBEAT_URL: z.url().optional(),
+    // What the container can see of the host (compose mounts the backups volume read-only at /backups).
+    ALERT_BACKUP_STATUS_FILE: z.string().min(1).optional(),
+    ALERT_DISK_PATH: z.string().min(1).optional(),
+    // Host that serves our certificate inside the Docker network (nginx): the app reads its expiry date.
+    ALERT_TLS_HOST: z
+      .string()
+      .regex(/^[A-Za-z0-9.-]{1,253}$/)
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -170,6 +192,26 @@ const schema = z
           message: 'is for development only: production sends through Resend',
         });
       }
+    }
+    if (Boolean(env.ALERT_TELEGRAM_BOT_TOKEN) !== Boolean(env.ALERT_TELEGRAM_CHAT_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [
+          env.ALERT_TELEGRAM_BOT_TOKEN ? 'ALERT_TELEGRAM_CHAT_ID' : 'ALERT_TELEGRAM_BOT_TOKEN',
+        ],
+        message: 'ALERT_TELEGRAM_BOT_TOKEN and ALERT_TELEGRAM_CHAT_ID go together',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.ALERT_HEARTBEAT_URL &&
+      !env.ALERT_HEARTBEAT_URL.startsWith('https://')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALERT_HEARTBEAT_URL'],
+        message: 'must use https in production',
+      });
     }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
       ctx.addIssue({

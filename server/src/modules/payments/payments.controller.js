@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { config } from '../../config.js';
 import { AppError, UnauthorizedError } from '../../shared/errors.js';
 import { logger } from '../../shared/logger.js';
+import { recordEvent } from '../monitoring/signals.js';
 import * as payments from './payments.service.js';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +46,7 @@ export async function moyasarWebhook(req, res) {
 
   if (!config.moyasar.enabled || !tokensMatch(body.secret_token, config.moyasar.webhookSecret)) {
     logger.warn({ event: 'webhook_bad_token' }, 'moyasar webhook refused');
+    recordEvent('webhook_rejected'); // alert rule webhook_rejected (T8.3)
     throw new UnauthorizedError();
   }
   // A test event at a live server (or the reverse) is answered and ignored.

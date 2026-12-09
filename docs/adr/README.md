@@ -57,3 +57,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [051](0051-secrets-and-rotation.md)                      | Secrets: strict production checks, rotation without logging everyone out        | Accepted              |
 | [052](0052-bundled-payment-form.md)                      | Moyasar card form bundled and served from our origin (no CDN in the CSP)        | Accepted              |
 | [053](0053-backups-and-restore.md)                       | Backups: hourly encrypted dumps off-site, restore drill, payment reconciliation | Accepted              |
+| [054](0054-monitoring-and-alerts.md)                     | Monitoring: job heartbeats, in-app alert check, Telegram/email, dead-man switch | Accepted              |

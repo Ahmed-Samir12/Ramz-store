@@ -358,3 +358,26 @@ model AuditLog {
   @@index([targetType, targetId])
   @@map("audit_log")
 }
+
+// T8.3, ADR-054: written by the job runner around every run; read by the alert rules.
+model JobRun {
+  name           String    @id
+  lastStartedAt  DateTime? @map("last_started_at") @db.Timestamptz(3)
+  lastSuccessAt  DateTime? @map("last_success_at") @db.Timestamptz(3)
+  lastErrorAt    DateTime? @map("last_error_at") @db.Timestamptz(3)
+  lastErrorCode  String?   @map("last_error_code")
+  lastDurationMs Int?      @map("last_duration_ms")
+
+  @@map("job_runs")
+}
+
+// T8.3, ADR-054: one row per alert rule that has fired; shared by the app instances so a message is sent once.
+model AlertState {
+  rule           String    @id
+  firingSince    DateTime? @map("firing_since") @db.Timestamptz(3)
+  lastNotifiedAt DateTime? @map("last_notified_at") @db.Timestamptz(3)
+  lastValue      String?   @map("last_value")
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("alert_state")
+}

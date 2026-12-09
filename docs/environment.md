@@ -37,6 +37,17 @@ stg = staging VPS, prod = production VPS. Rotation: see [runbook.md](runbook.md)
 
 \* Only with live keys. The server refuses live keys without it.
 
+## Alerts (`deploy/env/app.env`, T8.3, ADR-054)
+
+| Name                                                  | Secret | Default | What                                                                        |
+| ----------------------------------------------------- | ------ | ------- | --------------------------------------------------------------------------- |
+| `ALERT_TELEGRAM_BOT_TOKEN` / `ALERT_TELEGRAM_CHAT_ID` | token  | none    | Telegram bot and ops group (go together). Owner: you; revoke in @BotFather. |
+| `ALERT_EMAIL_TO`                                      | no     | none    | Ops mailbox for alerts (needs the Resend settings).                         |
+| `ALERT_HEARTBEAT_URL`                                 | yes    | none    | Ping URL of the outside monitor (dead-man's switch); https in production.   |
+| `ALERT_BACKUP_STATUS_FILE`                            | no     | none    | `/backups/last-success` in compose: backup age.                             |
+| `ALERT_DISK_PATH`                                     | no     | none    | `/backups` in compose: free space of the host disk.                         |
+| `ALERT_TLS_HOST`                                      | no     | none    | `nginx` in compose: the certificate's expiry date.                          |
+
 ## Containers (not read by the app)
 
 | File                    | Names                                                                                                                                                                                                                                                       | Used                                                                                              |

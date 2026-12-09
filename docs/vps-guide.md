@@ -32,6 +32,7 @@ sudo ./ramz.sh maintenance on    # show the Arabic maintenance page (off: mainte
 sudo ./ramz.sh create-admin      # create a staff account
 sudo ./ramz.sh backup            # make a backup now (it also runs by itself every hour)
 sudo ./ramz.sh backups           # list the backups in the off-site bucket
+sudo ./ramz.sh alerts            # what is wrong right now, and when each background job last ran
 ```
 
 ## 3. "I changed the code. How do I put it live?"
@@ -115,7 +116,15 @@ Follow [runbook.md](runbook.md), "Production: first install on a VPS". In short:
   hour before the backup, which you check by hand in the Moyasar dashboard.
 - See if backups are running: `journalctl -t ramz-backup --since today` (one `backup: done` per hour).
 
-## 9. When the server restarts
+## 9. Alerts: when your phone says something is wrong
+
+- Messages come to the Telegram group (and email, if set). Each names a rule, for example `[CRITICAL] refund_failed`.
+- Open [alerts.md](alerts.md), find the rule name, follow its steps. Each has "Check" and "Fix".
+- CRITICAL is about money or the site being down: act now. WARNING can wait for working hours.
+- A CRITICAL message repeats every hour until fixed; you get one RESOLVED message when it is over.
+- If the outside monitor says the heartbeat stopped, the server or the app is down: `sudo ./ramz.sh status` first.
+
+## 10. When the server restarts
 
 Nothing to do: every container has `restart: unless-stopped`, so Docker starts them again after a reboot. Check with
 `sudo ./ramz.sh status`. If Nginx shows "Restarting" for a minute, it is waiting for the app to come up; that is

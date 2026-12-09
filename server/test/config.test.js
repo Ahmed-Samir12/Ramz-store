@@ -278,3 +278,43 @@ describe('email settings (T5.4, ADR-044)', () => {
     },
   );
 });
+
+describe('alert settings (T8.3)', () => {
+  const TOKEN = '123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef012';
+
+  it('Telegram token and chat id go together, and must look right', () => {
+    expect(() => parseEnv({ ...goodEnv, ALERT_TELEGRAM_BOT_TOKEN: TOKEN })).toThrow(
+      /ALERT_TELEGRAM_CHAT_ID/,
+    );
+    expect(() => parseEnv({ ...goodEnv, ALERT_TELEGRAM_CHAT_ID: '-100123' })).toThrow(
+      /ALERT_TELEGRAM_BOT_TOKEN/,
+    );
+    expect(() =>
+      parseEnv({ ...goodEnv, ALERT_TELEGRAM_BOT_TOKEN: 'nope', ALERT_TELEGRAM_CHAT_ID: '1' }),
+    ).toThrow(/BotFather/);
+    const cfg = buildConfig(
+      parseEnv({ ...goodEnv, ALERT_TELEGRAM_BOT_TOKEN: TOKEN, ALERT_TELEGRAM_CHAT_ID: '-100123' }),
+    );
+    expect(cfg.alerts.telegram).toEqual({ token: TOKEN, chatId: '-100123' });
+  });
+
+  it('every alert setting is optional; without them alerts are only logged', () => {
+    expect(buildConfig(parseEnv(goodEnv)).alerts).toEqual({
+      telegram: null,
+      emailTo: null,
+      heartbeatUrl: null,
+      backupStatusFile: null,
+      diskPath: null,
+      tlsHost: null,
+    });
+  });
+
+  it('the dead-man heartbeat URL must be https in production', () => {
+    expect(() =>
+      parseEnv({ ...production, ALERT_HEARTBEAT_URL: 'http://hc.example/ping/x' }),
+    ).toThrow(/ALERT_HEARTBEAT_URL/);
+    expect(() =>
+      parseEnv({ ...production, ALERT_HEARTBEAT_URL: 'https://hc.example/ping/x' }),
+    ).not.toThrow();
+  });
+});

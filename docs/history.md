@@ -438,3 +438,9 @@
   disaster restore that refuses a database with data, and a read-only Moyasar reconciliation for the hour after the
   backup. The drill on 300,000 fake tickets took 75 s (restore 60 s). Found while measuring: a backup and a migration
   at the same time could hang the site (table locks), so deploys and backups now take turns (ADR-053).
+- **2026-12-09 (T8.3):** Monitoring. Every background job now writes a heartbeat (job_runs); one alert check a minute
+  runs rules for stopped jobs, failed refunds, unmatched payments, stuck tickets, emails, database connections, 5xx and
+  slow requests, refused webhooks, backup age, disk space and the certificate. Messages go to Telegram and email
+  (decision Q6), once, with reminders and a resolved message; two app instances never send twice (tested on real
+  Postgres). An outside monitor of your choice receives a heartbeat every minute, so a dead server also alerts.
+  Each rule has check and fix steps in docs/alerts.md (ADR-054).

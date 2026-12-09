@@ -9,6 +9,7 @@
 #   - the maintenance switch answers 503 except for /webhooks/;
 #   - backup (T8.2): encrypted dump uploaded to a local S3 server (rclone), restore drill passes, a live restore
 #     refuses a database that has data, and the object in the bucket is ciphertext;
+#   - alerts (T8.3): one alert check in the app container reads the backup age, the disk, Nginx's certificate;
 #   - smoke test green through Nginx and TLS.
 #   deploy/ci/boot-test.sh <app image> <migrate image>
 # Needs docker compose v2, curl and openssl. Cleans up everything it created, also on failure.
@@ -61,6 +62,9 @@ DATABASE_URL=postgres://ramz_app:$APP_PW@postgres:5432/ramz
 REDIS_URL=redis://:$REDIS_PW@redis:6379
 SESSION_SECRET=$(secret)$(secret)
 CSRF_SECRET=$(secret)$(secret)
+ALERT_BACKUP_STATUS_FILE=/backups/last-success
+ALERT_DISK_PATH=/backups
+ALERT_TLS_HOST=nginx
 EOF
 printf 'DOMAIN=%s\n' "$DOMAIN" >"$WORK/state/images.env"
 printf 'upstream ramz_app {\n  server app-blue:3000;\n}\n' >"$WORK/state/nginx/upstream.conf"
@@ -223,6 +227,29 @@ grep -q 'refusing' "$WORK/live.txt" || fail "live restore failed for another rea
 left=$("${COMPOSE[@]}" exec -T postgres sh -c \
   'psql -U "$POSTGRES_USER" -At -c "SELECT count(*) FROM pg_database WHERE datname LIKE '"'"'ramz_drill_%'"'"'"')
 [[ "$left" == "0" ]] || fail "the drill left its scratch database behind"
+
+say "alert check inside the app container (T8.3): backup age, disk, certificate, job heartbeats"
+cat >"$WORK/alert-check.mjs" <<'JS'
+const { runAlertCheck } = await import('/app/server/src/modules/monitoring/alert.service.js');
+const { results } = await runAlertCheck({ send: async () => ({ delivered: true, failures: [] }), ping: async () => {} });
+const pick = (name) => results.find((r) => r.rule === name);
+for (const name of ['backup_stale', 'disk_low', 'certificate', 'job_stale:unpaid-ticket-expiry', 'refund_failed']) {
+  const r = pick(name);
+  console.log(`${name} firing=${r?.firing} severity=${r?.severity} value=${r?.value}`);
+}
+process.exit(0);
+JS
+"${COMPOSE[@]}" exec -T app-blue node --input-type=module <"$WORK/alert-check.mjs" | tee "$WORK/alerts.txt"
+grep -q 'backup_stale firing=false' "$WORK/alerts.txt" || fail "backup age not read from the backups volume"
+grep -q 'disk_low firing=[a-z]* severity=[a-z]* value=[0-9]*%' "$WORK/alerts.txt" || fail "disk space not read"
+grep -q 'certificate firing=true severity=critical value=1 days' "$WORK/alerts.txt" ||
+  fail "the 2-day test certificate was not seen as expiring"
+grep -q 'refund_failed firing=false' "$WORK/alerts.txt" || fail "database counters not read"
+(cd "$WORK" && ./ramz.sh alerts) | tee "$WORK/ramz-alerts.txt"
+grep -q 'unpaid-ticket-expiry' "$WORK/ramz-alerts.txt" || fail "ramz.sh alerts shows no job heartbeats"
+if (cd "$WORK" && ./ramz.sh sql "DELETE FROM job_runs") >/dev/null 2>&1; then
+  fail "ramz.sh sql could write: it must use the read-only role"
+fi
 
 say "graceful stop"
 start=$(date +%s)

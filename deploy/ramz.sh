@@ -15,6 +15,8 @@
 #   sudo ./ramz.sh restore-drill KEYFILE  restore the newest backup into a scratch database and check it
 #   sudo ./ramz.sh restore KEYFILE OBJECT disaster recovery into a FRESH install (runbook first!)
 #   sudo ./ramz.sh reconcile SINCE        after a restore: Moyasar payments since SINCE vs ours (read only)
+#   sudo ./ramz.sh alerts                 what is firing now, and when each background job last ran
+#   sudo ./ramz.sh sql "SELECT ..."       one query as the READ-ONLY backup role (for docs/alerts.md)
 #
 # Never run `docker compose down -v`: the -v deletes the database volume.
 set -euo pipefail
@@ -110,6 +112,16 @@ case "$cmd" in
     "${COMPOSE[@]}" exec -T postgres sh -c       'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "${RAMZ_DB:-ramz}" -v owner="${RAMZ_OWNER:-ramz_owner}" -v app="${RAMZ_APP:-ramz_app}" -v backup="${RAMZ_BACKUP:-ramz_backup}" -f /docker-entrypoint-initdb.d/sql/grants.sql'
     echo "restored. Next: deploy, then the payment reconciliation (runbook, \"Restore after a disaster\")."
     ;;
+  sql)
+    query=${1:?usage: ramz.sh sql "SELECT ..."}
+    # The backup role can read everything and write nothing (pg_read_all_data): a typo cannot change data.
+    "${COMPOSE[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U "${RAMZ_BACKUP:-ramz_backup}" -d "${RAMZ_DB:-ramz}" \
+      -c "$query"
+    ;;
+  alerts)
+    "$0" sql "SELECT rule, firing_since, last_notified_at, last_value FROM alert_state WHERE firing_since IS NOT NULL ORDER BY firing_since"
+    "$0" sql "SELECT name, last_success_at, last_error_at, last_error_code, last_duration_ms FROM job_runs ORDER BY name"
+    ;;
   reconcile)
     need_active
     since=${1:?usage: ramz.sh reconcile 2026-12-09T13:00:00Z   (backup time minus 1 hour)}
@@ -120,6 +132,6 @@ case "$cmd" in
     "${COMPOSE[@]}" --profile blue --profile green stop
     ;;
   *)
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

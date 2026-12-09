@@ -13,6 +13,7 @@ import { startTimeoutJob } from './modules/tickets/timeout.job.js';
 import { startRefundJob } from './modules/refunds/refunds.job.js';
 import { startEmailJob } from './modules/notifications/email.job.js';
 import { startRetentionJob } from './modules/retention/retention.job.js';
+import { startAlertJob } from './modules/monitoring/alert.job.js';
 
 // Stop right away if the database or Redis cannot be reached.
 try {
@@ -48,7 +49,20 @@ if (!config.email.enabled) {
   );
 }
 
+const { telegram, emailTo, heartbeatUrl } = config.alerts;
+if (config.isProduction && !telegram && !(emailTo && config.email.enabled)) {
+  logger.warn(
+    'No alert channel is set (ALERT_TELEGRAM_*, ALERT_EMAIL_TO): alerts are only written to the log.',
+  );
+}
+if (config.isProduction && !heartbeatUrl) {
+  logger.warn(
+    'ALERT_HEARTBEAT_URL is not set: nobody notices if this server or its alert check stops.',
+  );
+}
+
 const stopJobs = [
+  startAlertJob(),
   startExpiryJob(),
   startAssignmentJob(),
   startTimeoutJob(),
