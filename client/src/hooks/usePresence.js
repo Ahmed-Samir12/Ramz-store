@@ -25,7 +25,7 @@ export function usePresence({ onUnauthorized } = {}) {
       if (stopped || inFlight) return;
       inFlight = true;
       try {
-        const { presence } = await api.post('/staff/heartbeat');
+        const { presence } = await api.background.post('/staff/heartbeat');
         if (!stopped) setState({ presence, error: null });
       } catch (error) {
         if (stopped) return;

@@ -66,6 +66,24 @@ The review document itself is not in the repository; the findings below are the 
   product decision, Q15).
 - Good news, verified: no DDL at run time (only `pg_advisory_xact_lock`), so a DML-only database role works; every job
   is already safe with two instances (conditional updates, `SKIP LOCKED`, advisory locks); shutdown drains jobs.
+- **F14 (found in T8.1, fixed) Admin routes were protected by mount order.** The employees router is mounted first at
+  `/api/v1/admin` and its `router.use(guards)` runs for every admin path, so removing another router's own guard
+  went unnoticed. Fixed with one explicit gate in `app.js`; the route-inventory test checks the result.
+- **F15 (found in T8.1, open) ESLint 9 is out of support** (npm deprecation notice). Dev tool only. Own PR later.
+- **F16 (found in T8.1, fixed) The live-Moyasar-key rule had no test.** Test added in `config.test.js`.
+- **F13 update (T8.1): cause found and fixed for the two dashboard tests.** The charts (Recharts) are a lazy chunk;
+  the first test that showed a chart paid for compiling it (about 3 s alone, about 25 s in the full run, so it timed
+  out). Both dashboard test files now compile the chart chunk and the page once in `beforeAll`. Result: that test went
+  from 3.1 s to 0.5 s, and the full client suite passed twice in a row (341/341).
+- **F17 (found in T8.1, open, not reproduced) One run of 10 time-related integration files in `TZ=America/Los_Angeles`
+  had 7 refund-worker failures.** Eight later runs (the same 10 files three times, refunds alone, refunds paired with
+  each of the 9 other files) all passed, in Los Angeles time and in local time. The output of the failed run was not
+  saved, so the cause is unknown. Leases are 10 minutes, so a slow run does not explain it. Watch for it in CI and save
+  the output if it happens again (refund money logic: do not ignore it).
+- **Testing note (T8.1):** in Git Bash on Windows, `TZ=...` never reaches Node (MSYS drops it); Node silently uses the
+  local zone. Run time-zone tests from PowerShell (`$env:TZ = 'America/Los_Angeles'`) or in CI (Linux).
+- **Deviation (T8.1):** `/healthz` still returns `database` and `redis` as up/down (plan said status only): the
+  deploy script and the monitors need to know which one is down; no error text is returned.
 
 ### 1.3 Release-gap list, ranked by risk
 
@@ -422,7 +440,7 @@ Your answer: "Use recommendations, but I'll host the system on a **Hostinger VPS
 | Q7  | RPO 15 min, RTO 2 h, backups 35 daily + 3 monthly (shorter monthly keeps removed personal data at most ~3 months in backups).                                                                                                                                                      |
 | Q8  | H6 accepted for launch, with a clear Arabic message on the pay page when the browser is not the booking one.                                                                                                                                                                       |
 | Q9  | `SESSION_SECRET_PREVIOUS` and `CSRF_SECRET_PREVIOUS` supported.                                                                                                                                                                                                                    |
-| Q10 | Temporary password valid 72 h; admin idle timeout 30 min (background polling does not count); employees 8 h as today.                                                                                                                                                              |
+| Q10 | Temporary password valid 72 h; admin idle timeout 2 h (background polling does not count); employees 8 h as today. **Changed 2026-12-09: 30 min -> 2 h (owner).**                                                                                                                  |
 | Q11 | No dark mode.                                                                                                                                                                                                                                                                      |
 | Q12 | GHCR private registry.                                                                                                                                                                                                                                                             |
 | Q13 | Unknown: the workflow uses a `production` environment with required reviewers; if the plan does not allow it on a private repository, the deploy job stays manual (`workflow_dispatch`) and that is written down.                                                                  |

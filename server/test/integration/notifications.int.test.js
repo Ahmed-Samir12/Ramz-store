@@ -27,7 +27,7 @@ vi.mock('../../src/modules/availability/availability.routes.js', async () => {
 });
 vi.mock('../../src/modules/employees/employees.routes.js', async () => {
   const { Router } = await import('express');
-  return { employeesAdminRouter: Router() };
+  return { employeesAdminRouter: () => Router() };
 });
 vi.mock('../../src/modules/catalog-admin/catalog-admin.routes.js', async () => {
   const { Router } = await import('express');

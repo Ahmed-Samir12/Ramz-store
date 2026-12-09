@@ -79,8 +79,14 @@ async function request(method, path, body, extraHeaders = {}, isRetry = false) {
   throw toApiError(res, data);
 }
 
+// Requests the browser makes on its own (timed refreshes, heartbeats) say so. The server does not count them as the
+// person being active, so an admin tab left open still logs out after 2 idle hours (T8.1).
+const BACKGROUND = { 'X-Ramz-Background': '1' };
+
 export const api = {
-  get: (path) => request('GET', path),
+  get: (path, { background = false } = {}) =>
+    background ? request('GET', path, undefined, BACKGROUND) : request('GET', path),
+  background: { post: (path, body = {}) => request('POST', path, body, BACKGROUND) },
   post: (path, body = {}, headers) => request('POST', path, body, headers),
   put: (path, body = {}) => request('PUT', path, body),
   patch: (path, body = {}) => request('PATCH', path, body),

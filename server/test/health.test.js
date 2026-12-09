@@ -62,3 +62,21 @@ describe('health check timeout', () => {
     });
   });
 });
+
+// T8.1: /healthz sits before the session and the global limit, so it carries its own protection.
+describe('health endpoints protection (T8.1)', () => {
+  it('are never cached', async () => {
+    const app = createApp({ clientDistDir: '/does/not/exist' });
+    for (const path of ['/livez', '/healthz']) {
+      expect((await request(app).get(path)).headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  it('/healthz is rate limited per IP in memory (works even when Redis is down)', async () => {
+    const app = createApp({ clientDistDir: '/does/not/exist' });
+    let last;
+    for (let i = 0; i < 121; i += 1) last = await request(app).get('/healthz');
+    expect(last.status).toBe(429);
+    expect((await request(app).get('/livez')).status).toBe(200);
+  });
+});

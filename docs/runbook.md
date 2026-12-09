@@ -224,3 +224,45 @@ Read [vps-guide.md](vps-guide.md) first: day to day you only use `deploy/ramz.sh
 - **Which version runs:** `cat state/images.env` (`ACTIVE` and its `*_IMAGE` digest).
 - **Logs:** `docker compose --env-file state/images.env logs --tail 200 app-blue` (or `app-green`, `nginx`,
   `postgres`). JSON, rotated at 5 x 20 MB per container.
+
+## Rotating secrets (ADR-051)
+
+Do it once a year, at once if a secret may have leaked, and whenever someone who knew it leaves. Never paste a secret
+into chat, a ticket or a screenshot. Every name, who owns it and how often: [environment.md](environment.md).
+
+**Session or CSRF secret (nobody is logged out):**
+
+1. `sudo nano /opt/ramz/deploy/env/app.env`: copy the current `SESSION_SECRET` value into a new line
+   `SESSION_SECRET_PREVIOUS=...`, then set `SESSION_SECRET` to a new value (`openssl rand -base64 48`). Same for
+   `CSRF_SECRET` / `CSRF_SECRET_PREVIOUS`.
+2. `sudo ./ramz.sh restart`. New logins use the new secret; existing sessions and forms still work with the old one.
+3. **8 hours later** (the longest session): delete the two `_PREVIOUS` lines and `sudo ./ramz.sh restart` again.
+   If the secret leaked, skip the waiting: do not set `_PREVIOUS` at all. Everyone logs in again; that is the point.
+   The login and tracking throttle counters reset once (they are keyed with the session secret). Accepted.
+
+**Database passwords (`ramz_app`, `ramz_owner`, `ramz_backup`):** in a maintenance window of a few minutes.
+
+1. `sudo ./ramz.sh maintenance on`.
+2. As the database superuser (the roles themselves may not change passwords: they are `NOCREATEROLE`):
+   `docker compose -f compose.yml --env-file state/images.env exec postgres sh -c 'psql -U "$POSTGRES_USER" -d ramz -c "\password ramz_app"'`
+   and type the new password twice (not shown, not logged). Same with `ramz_owner` or `ramz_backup`.
+3. Put the new value where that role is used: `ramz_app` in `env/app.env` (`DATABASE_URL`), `ramz_owner` in
+   `env/migrate.env` (`DATABASE_URL`), `ramz_backup` in the backup settings (T8.2); and in `env/postgres.env`
+   (`RAMZ_*_PASSWORD`, read only on a fresh install, kept in step so a rebuild matches).
+4. `sudo ./ramz.sh restart`, `sudo ./ramz.sh maintenance off`, `sudo ./ramz.sh smoke`.
+
+**Redis password:** change `REDIS_PASSWORD` in `env/redis.env` and the password in `REDIS_URL` in `env/app.env`, then
+`docker compose -f compose.yml --env-file state/images.env up -d redis` and `sudo ./ramz.sh restart`. Everyone is
+logged out (sessions live in Redis behind the old password). Do it outside office hours.
+
+**Moyasar keys and webhook secret:** create the new key in the Moyasar dashboard, put it in `env/app.env`,
+`sudo ./ramz.sh restart`, then revoke the old key in the dashboard. For the webhook secret, change it in the dashboard
+and in `MOYASAR_WEBHOOK_SECRET` within a few minutes of each other; webhooks rejected in between are caught by the
+return page and the reconciliation job.
+
+**Resend API key:** create a new key, update `RESEND_API_KEY`, restart, delete the old key. Emails queue in the outbox
+while the app restarts; none is lost.
+
+**SSH deploy key (GitHub `SSH_PRIVATE_KEY`):** make a new key pair, add the public key to the VPS user's
+`~/.ssh/authorized_keys`, replace the GitHub environment secret, run a release to staging, then remove the old public
+key from the VPS.

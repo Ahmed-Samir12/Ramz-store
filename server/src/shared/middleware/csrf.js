@@ -16,7 +16,7 @@ export const csrfCookieOptions = {
 // CSRF protection: every POST, PUT, PATCH and DELETE must send the token from GET /api/v1/csrf
 // in the X-CSRF-Token header. The token is tied to the user's session.
 const csrf = doubleCsrf({
-  getSecret: () => config.csrfSecret,
+  getSecret: () => config.csrfSecrets, // first signs, all verify (ADR-051)
   getSessionIdentifier: (req) => req.session.id,
   cookieName: config.cookies.csrfName,
   cookieOptions: csrfCookieOptions,

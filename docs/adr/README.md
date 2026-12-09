@@ -30,7 +30,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [024](0024-visual-form-builder-and-quantity-field.md)    | Visual form builder, stable field names, system `quantity` field                | Accepted              |
 | [025](0025-booking-idempotency-proposal.md)              | Booking idempotency key on tickets                                              | Accepted              |
 | [026](0026-design-system-tokens-and-plain-css.md)        | Design system as CSS tokens in plain CSS                                        | Accepted              |
-| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP               | Accepted              |
+| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP               | Accepted (CSP: 052)   |
 | [028](0028-payment-attempts-and-refund-amount.md)        | One payment row per gateway attempt, refund amount                              | Accepted              |
 | [029](0029-ticket-state-machine-single-writer.md)        | Ticket status has one writer                                                    | Accepted              |
 | [030](0030-payment-intents.md)                           | Payments through Moyasar payment intents                                        | Accepted              |
@@ -54,3 +54,5 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [048](0048-hosting-and-topology.md)                      | Hosting: one Hostinger VPS, Docker Compose, Nginx + certbot, blue/green         | Accepted              |
 | [049](0049-container-image-and-database-roles.md)        | Container image, explicit migrations, least-privilege database roles            | Accepted              |
 | [050](0050-release-process.md)                           | Release process: digests, staging first, approval, expand/contract, rollback    | Accepted              |
+| [051](0051-secrets-and-rotation.md)                      | Secrets: strict production checks, rotation without logging everyone out        | Accepted              |
+| [052](0052-bundled-payment-form.md)                      | Moyasar card form bundled and served from our origin (no CDN in the CSP)        | Accepted              |

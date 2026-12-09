@@ -15,6 +15,8 @@ const production = {
   ...goodEnv,
   NODE_ENV: 'production',
   BASE_URL: 'https://example.sa',
+  TRUST_PROXY: '1',
+  REDIS_URL: 'redis://:redis-password@redis:6379',
 };
 
 describe('parseEnv', () => {
@@ -59,6 +61,68 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv({ ...production, SESSION_SECRET: `change-me-${'c'.repeat(30)}` }),
     ).toThrow(/placeholder/);
+    expect(() => parseEnv({ ...production, CSRF_SECRET: `REPLACE${'c'.repeat(30)}` })).toThrow(
+      /placeholder/,
+    );
+  });
+
+  // T8.1 (review finding "TRUST_PROXY=0 only warns"): production refuses to start instead.
+  it('in production: refuses TRUST_PROXY 0 (no Secure cookie, one shared rate-limit bucket)', () => {
+    expect(() => parseEnv({ ...production, TRUST_PROXY: '0' })).toThrow(/TRUST_PROXY/);
+    expect(() => parseEnv({ ...production, TRUST_PROXY: undefined })).toThrow(/TRUST_PROXY/);
+    expect(parseEnv({ ...production, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    expect(() => parseEnv({ ...goodEnv, NODE_ENV: 'development', TRUST_PROXY: '0' })).not.toThrow();
+  });
+
+  it('in production: Redis must require a password', () => {
+    expect(() => parseEnv({ ...production, REDIS_URL: 'redis://redis:6379' })).toThrow(/REDIS_URL/);
+    expect(() => parseEnv({ ...production, REDIS_URL: 'redis://user@redis:6379' })).toThrow(
+      /REDIS_URL/,
+    );
+    expect(() =>
+      parseEnv({ ...production, REDIS_URL: 'rediss://app:pw@redis:6380' }),
+    ).not.toThrow();
+  });
+});
+
+// T8.1 review: the live-key rule existed but had no test. Live Moyasar keys only with MOYASAR_ALLOW_LIVE=true (T3.7).
+describe('live payment keys', () => {
+  const live = {
+    MOYASAR_SECRET_KEY: 'sk_live_xxxxxxxxxxxxxxxx',
+    MOYASAR_PUBLISHABLE_KEY: 'pk_live_xxxxxxxxxxxxxxxx',
+    MOYASAR_WEBHOOK_SECRET: 'w'.repeat(40),
+  };
+  it('production refuses live keys unless MOYASAR_ALLOW_LIVE is true', () => {
+    expect(() => parseEnv({ ...production, ...live })).toThrow(/MOYASAR_ALLOW_LIVE/);
+    expect(() => parseEnv({ ...production, ...live, MOYASAR_ALLOW_LIVE: 'false' })).toThrow(
+      /MOYASAR_ALLOW_LIVE/,
+    );
+    expect(() => parseEnv({ ...production, ...live, MOYASAR_ALLOW_LIVE: 'true' })).not.toThrow();
+  });
+});
+
+// T8.1 / ADR-051: rotation without logging everyone out.
+describe('previous secrets', () => {
+  it('the current secret signs and the previous one still verifies', () => {
+    const cfg = buildConfig(
+      parseEnv({
+        ...goodEnv,
+        SESSION_SECRET_PREVIOUS: 'c'.repeat(40),
+        CSRF_SECRET_PREVIOUS: 'd'.repeat(40),
+      }),
+    );
+    expect(cfg.sessionSecrets).toEqual(['a'.repeat(40), 'c'.repeat(40)]);
+    expect(cfg.csrfSecrets).toEqual(['b'.repeat(40), 'd'.repeat(40)]);
+    expect(buildConfig(parseEnv(goodEnv)).sessionSecrets).toEqual(['a'.repeat(40)]);
+  });
+
+  it('refuses a previous secret that is short or equal to the current one', () => {
+    expect(() => parseEnv({ ...goodEnv, SESSION_SECRET_PREVIOUS: 'short' })).toThrow(
+      /SESSION_SECRET_PREVIOUS/,
+    );
+    expect(() => parseEnv({ ...goodEnv, CSRF_SECRET_PREVIOUS: 'b'.repeat(40) })).toThrow(
+      /CSRF_SECRET_PREVIOUS/,
+    );
   });
 });
 

@@ -8,6 +8,11 @@ import { formMessage } from '../lib/apiErrors.js';
 import { formatDateTime, formatSar } from '../lib/format.js';
 
 // /pay/:code. Must be opened with a full page load (it has its own CSP that allows Moyasar).
+// Payment is only possible in the browser that made the booking (review H6, accepted in the M8 plan): the server
+// answers "not found" for any other browser, so a leaked or guessed code cannot be used to start a payment session.
+// The message says that plainly, because a customer who opens the link on another phone would otherwise be lost.
+const NOT_THIS_BROWSER =
+  'لم نتمكن من فتح صفحة الدفع لهذا الطلب. يتم الدفع من نفس المتصفح والجهاز الذي تم منه الحجز. إذا انتهت مهلة الدفع أو كان الرقم غير صحيح، يمكنك إنشاء حجز جديد أو متابعة الطلب من صفحة التتبع.';
 export function Pay() {
   usePageTitle('الدفع');
   const { code } = useParams();
@@ -52,7 +57,9 @@ export function Pay() {
 
       {state.status === 'error' && (
         <div className="state state--error" role="alert">
-          <p>{formMessage(state.error)}</p>
+          <p>
+            {state.error.code === 'TICKET_NOT_FOUND' ? NOT_THIS_BROWSER : formMessage(state.error)}
+          </p>
           {['TICKET_ALREADY_PAID', 'TICKET_EXPIRED', 'TICKET_NOT_FOUND'].includes(
             state.error.code,
           ) ? (

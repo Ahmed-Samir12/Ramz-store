@@ -62,22 +62,36 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 
 ## Threat list (short)
 
-| Threat                                      | Main defence                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------ |
-| Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text             |
-| Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services |
-| Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication          |
-| Prompt injection through chat               | No model: the question is matched, never followed (ADR-043); read-only   |
-| Insider abuse                               | Roles, least privilege, audit log                                        |
-| XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                   |
-| CSRF                                        | Session-bound tokens on all state-changing requests                      |
-| Account takeover                            | argon2id, throttling, rotating sessions                                  |
-| PII in logs                                 | Redaction list, no query strings, no bodies                              |
+| Threat                                      | Main defence                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text                                   |
+| Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services, route-inventory test |
+| Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication                                |
+| Prompt injection through chat               | No model: the question is matched, never followed (ADR-043); read-only                         |
+| Insider abuse                               | Roles, least privilege, audit log                                                              |
+| XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                                         |
+| CSRF                                        | Session-bound tokens on all state-changing requests                                            |
+| Account takeover                            | argon2id, throttling, rotating sessions, 72 h temporary passwords, admin idle 2 h              |
+| PII in logs                                 | Redaction list, no query strings, no bodies                                                    |
 
 ## Known advisories
+
+- **2026-12-09, dev tools only:** ESLint 9 is out of support (npm prints a deprecation notice). It never runs in
+  production. Upgrade to the next major in its own pull request (finding in the M8 plan).
 
 - **2026-10-30, moderate, dev tools only:** `minimatch` denial of service through glob patterns (GHSA-g3hv-75wg-m249), pulled in by ESLint and nodemon. Production dependencies have no known vulnerabilities (`npm audit --omit=dev`). The suggested `npm audit fix --force` would install a very old ESLint, so it is **not** applied. CI fails only on high severity. Re-check when ESLint or nodemon release a fix; Dependabot opens the pull requests.
 
 - **done** (ADR-047) Email change confirmed by a link: current password first, then a 256-bit token sent only to the new address, stored as its SHA-256, single use, 24 h, valid only from the same account's session (CSRF), constant-time compare, one answer for every failure; the token travels in the URL fragment (never sent to a server, not in logs or Referer) and the page removes it from history; the outbox blanks the token once the email is sent or failed; the old address gets a notice with the new one masked; an admin email change clears a pending one.
 - **done** (ADR-047) CSV export of the employee table: built in the browser from data the page already shows (no customer fields); text cells starting with `= + - @`, tab or CR get a leading `'` (formula injection).
-- **open** (ADR-047) The admin employee routes have no rate limiter of their own (admin only, CSRF, audited). For T8.1.
+- **done** (T8.1) The admin employee routes have their own limit: 30 writes per admin in 15 minutes.
+
+## T8.1 security review (2026-12-09)
+
+Full review against OWASP ASVS 5.0 Level 2: [security-review.md](security-review.md). Fixed in that work: the payment
+form is bundled and served from our origin (ADR-052, release blocker H5); one explicit guard for every
+`/api/v1/admin` path (it used to depend on router mount order); a route-inventory test covering all 68 routes;
+temporary passwords expire after 72 hours; admin sessions end after 2 idle hours (background polling does not
+count); session and CSRF secrets can be rotated without logging everyone out (ADR-051); production refuses
+`TRUST_PROXY=0` and a Redis URL without a password; four password field names added to log redaction; `/healthz`
+not cached and rate limited. Still open before launch: the payment sandbox checklist (T3.7), an outside penetration
+test (recommended), PDPL items (T8.4).

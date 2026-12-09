@@ -20,6 +20,10 @@ describe('logger', () => {
         toEmail: 'outbox@example.com',
         claim: { toEmail: 'claim@example.com', templateData: { customerName: 'سارة' } },
         settings: { apiKey: 're_live_key' },
+        // T8.1: staff password names that were missing from the list.
+        body: { currentPassword: 'old-pass-1', newPassword: 'new-pass-2' },
+        result: { temporaryPassword: 'temp-pass-3', passwordHash: '$argon2id$hash-4' },
+        newPassword: 'top-level-5',
       },
       'test',
     );
@@ -35,6 +39,11 @@ describe('logger', () => {
       'claim@example.com',
       'سارة',
       're_live_key',
+      'old-pass-1',
+      'new-pass-2',
+      'temp-pass-3',
+      '$argon2id$hash-4',
+      'top-level-5',
     ]) {
       expect(text).not.toContain(value);
     }

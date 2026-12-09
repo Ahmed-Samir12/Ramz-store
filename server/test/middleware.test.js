@@ -55,8 +55,9 @@ describe('securityHeaders in production', () => {
       parseEnv({
         NODE_ENV: 'production',
         BASE_URL: 'https://example.sa',
+        TRUST_PROXY: '1',
         DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/db',
-        REDIS_URL: 'redis://127.0.0.1:6379',
+        REDIS_URL: 'redis://:pw@127.0.0.1:6379',
         SESSION_SECRET: 'a'.repeat(40),
         CSRF_SECRET: 'b'.repeat(40),
       }),

@@ -25,6 +25,10 @@ const schema = z
     REDIS_URL: z.string().regex(/^rediss?:\/\//, 'must start with redis://'),
     SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
     CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    // Only during a rotation (runbook "Rotating secrets", ADR-051): the old value keeps existing cookies and tokens
+    // valid for one session lifetime while the new one signs everything new. Remove it after 8 hours.
+    SESSION_SECRET_PREVIOUS: z.string().min(32, 'must be at least 32 characters').optional(),
+    CSRF_SECRET_PREVIOUS: z.string().min(32, 'must be at least 32 characters').optional(),
     CLIENT_DIST_DIR: z.string().min(1).optional(), // folder of the built React app
     // Moyasar (M3). Optional so development and tests start without them; all three go together.
     MOYASAR_PUBLISHABLE_KEY: z
@@ -78,7 +82,35 @@ const schema = z
         message: 'must be different from SESSION_SECRET',
       });
     }
+    for (const name of ['SESSION_SECRET', 'CSRF_SECRET']) {
+      const previous = env[`${name}_PREVIOUS`];
+      if (previous && previous === env[name]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [`${name}_PREVIOUS`],
+          message: `must differ from ${name} (it is the value being replaced)`,
+        });
+      }
+    }
     if (env.NODE_ENV === 'production') {
+      // Behind Nginx (ADR-048) the app must trust exactly the proxy hops. With 0, express-session never sets the
+      // Secure cookie (every login silently fails) and every visitor shares the proxy's rate-limit bucket. Fail, do
+      // not warn (review finding, T8.1).
+      if (env.TRUST_PROXY < 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TRUST_PROXY'],
+          message: 'must be the number of proxy hops (1 behind Nginx) in production',
+        });
+      }
+      // Production Redis holds sessions: it must require a password (ADR-048).
+      if (!/^rediss?:\/\/[^@/]*:[^@/]+@/.test(env.REDIS_URL)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['REDIS_URL'],
+          message: 'must include a password in production (redis://:password@host:6379)',
+        });
+      }
       if (!env.BASE_URL.startsWith('https://')) {
         ctx.addIssue({
           code: 'custom',
@@ -87,7 +119,7 @@ const schema = z
         });
       }
       for (const name of ['SESSION_SECRET', 'CSRF_SECRET']) {
-        if (env[name].includes('change-me')) {
+        if (env[name].includes('change-me') || env[name].includes('REPLACE')) {
           ctx.addIssue({
             code: 'custom',
             path: [name],

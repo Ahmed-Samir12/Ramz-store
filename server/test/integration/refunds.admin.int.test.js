@@ -34,7 +34,7 @@ vi.mock('../../src/modules/payments/gateway.js', () => gw);
 // empty routers so the guard assertions below are about the refunds router alone. Proven by removing requireAdmin.
 vi.mock('../../src/modules/employees/employees.routes.js', async () => {
   const { Router } = await import('express');
-  return { employeesAdminRouter: Router() };
+  return { employeesAdminRouter: () => Router() };
 });
 vi.mock('../../src/modules/catalog-admin/catalog-admin.routes.js', async () => {
   const { Router } = await import('express');

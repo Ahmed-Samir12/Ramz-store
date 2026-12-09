@@ -53,6 +53,15 @@ const redactPaths = [
   'client_secret',
   '*.clientSecret',
   '*.client_secret',
+  // Staff passwords in request bodies and service results (T8.1 review: these names were missing).
+  'currentPassword',
+  'newPassword',
+  'temporaryPassword',
+  'passwordHash',
+  '*.currentPassword',
+  '*.newPassword',
+  '*.temporaryPassword',
+  '*.passwordHash',
 ];
 
 // Prisma error messages repeat the request data (for example a phone number),

@@ -1,6 +1,7 @@
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
 import {
+  AppError,
   InvalidCredentialsError,
   UnauthorizedError,
   ValidationError,
@@ -13,6 +14,18 @@ import {
   verifyPassword,
 } from '../../shared/password.js';
 import * as authRepository from './auth.repository.js';
+
+// A temporary password (new account or admin reset) works for 72 hours (T8.1, plan decision). After that it is refused
+// even when typed correctly: a password handed over on paper or by message must not stay usable for weeks. The
+// admin resets it again. Checked only AFTER the password matched, so it reveals nothing to someone guessing.
+export const TEMPORARY_PASSWORD_HOURS = 72;
+
+function temporaryPasswordExpired(employee, now = Date.now()) {
+  if (employee.mustChangePassword === false) return false;
+  const issuedAt = employee.passwordChangedAt ?? employee.createdAt; // reset stamps passwordChangedAt; creation does not
+  if (!issuedAt) return true; // fail closed
+  return now - issuedAt.getTime() > TEMPORARY_PASSWORD_HOURS * 60 * 60 * 1000;
+}
 
 export async function authenticateStaff({ email, password }) {
   const employee = await authRepository.findStaffForLogin(email);
@@ -34,6 +47,22 @@ export async function authenticateStaff({ email, password }) {
       'staff login failed',
     );
     throw new InvalidCredentialsError();
+  }
+
+  if (temporaryPasswordExpired(employee)) {
+    logger.warn(
+      {
+        event: 'staff_login_failed',
+        reason: 'temporary_password_expired',
+        employeeId: employee.id,
+      },
+      'staff login failed',
+    );
+    throw new AppError('Temporary password expired', {
+      status: 401,
+      code: 'TEMPORARY_PASSWORD_EXPIRED',
+      expose: true,
+    });
   }
 
   return {

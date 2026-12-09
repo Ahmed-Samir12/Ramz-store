@@ -18,8 +18,15 @@ export function buildConfig(values) {
     databaseUrl: values.DATABASE_URL,
     databaseSsl: values.DATABASE_SSL,
     redisUrl: values.REDIS_URL,
-    sessionSecret: values.SESSION_SECRET,
-    csrfSecret: values.CSRF_SECRET,
+    // The first secret signs, every secret verifies (rotation without logging everyone out, ADR-051).
+    sessionSecrets: [
+      values.SESSION_SECRET,
+      ...(values.SESSION_SECRET_PREVIOUS ? [values.SESSION_SECRET_PREVIOUS] : []),
+    ],
+    csrfSecrets: [
+      values.CSRF_SECRET,
+      ...(values.CSRF_SECRET_PREVIOUS ? [values.CSRF_SECRET_PREVIOUS] : []),
+    ],
     clientDistDir: values.CLIENT_DIST_DIR
       ? path.resolve(values.CLIENT_DIST_DIR)
       : path.resolve(serverFolder, '..', 'client', 'dist'),

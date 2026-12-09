@@ -6,6 +6,19 @@ import { SESSION_HOURS } from '../../shared/middleware/session.js';
 
 const SESSION_LIFETIME_MS = SESSION_HOURS * 60 * 60 * 1000;
 
+// T8.1: an ADMIN session also ends after 2 hours without the person doing anything. An admin can create accounts,
+// reset passwords and refund money, so a forgotten open tab must not stay usable all day. The plan proposed 30
+// minutes; the owner chose 2 hours (2026-12-09) because admins check the dashboard a few times a day and the admin
+// PC is expected to lock itself (Windows lock screen). Shorten it if admins work on a shared or counter PC. Employees
+// keep the 8-hour session: their ticket screen is open all shift on a counter PC.
+// "Doing something" = any request the browser does NOT mark as background (header below). The dashboards poll every
+// few seconds; counting that would keep an abandoned tab alive forever. The header is set by our client; a request
+// without it simply counts as activity, so faking it gains nothing.
+export const ADMIN_IDLE_MINUTES = 120;
+const ADMIN_IDLE_MS = ADMIN_IDLE_MINUTES * 60 * 1000;
+const TOUCH_EVERY_MS = 60 * 1000; // write the session at most once a minute, not on every click
+export const BACKGROUND_HEADER = 'x-ramz-background';
+
 // express-session uses callbacks; this turns one into a promise.
 function promosifyOperation(operation) {
   return new Promise((resolve, reject) => {
@@ -24,6 +37,7 @@ export async function startStaffSession(req, staffId) {
   try {
     req.session.staffId = staffId;
     req.session.authenticatedAt = Date.now();
+    req.session.lastActiveAt = req.session.authenticatedAt;
     await promosifyOperation((done) => req.session.save(done));
   } catch (err) {
     await destroySession(req).catch(() => {}); // best effort; the original error is what matters
@@ -43,4 +57,20 @@ export function isSessionFresh(session) {
     Number.isInteger(session.authenticatedAt) &&
     Date.now() - session.authenticatedAt < SESSION_LIFETIME_MS
   );
+}
+
+// true when an admin's session has been idle too long. Sessions from before this rule count from the login.
+export function isIdleExpired(session, role, now = Date.now()) {
+  if (role !== 'ADMIN') return false;
+  const last = Number.isInteger(session.lastActiveAt)
+    ? session.lastActiveAt
+    : session.authenticatedAt;
+  return now - last > ADMIN_IDLE_MS;
+}
+
+// Records activity for a request the person made (not a background poll).
+export function recordActivity(req, now = Date.now()) {
+  if (req.get(BACKGROUND_HEADER) === '1') return;
+  const last = req.session.lastActiveAt;
+  if (!Number.isInteger(last) || now - last >= TOUCH_EVERY_MS) req.session.lastActiveAt = now;
 }

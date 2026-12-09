@@ -411,3 +411,24 @@
     0 failed; app role refused CREATE/DROP/TRUNCATE/ALTER and the migration table; no published database ports; Redis
     needs its password; maintenance 503 with webhooks still reaching the app; clean shutdown in 3 s). Scan: no fixable
     HIGH/CRITICAL; 17 unfixed Debian findings listed. **Not done: anything on a real VPS.**
+
+- **2026-12-09 (T8.1, branch `feat/m8-release`, ADR-051, ADR-052):** You asked again why the setup is so complex;
+  answer: most files are the steps any VPS needs (PM2 included), written down; extras are blue/green, staging and
+  scanning. You chose to keep Docker. Then the security review against OWASP ASVS 5.0 Level 2
+  ([security-review.md](security-review.md)). Release blocker H5 fixed: the Moyasar form was loaded from jsDelivr
+  without integrity and the CSP did not even allow that host; it is now the pinned npm package bundled by Vite and
+  served from our origin, and the pay CSP allows only `api.moyasar.com` for API calls and form posts (checked in a
+  real browser: form renders, 0 CSP errors, all files from our origin; a sandbox card payment is still the T3.7 job).
+  The new route-inventory test (68 routes, access class each) plus a mutation check found that admin routes were
+  protected by router mount order (F14): one explicit gate added. Also: temporary passwords expire after 72 hours,
+  admin sessions after 2 idle hours (background polling marked and not counted; the plan said 30 minutes, you chose 2 hours after the trade-off: a dashboard left open to watch would log out every 30 minutes), previous secrets for rotation
+  and a rotation runbook (the first draft used the owner role, which cannot change passwords; corrected after
+  checking `NOCREATEROLE`), production refuses `TRUST_PROXY=0` and Redis without a password, four password names
+  added to log redaction, `/healthz` not cached and limited in memory, a limit on admin employee writes, exact
+  argon2 with its install script deliberately blocked, a clear Arabic message when the pay link is opened in another
+  browser (H6 kept). Not done: T3.7 on staging, an outside penetration test.
+- **2026-12-09 (T8.1, continued):** You found 30 minutes of admin idle time too short; after the trade-off (a
+  dashboard left open to watch would log out every 30 minutes; a forgotten tab stays usable longer) you chose 2 hours.
+  Before committing, the two dashboard tests that kept timing out in full runs were fixed at the cause (compiling the
+  lazy chart chunk during a test, F13). The Los Angeles time-zone run found one unexplained refund-worker failure that
+  eight reruns did not repeat (F17, open), and showed that Git Bash on Windows drops `TZ`.

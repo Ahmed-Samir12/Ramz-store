@@ -5,6 +5,11 @@ import session from 'express-session';
 import { config } from './config.js';
 import { redis } from './database/redis.js';
 import { csrfRouter } from './modules/csrf/csrf.routes.js';
+import {
+  requireAdmin,
+  requirePasswordChanged,
+  requireStaff,
+} from './modules/auth/auth.middleware.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { NotFoundError } from './shared/errors.js';
 import { logger } from './shared/logger.js';
@@ -95,10 +100,12 @@ export function createApp({
   //      a. csrf + staff login: they set up or end the session.
   //      b. public catalog (anonymous, GET only) at /api/v1. It has no guards, and its three paths
   //         (/catalog, /categories/:slug, /services/:slug) never overlap with /admin.
-  //      c. admin routers at /api/v1/admin. Each one starts with requireStaff -> requirePasswordChanged ->
-  //         requireAdmin, so nothing under /admin is reachable without them. The employees router is
-  //         mounted first and still carries its own copy of the guards (T1.6); the extra lookup on
-  //         catalog paths is accepted for now (ADR-023).
+  //      c. admin routers at /api/v1/admin, behind ONE explicit gate (T8.1): requireStaff -> requirePasswordChanged ->
+  //         requireAdmin for every /api/v1/admin path, including paths no router answers. Before T8.1 this protection
+  //         came from the employees router being mounted first (its guards run for every request that enters it); the
+  //         security review found that this depended on mount order. Each router still carries its own guards as a
+  //         second layer; requireStaff loads the staff member once per request, so the layers cost no extra query.
+  //         test/route-inventory.test.js checks the result for every route.
   //    The modules catalog and catalog-admin never import each other (eslint.config.js and
   //    test/module-boundaries.test.js).
   app.use('/api/v1', csrfRouter);
@@ -114,7 +121,8 @@ export function createApp({
   app.use('/api/v1', chatRouter(useRedis)); // rule-based assistant, read-only (ADR-043)
   app.use('/api/v1', paymentsRouter(useRedis));
 
-  app.use('/api/v1/admin', employeesAdminRouter);
+  app.use('/api/v1/admin', requireStaff, requirePasswordChanged, requireAdmin);
+  app.use('/api/v1/admin', employeesAdminRouter(useRedis));
   app.use('/api/v1/admin', catalogAdminRouter);
   app.use('/api/v1/admin', availabilityAdminRouter(useRedis));
   app.use('/api/v1/admin', refundsAdminRouter(useRedis));

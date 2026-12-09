@@ -121,7 +121,13 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
 
 ## M8: Hardening and release
 
-- [ ] T8.1 Security review against an OWASP ASVS checklist and fixes.
+- [x] T8.1 Security review against an OWASP ASVS checklist and fixes. **Done 2026-12-09:**
+      [security-review.md](security-review.md) (ASVS 5.0 L2, money threat model, T3.7 sandbox checklist), ADR-051,
+      ADR-052. Fixes with tests: bundled payment form and strict pay CSP (H5, checked in a real browser), one explicit
+      admin gate, route-inventory test (68 routes), 72 h temporary passwords, admin 2-hour idle timeout, previous
+      secrets for rotation, production refuses `TRUST_PROXY=0` and Redis without a password, redaction names,
+      `/healthz` no-store and limit, admin employees limit, exact argon2. **Not done here:** T3.7 itself (staging,
+      sandbox cards) and an outside penetration test.
 - [ ] T8.2 Backups and a tested restore.
 - [ ] T8.3 Monitoring and alerts: `refund_failed`, unassigned over 15 minutes, webhook failures, job failures, error tracking.
 - [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.

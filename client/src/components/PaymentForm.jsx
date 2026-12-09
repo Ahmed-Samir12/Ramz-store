@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/http.js';
 
-// ADR-030: payment INTENTS need Moyasar.js >= 2.3.0. The origin must match MOYASAR_CDN in
-// server/src/shared/middleware/security-headers.js (the CSP).
-const BASE = `https://cdn.jsdelivr.net/npm/moyasar-payment-form@2.3.1/dist`;
-
-// Subresource Integrity: paste "sha384-..." here. Empty = no check (NOT acceptable for production).
-//   curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A
-// If the browser refuses the file after you set it, the CDN sends no CORS headers: self-host the pinned file
-// under client/public/vendor/ and drop the CDN from the CSP instead (stronger: your pipeline controls it).
-const SCRIPT_SRI = '';
-const STYLE_SRI = '';
+// ADR-030: payment INTENTS need Moyasar.js >= 2.3.0. ADR-052: the form is the npm package (exact version in
+// client/package.json), bundled by Vite and served from our own origin like the rest of the app. No CDN: the CSP allows
+// no outside script, and an upgrade is a reviewed pull request (Dependabot), not a file a third party can change.
+// It is loaded only on the pay page (a separate chunk), so no other page carries 290 kB of payment code.
+// Check a real browser's console on /pay after any upgrade: a new version may need more origins in the CSP.
+const loadMoyasar = () =>
+  Promise.all([
+    import('moyasar-payment-form'),
+    import('moyasar-payment-form/dist/moyasar.css'),
+  ]).then(([mod]) => mod.default ?? mod);
 
 export function PaymentForm({ form, publicCode }) {
   const container = useRef(null);
@@ -21,69 +21,56 @@ export function PaymentForm({ form, publicCode }) {
     const element = container.current;
     let cancelled = false;
 
-    const style = document.createElement('link');
-    style.rel = 'stylesheet';
-    style.href = `${BASE}/moyasar.css`;
-    if (STYLE_SRI) {
-      style.integrity = STYLE_SRI;
-      style.crossOrigin = 'anonymous';
-    }
-    const script = document.createElement('script');
-    script.src = `${BASE}/moyasar.umd.min.js`;
-    if (SCRIPT_SRI) {
-      script.integrity = SCRIPT_SRI;
-      script.crossOrigin = 'anonymous';
-    }
+    loadMoyasar().then(
+      (Moyasar) => {
+        if (cancelled || !element) return;
+        if (typeof Moyasar?.init !== 'function') {
+          setState('failed');
+          return;
+        }
+        try {
+          Moyasar.init({
+            element,
+            amount: form.amountHalalas, // display only: the intent locks the real amount, currency and callback
+            currency: form.currency,
+            description: publicCode,
+            publishable_api_key: form.publishableKey,
+            callback_url: form.callbackUrl,
+            methods: ['creditcard'],
+            supported_networks: ['mada', 'visa', 'mastercard'],
+            language: 'ar',
+            use_payment_intent: true,
+            on_initiating: async () => {
+              const intent = await api.post('/payments/intent', { publicCode });
+              paymentId.current = intent.paymentId;
+              return {
+                payment_intent: { id: intent.intentId, client_secret: intent.clientSecret },
+              };
+            },
+            on_completed: async (payment) => {
+              try {
+                await api.post('/payments/gateway-id', {
+                  publicCode,
+                  paymentId: paymentId.current,
+                  gatewayPaymentId: payment.id,
+                });
+              } catch {
+                // The return page, the webhook and reconciliation still find it.
+              }
+            },
+          });
+          setState('ready');
+        } catch {
+          setState('failed');
+        }
+      },
+      () => {
+        if (!cancelled) setState('failed');
+      },
+    );
 
-    script.onload = () => {
-      if (cancelled || !element) return;
-      if (!window.Moyasar) {
-        setState('failed');
-        return;
-      }
-      try {
-        window.Moyasar.init({
-          element,
-          amount: form.amountHalalas, // display only: the intent locks the real amount, currency and callback
-          currency: form.currency,
-          description: publicCode,
-          publishable_api_key: form.publishableKey,
-          callback_url: form.callbackUrl,
-          methods: ['creditcard'],
-          supported_networks: ['mada', 'visa', 'mastercard'],
-          language: 'ar',
-          use_payment_intent: true,
-          on_initiating: async () => {
-            const intent = await api.post('/payments/intent', { publicCode });
-            paymentId.current = intent.paymentId;
-            return { payment_intent: { id: intent.intentId, client_secret: intent.clientSecret } };
-          },
-          on_completed: async (payment) => {
-            try {
-              await api.post('/payments/gateway-id', {
-                publicCode,
-                paymentId: paymentId.current,
-                gatewayPaymentId: payment.id,
-              });
-            } catch {
-              // The return page, the webhook and reconciliation still find it.
-            }
-          },
-        });
-        setState('ready');
-      } catch {
-        setState('failed');
-      }
-    };
-    script.onerror = () => {
-      if (!cancelled) setState('failed');
-    };
-
-    document.head.append(style, script);
     return () => {
       cancelled = true;
-      script.remove();
-      style.remove();
       element?.replaceChildren();
     };
   }, [form, publicCode]);

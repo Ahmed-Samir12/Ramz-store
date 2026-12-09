@@ -24,12 +24,6 @@ try {
   process.exit(1);
 }
 
-if (config.isProduction && config.trustProxy === 0) {
-  logger.warn(
-    'TRUST_PROXY is 0 in production. Behind a proxy this breaks secure cookies and rate limits.',
-  );
-}
-
 const server = createApp().listen(config.port, () => {
   // UV_THREADPOOL_SIZE is shared by argon2 (shared/password.js) and DNS lookups; review S2, ADR-042. It must be set in
   // the process environment before Node starts (the .env file is read too late for it).

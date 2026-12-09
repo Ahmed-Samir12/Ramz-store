@@ -20,7 +20,7 @@ export function sessionCookieOptions(cfg = config) {
 export function sessionMiddleware(store) {
   return session({
     name: config.cookies.sessionName,
-    secret: config.sessionSecret,
+    secret: config.sessionSecrets, // first signs, all verify (ADR-051)
     store,
     resave: false,
     saveUninitialized: false,

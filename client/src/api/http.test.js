@@ -143,3 +143,23 @@ describe('setCsrfToken', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/csrf');
   });
 });
+
+// T8.1: the server ends an idle admin session after 30 minutes; background refreshes must say they are background.
+describe('background requests (admin idle timeout)', () => {
+  it('marks only requests that ask for it', async () => {
+    const fetchMock = fakeFetch((url) =>
+      url.endsWith('/csrf') ? jsonResponse({ csrfToken: 't' }) : jsonResponse({ ok: true }),
+    );
+    await api.get('/admin/tickets');
+    await api.get('/admin/tickets', { background: true });
+    await api.background.post('/staff/heartbeat');
+    const headersFor = (i) => fetchMock.mock.calls[i][1].headers;
+    expect(headersFor(0)['X-Ramz-Background']).toBeUndefined();
+    expect(headersFor(1)['X-Ramz-Background']).toBe('1');
+    const post = fetchMock.mock.calls.find(
+      ([url, o]) => url.endsWith('/heartbeat') && o.method === 'POST',
+    );
+    expect(post[1].headers['X-Ramz-Background']).toBe('1');
+    expect(post[1].headers['X-CSRF-Token']).toBe('t');
+  });
+});

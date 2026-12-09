@@ -14,6 +14,7 @@ export function usePolling(path, intervalMs) {
     let stopped = false;
     let inFlight = false;
     let timer;
+    let first = true; // the first load is the person opening the page; later ticks are background refreshes
 
     async function tick() {
       clearTimeout(timer);
@@ -24,7 +25,9 @@ export function usePolling(path, intervalMs) {
       }
       inFlight = true;
       try {
-        const data = await api.get(path);
+        const background = !first;
+        first = false;
+        const data = await api.get(path, { background });
         if (!stopped) setState({ data, error: undefined });
       } catch (error) {
         if (error.status === 401 || error.status === 403) stopped = true;

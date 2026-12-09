@@ -8,6 +8,8 @@ const loginSelect = {
   role: true,
   active: true,
   mustChangePassword: true,
+  passwordChangedAt: true, // with createdAt: when a temporary password was issued (72-hour expiry, T8.1)
+  createdAt: true,
 };
 
 // Every protected request needs this. No hash, no email: req.staff must be safe to pass around.
