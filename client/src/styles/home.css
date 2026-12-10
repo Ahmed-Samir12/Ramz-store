@@ -576,3 +576,100 @@
   border-radius: var(--radius-md);
   background: var(--lavender);
 }
+
+/* ---- T8.8: hero motion, section dividers, page background ------------------------------------------------------- */
+
+/* The hero picture floats a little up and down: one slow, quiet motion on the page. Off for reduced motion
+   (the global rule only shortens durations, which would make an endless animation flicker). */
+.art {
+  animation: art-float 6s ease-in-out infinite;
+}
+
+@keyframes art-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art {
+    animation: none;
+  }
+}
+
+/* Phones see the picture too, smaller and under the text. */
+@media (max-width: 39.99rem) {
+  .art {
+    display: block;
+    max-inline-size: 16rem;
+  }
+}
+
+/* Page background: an original drawing in CSS (no photo, so nothing to license): two soft colour glows behind the
+   hero and a faint dot grid that fades out down the page. Only the homepage. */
+main:has(.home) {
+  background:
+    radial-gradient(40rem 26rem at 85% -4rem, rgb(99 85 214 / 16%), transparent 70%),
+    radial-gradient(34rem 24rem at 5% 30rem, rgb(78 168 222 / 12%), transparent 70%),
+    radial-gradient(circle at 1px 1px, rgb(67 52 176 / 10%) 1px, transparent 0) 0 0 / 22px 22px;
+}
+
+.home {
+  position: relative;
+}
+
+/* Divider between sections: a fading line with the brand diamond in the middle. */
+.home-divider {
+  position: relative;
+  block-size: 1px;
+  margin-block: var(--space-7) 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--line) 20%,
+    rgb(99 85 214 / 35%) 50%,
+    var(--line) 80%,
+    transparent
+  );
+}
+
+.home-divider::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 2px solid var(--primary);
+  border-radius: 3px;
+  background: var(--bg);
+  transform: translate(50%, -50%) rotate(45deg);
+}
+
+.home-divider + .home-section,
+.home-divider + .home-block {
+  margin-block-start: var(--space-6);
+}
+
+.home-block .section-title,
+.home-section .section-title {
+  position: relative;
+  padding-block-end: var(--space-2);
+}
+
+/* a short accent bar under each section title */
+.home-block .section-title::after,
+.home-section .section-title::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 2.5rem;
+  block-size: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--primary), #8b7cf0);
+}

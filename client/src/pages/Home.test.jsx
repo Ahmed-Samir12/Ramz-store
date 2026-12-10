@@ -134,3 +134,25 @@ describe('Home page sections (T8.8)', () => {
     expect(within(reviews).queryByRole('blockquote')).not.toBeInTheDocument();
   });
 });
+
+describe('Header links to the homepage sections (T8.8)', () => {
+  it('links "من نحن" and "آراء العملاء" to their sections, and only "الرئيسية" is the current page', async () => {
+    fakeApi({ 'GET /catalog': CATALOG, 'GET /reviews': { reviews: [] } });
+    const { container } = renderHome();
+
+    await screen.findByRole('heading', { level: 1 });
+    const nav = screen.getByRole('navigation', { name: 'القائمة الرئيسية' });
+    expect(within(nav).getByRole('link', { name: 'من نحن' })).toHaveAttribute('href', '/#about');
+    expect(within(nav).getByRole('link', { name: 'آراء العملاء' })).toHaveAttribute(
+      'href',
+      '/#reviews',
+    );
+    expect(within(nav).getByRole('link', { name: 'الرئيسية' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'من نحن' })).not.toHaveAttribute('aria-current');
+    expect(container.querySelector('#about')).toHaveAccessibleName('من نحن');
+    expect(container.querySelector('#reviews')).toHaveAccessibleName('ماذا يقول عملاؤنا؟');
+  });
+});

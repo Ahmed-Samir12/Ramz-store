@@ -1,16 +1,22 @@
 import { Suspense } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, matchPath, useLocation } from 'react-router';
 import { LogoMark } from './Logo.jsx';
 import { Icon } from './Icon.jsx';
 import { ScrollToTop } from './ScrollToTop.jsx';
 import { lazyNamed } from '../lib/lazyNamed.js';
 import { Loader } from './Loader.jsx';
+import { SiteLinks, SiteMenu } from './SiteMenu.jsx';
 
 // The chat widget is not needed for the first paint: its own chunk, loaded after the page (ADR-047).
 const ChatWidget = lazyNamed(() => import('./ChatWidget.jsx'), 'ChatWidget');
 
+// Pages in the middle of a booking or a payment: the header's "احجز الآن" would only pull the customer away (T8.8).
+const BOOKING_FLOW = ['/s/:slug/book', '/pay/:code', '/pay/:code/return'];
+
 // The frame shared by every page: skip link, header, main area, footer, and the chat assistant (hidden on staff pages).
 export function Layout() {
+  const { pathname } = useLocation();
+  const showBooking = !BOOKING_FLOW.some((pattern) => matchPath(pattern, pathname));
   return (
     <>
       <ScrollToTop />
@@ -21,18 +27,18 @@ export function Layout() {
         <div className="top__inner">
           <NavLink to="/" className="logo">
             <LogoMark />
-            شركة الرمز الرقمية للخدمات العامة والتعقيب
+            <span className="logo__text">شركة الرمز الرقمية للخدمات العامة والتعقيب</span>
           </NavLink>
           <nav className="nav" aria-label="القائمة الرئيسية">
-            <NavLink to="/" end>
-              الرئيسية
-            </NavLink>
-            <NavLink to="/track">تتبع طلبك</NavLink>
+            <SiteLinks />
           </nav>
-          <Link className="btn btn--small" to={{ pathname: '/', hash: '#categories' }}>
-            احجز الآن
-            <Icon name="calendar" size={18} />
-          </Link>
+          {showBooking && (
+            <Link className="btn btn--small top__cta" to={{ pathname: '/', hash: '#categories' }}>
+              احجز الآن
+              <Icon name="calendar" size={18} />
+            </Link>
+          )}
+          <SiteMenu showBooking={showBooking} />
         </div>
       </header>
       <main id="main" tabIndex={-1}>
@@ -49,6 +55,15 @@ export function Layout() {
           <ul className="foot__links">
             <li>
               <Link to="/">الرئيسية</Link>
+            </li>
+            <li>
+              <Link to={{ pathname: '/', hash: '#about' }}>من نحن</Link>
+            </li>
+            <li>
+              <Link to={{ pathname: '/', hash: '#reviews' }}>آراء العملاء</Link>
+            </li>
+            <li>
+              <Link to="/review">شاركنا رأيك</Link>
             </li>
             <li>
               <Link to="/track">تتبع طلبك</Link>

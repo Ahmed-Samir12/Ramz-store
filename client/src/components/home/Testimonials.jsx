@@ -6,7 +6,7 @@ import { Icon } from '../Icon.jsx';
 // `preview`: the items are invented samples for local development; a banner says so.
 export function Testimonials({ items, preview = false }) {
   return (
-    <section className="home-section" aria-labelledby="testimonials-title">
+    <section id="reviews" className="home-section" aria-labelledby="testimonials-title">
       <div className="home-section__head">
         <h2 id="testimonials-title" className="section-title">
           ماذا يقول عملاؤنا؟

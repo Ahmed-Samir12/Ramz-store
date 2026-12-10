@@ -464,3 +464,9 @@
   customer types the name shown. Built: "شاركنا رأيك" form, "آراء العملاء" admin page (publish / hide, audited), the
   homepage shows approved reviews, and the customer-data erase now deletes reviews too (ADR-058). Tried end to end in
   the browser on the preview database.
+- **2026-12-10 (T8.8, public header and homepage look):** You asked for the new sections in the navbar, a nicer phone
+  header with a side menu, no "احجز الآن" on the booking page, a floating hero picture, clearer section separation and
+  a background picture. Done: header links to من نحن and آراء العملاء; below 64 rem a one-row header with a ☰ side
+  menu (tablets too, because the full header wrapped there); the booking button hidden while booking or paying; the
+  hero picture floats (still for reduced motion); dividers and title accents between sections; a CSS-drawn background
+  of soft glows and dots. No photo was added: it needs one the company owns or has a licence for.

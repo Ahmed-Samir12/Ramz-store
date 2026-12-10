@@ -98,3 +98,22 @@ Order: hero, categories, "كيف يعمل الحجز؟", "من نحن", "ماذ�
   server with no approved reviews, invented samples appear under a dashed amber banner ("معاينة التطوير").
 - **Admin** `/admin/reviews`: segmented tabs (waiting / published / hidden), one card per review with stars, the
   words, service, ticket code and date, and the actions نشر / حجب.
+
+## Public header, phone menu and homepage look (T8.8)
+
+- **Header links:** الرئيسية, من نحن (`/#about`), آراء العملاء (`/#reviews`), تتبع طلبك. The section links are plain links, so
+  only الرئيسية is marked current. The footer adds شاركنا رأيك (`/review`).
+- **Phones and tablets (below 64 rem, where the full header would wrap to two rows):** one-row header: a smaller logo (13 px text, 34 px mark) and a ☰ button. The button opens a
+  purple side panel from the right, like the staff sidebar: links, شاركنا رأيك, and احجز الآن at the bottom. Escape,
+  the backdrop, the close button or following a link closes it; focus goes in and back; the page behind does not
+  scroll. It is drawn in `<body>` so it covers the chat button.
+- **احجز الآن is hidden while booking or paying** (`/s/:slug/book`, `/pay/:code`, `/pay/:code/return`), in the header
+  and the phone menu: it would only pull the customer out of the flow. It stays on the service page.
+- **Hero picture** floats 12 px up and down every 6 s; still for people who ask for less motion. Phones show it too,
+  smaller, under the text.
+- **Sections** are separated by a fading line with a small purple diamond, and each section title has a short accent
+  bar under it.
+- **Background (homepage only):** two soft purple and blue glows and a faint dot grid, drawn in CSS. No photo: a
+  photo needs one we own or have a licence for; add it later if the company has one.
+- Jumps to a section keep a 5 rem gap for the sticky header (one value now that the phone header is one row), and
+  wait until the services and reviews have loaded so the target does not move after the scroll.

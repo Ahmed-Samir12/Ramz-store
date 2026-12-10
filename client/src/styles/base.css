@@ -8,17 +8,11 @@
 }
 
 /* Smooth scrolling for every jump to a section. The sticky header would hide the target, so the page keeps
-   a gap above it (taller on phones, where the header wraps to two rows). People who asked their system for
+   a gap above it (the phone header is one row since T8.8, so one value fits all). People who asked their system for
    less motion get instant jumps (tokens.css). */
 html {
   scroll-behavior: smooth;
   scroll-padding-block-start: 5rem;
-}
-
-@media (max-width: 36rem) {
-  html {
-    scroll-padding-block-start: 8rem;
-  }
 }
 
 body {
@@ -160,6 +154,163 @@ a {
   background: var(--lavender);
   color: var(--primary);
   font-weight: 700;
+}
+
+/* Header on phones (T8.8): a smaller logo, and the links move into a side menu opened by the ☰ button. Labels
+   never wrap. Below 64rem (phones and tablets, where the full header would wrap) the wide-screen links and the booking button are hidden; the menu carries both. */
+.nav a {
+  white-space: nowrap;
+}
+
+.site-menu-btn {
+  display: none;
+}
+
+@media (max-width: 63.99rem) {
+  .top__inner {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding-block: var(--space-2);
+  }
+
+  .logo {
+    gap: var(--space-2);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    min-inline-size: 0;
+  }
+
+  .logo .logo__mark {
+    inline-size: 2.125rem;
+    block-size: 2.125rem;
+  }
+
+  /* .top__inner raises specificity above .btn, which comes later in this file */
+  .top__inner .nav,
+  .top__inner .top__cta {
+    display: none;
+  }
+
+  .site-menu-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--navy);
+    cursor: pointer;
+  }
+
+  .site-menu-btn:hover {
+    background: var(--lavender);
+    color: var(--primary);
+  }
+}
+
+.site-menu__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(23 27 85 / 40%);
+  animation: site-menu-fade 200ms ease;
+}
+
+.site-menu {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 41;
+  inline-size: min(18rem, 85vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  color: #fff;
+  background: linear-gradient(180deg, #5a4bd3 0%, var(--primary) 45%, var(--primary-hover) 100%);
+  box-shadow: 0 12px 32px rgb(67 52 176 / 28%);
+  border-start-end-radius: 1.5rem;
+  border-end-end-radius: 1.5rem;
+  animation: site-menu-in 220ms ease;
+}
+
+.site-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.site-menu__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.site-menu__brand .logo__mark {
+  background: #fff;
+  color: var(--primary);
+}
+
+.site-menu__close {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.site-menu__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.site-menu__nav a {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: rgb(255 255 255 / 88%);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.site-menu__nav a:hover,
+.site-menu__nav a[aria-current='page'] {
+  background: #fff;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.site-menu a:focus-visible,
+.site-menu button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.site-menu .site-menu__cta {
+  margin-block-start: auto;
+  justify-content: center;
+  background: #fff;
+  color: var(--primary);
+}
+
+@keyframes site-menu-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes site-menu-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Footer */

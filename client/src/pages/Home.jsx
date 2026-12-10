@@ -11,6 +11,9 @@ import { SAMPLE_TESTIMONIALS } from '../lib/testimonials.sample.js';
 
 // Local design preview only: with no approved reviews, `npm run dev` shows invented samples (marked as such) so the
 // cards can be judged. MODE is 'production' in the build (the sample data is dropped there) and 'test' in Vitest.
+// Homepage sections the header can jump to (a fixed list: the hash is never used as a selector as-is).
+const SECTION_IDS = ['categories', 'about', 'reviews'];
+
 const IS_DEV_SERVER = import.meta.env.MODE === 'development';
 
 // 'من نحن' (T8.8): what the company does, in the owner's words. Facts only: no founding year, licence, award or
@@ -69,13 +72,18 @@ export function Home() {
   const devPreview = IS_DEV_SERVER && Boolean(reviewsQuery.data) && reviews.length === 0;
   const location = useLocation();
 
-  // The header button links to /#categories; the router does not scroll to a hash by itself.
+  // The header links to /#categories, /#about and /#reviews; the router does not scroll to a hash by itself.
+  // Wait until the services and reviews have loaded: they sit above the sections and would push them down after
+  // the scroll.
+  const settled = !query.loading && !reviewsQuery.loading;
   useEffect(() => {
-    if (location.hash === '#categories') document.getElementById('categories')?.scrollIntoView();
-  }, [location.key, location.hash]);
+    if (!settled) return;
+    const id = SECTION_IDS.find((name) => location.hash === `#${name}`);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [location.key, location.hash, settled]);
 
   return (
-    <div className="wrap">
+    <div className="wrap home">
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero__text">
           <h1 id="hero-title">كل خدماتك في مكان واحد</h1>
@@ -97,24 +105,28 @@ export function Home() {
         <HeroArt />
       </section>
 
-      <h2 id="categories" className="section-title">
-        اختر الفئة
-      </h2>
-      <QueryBoundary query={query}>
-        {({ categories }) =>
-          categories.length === 0 ? (
-            <p className="state">لا توجد خدمات متاحة حالياً.</p>
-          ) : (
-            <ul className="grid cats" aria-label="فئات الخدمات">
-              {categories.map((category) => (
-                <CategoryCard key={category.slug} category={category} />
-              ))}
-            </ul>
-          )
-        }
-      </QueryBoundary>
+      <section className="home-block" aria-labelledby="categories">
+        <h2 id="categories" className="section-title">
+          اختر الفئة
+        </h2>
+        <QueryBoundary query={query}>
+          {({ categories }) =>
+            categories.length === 0 ? (
+              <p className="state">لا توجد خدمات متاحة حالياً.</p>
+            ) : (
+              <ul className="grid cats" aria-label="فئات الخدمات">
+                {categories.map((category) => (
+                  <CategoryCard key={category.slug} category={category} />
+                ))}
+              </ul>
+            )
+          }
+        </QueryBoundary>
+      </section>
 
-      <section aria-labelledby="how-title">
+      <div className="home-divider" aria-hidden="true" />
+
+      <section className="home-block" aria-labelledby="how-title">
         <h2 id="how-title" className="section-title">
           كيف يعمل الحجز؟
         </h2>
@@ -131,7 +143,9 @@ export function Home() {
         </ol>
       </section>
 
-      <section className="home-section about" aria-labelledby="about-title">
+      <div className="home-divider" aria-hidden="true" />
+
+      <section id="about" className="home-section about" aria-labelledby="about-title">
         <div className="about__text">
           <h2 id="about-title" className="section-title">
             من نحن
@@ -156,6 +170,8 @@ export function Home() {
           ))}
         </ul>
       </section>
+
+      <div className="home-divider" aria-hidden="true" />
 
       <Testimonials items={devPreview ? SAMPLE_TESTIMONIALS : reviews} preview={devPreview} />
 
