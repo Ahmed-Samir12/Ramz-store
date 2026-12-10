@@ -495,3 +495,8 @@
   a darker colour after the contrast check. Lighthouse on this laptop: accessibility, best practices and SEO 100,
   performance 33-72, judged unreliable here (busy machine, no compression locally); left NOT VERIFIED until a staging
   run. Bundle size noted as F25.
+- **2026-12-11 (T8.7):** Runbook gained "Office procedures" (services, branches, employees, leavers, routine), each
+  step checked against the code; three stale lines fixed. New go-live checklist (owner and check for every line; the
+  staging load test is a required line because the laptop run missed the targets), handover document, and
+  non-functional requirements (only approved targets; availability proposed). The plan's early findings were checked
+  against the code: F1, F2, F3, F8, F10, F12 were already fixed, F11 decided, F4 still open (local set-up only).

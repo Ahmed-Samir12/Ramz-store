@@ -36,7 +36,7 @@ Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the sec
 ## Moyasar webhook
 
 1. Generate a secret (32+ characters): `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` and set `MOYASAR_WEBHOOK_SECRET`.
-2. Moyasar dashboard (test mode for test keys, live mode for live keys; each has its own list): Settings, Webhooks, add `https://YOUR-DOMAIN/webhooks/moyasar` with the same secret. Events: `payment_paid`, `payment_failed` (plus `payment_refunded` once T4.10 exists).
+2. Moyasar dashboard (test mode for test keys, live mode for live keys; each has its own list): Settings, Webhooks, add `https://YOUR-DOMAIN/webhooks/moyasar` with the same secret. Events: `payment_paid` and `payment_failed`. Refunds need no event: the refund worker fetches the payment itself (ADR-034). Any event type is harmless, because the app treats every event as a hint and fetches the payment from Moyasar.
 3. Local development: tunnel to port 3000 (`cloudflared tunnel --url http://localhost:3000`), never to the Vite port 5173.
 4. Check: `curl -i -X POST <url> -H 'Content-Type: application/json' -d '{"id":"evt-test","type":"webhook_verification","secret_token":"<secret>"}'` answers 200; a wrong token answers 401 and logs `webhook_bad_token`.
 5. In production the reverse proxy must forward `/webhooks/` to the app.
@@ -52,7 +52,7 @@ The expiry job cancels unpaid tickets after 30 minutes. A ticket whose customer 
 
 The refund worker runs every minute, only when Moyasar keys are set. It never refunds without fetching the payment first and never retries a refund blindly after a timeout.
 
-- **Normal:** a timed-out ticket goes `TIMED_OUT -> REFUND_PENDING`, the worker refunds, the ticket becomes `REFUNDED` and a `TICKET_REFUNDED` email row is queued (the email worker is T5.4).
+- **Normal:** a timed-out ticket goes `TIMED_OUT -> REFUND_PENDING`, the worker refunds, the ticket becomes `REFUNDED` and a `TICKET_REFUNDED` email row is queued (sent by the email worker, ADR-040).
 - **Normal, rare:** a warning with `event: refund_lease_lost` means a worker stalled for more than 5 minutes between fetching a payment and refunding it, and left the refund to the next attempt (ADR-042). Many of them mean the worker is starved (CPU, database) and should be looked at.
 - **Watch:** error logs with `event: refund_failed` (a refund that needs a person: the ticket is `REFUND_FAILED`, the refund row has a `last_error_code`) and warnings with `event: refund_retry` (a burst of `HTTP_401` means a wrong key and burns attempts for every refund).
 - **Codes that need a person, not a retry:** `GATEWAY_PARTLY_REFUNDED`, `REFUND_EXCEEDS_CHARGE`, `GATEWAY_CURRENCY_NOT_SAR`, `GATEWAY_STATUS_*`, `GATEWAY_PAYMENT_MISMATCH`, `AMOUNT_MISSING`, `NO_GATEWAY_ID`.
@@ -182,6 +182,57 @@ response time and wording are for the lawyer to confirm (docs/privacy-lawyer-not
 - **When policies change** (24-hour rule, refunds, refund email), update the sentences in `chat.answers.js` in the
   same change.
 
+## Office procedures (admin pages, T8.7)
+
+Everything here is done in the admin pages; nothing needs the server. Every change is in the audit log.
+
+**Add a service:**
+
+1. **الخدمات** (`/admin/services`) -> new service: group, Arabic name, description, price model and price, required
+   documents, and the booking form (the fields the customer fills in). The preview shows the form as the customer
+   sees it.
+2. The address (`slug`, the `/s/<slug>` part) **can never change** after saving, because customers and search engines
+   keep links. Use short Latin words, for example `passport-renewal`.
+3. Save, open the service page in a private window and go through the booking up to the payment page (do not pay in
+   production). A service is offered at every active branch: there is no per-branch list.
+4. To stop selling a service, switch it off; do not delete it. Its open tickets continue normally.
+5. If the price or the documents change, update the chat assistant's sentences too (see "Chat assistant").
+
+**Add a branch:**
+
+1. **الفروع** (`/admin/branches`) -> new branch: name, address, working hours. The `slug` never changes.
+2. **Give it employees before customers can choose it.** A paid ticket at a branch with nobody available waits, and
+   `paid_waiting` fires after 15 minutes ([alerts.md](alerts.md)). Add at least two employees (below) first.
+3. To close a branch: move or deactivate its employees and finish or reassign its open tickets, then switch it off.
+   The page refuses before that (`BRANCH_HAS_ACTIVE_EMPLOYEES`, `BRANCH_HAS_OPEN_TICKETS`).
+
+**A new employee:**
+
+1. **الموظفون** (`/admin/employees`) -> add: full name, work email, branch, how many open tickets at once (default 3).
+2. The page shows a **temporary password once**, valid 72 hours. Give it face to face or by phone, never in a group
+   chat. At the first login they choose their own password.
+3. Show them: the availability switch (tickets are assigned only while it is on and the dashboard is open), Start,
+   Complete, then the WhatsApp message and **تم إبلاغ العميل**.
+4. Forgotten password: **إعادة تعيين كلمة المرور** on their page. Their current sessions end and a new temporary
+   password shows once.
+
+**Someone leaves (same day):**
+
+1. Reassign their open tickets (**الطلبات**, reassign, with a reason). **إيقاف الحساب** is refused while they hold
+   tickets (`EMPLOYEE_HAS_OPEN_TICKETS`).
+2. **إيقاف الحساب** on their page. The account is checked on every request, so they are out at once.
+3. If they knew a server secret or had VPS access: rotate those secrets ("Rotating secrets") and remove their SSH key.
+
+**Money returned by hand:** "A refund that keeps failing" below. Never change payment or refund rows in SQL.
+
+**Daily (first weeks, then as needed):** the Telegram alerts; **الاستردادات** (refund queue); **إبلاغ العملاء**
+(customers not told yet); **آراء العملاء** (review queue); failed emails:
+`sudo ./ramz.sh sql "SELECT status, count(*) FROM email_outbox GROUP BY status"`.
+
+**Weekly:** Resend bounces and complaints ("Customer emails"); `sudo ./ramz.sh backups` lists recent copies; disk
+(`df -h /`; the `disk_low` alert also watches it). **Monthly:** the restore drill (first Monday), server updates
+(`apt`), Dependabot pull requests.
+
 ## Troubleshooting
 
 - **`Invalid configuration` on start**: the message names the variables; fix `server/.env`. Secrets must be at least 32 characters and different from each other.
@@ -195,7 +246,7 @@ response time and wording are for the lawyer to confirm (docs/privacy-lawyer-not
 - **Cannot connect to Postgres/Redis on Windows**: use `127.0.0.1` rather than `localhost` in the URLs (already the default in `server/.env.example`).
 - **No cookies in production**: `TRUST_PROXY` must be at least 1 behind a TLS-terminating proxy, otherwise `Secure` cookies are never set.
 - **429 responses during load tests**: the global limit is 600 requests per 15 minutes per IP for anonymous requests, and per employee for a logged-in session (ADR-042).
-- **503 `SERVER_BUSY` on login**: more than 22 logins or password changes at the same moment (2 hashing, 20 waiting). It clears in seconds; the client may retry after `Retry-After`. Logged as `SERVER_BUSY` at warn level. If it happens in normal use, see "Thread pool" below.
+- **503 `SERVER_BUSY` on login**: more than 22 logins or password changes at the same moment (2 hashing, 20 waiting). It clears in seconds; the client may retry after `Retry-After`. Logged as `SERVER_BUSY` at warn level. If it happens in normal use, see "Thread pool" above.
 - **`npm install` fails with `Cannot read properties of null (reading 'edgesOut')`** (older npm): run `npm install --legacy-peer-deps` once to create `package-lock.json`, then use `npm ci` normally.
 
 ## Production: first install on a VPS (T8.6, ADR-048, ADR-049)

@@ -160,7 +160,13 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       maintenance switch, CI image build + boot test + Trivy + SBOM, release workflow with staging and an approval gate.
       **Still open (owner, go-live checklist):** buying and installing the two VPS, DNS, the first certificate, GitHub
       environments and secrets. Nothing was run on a real VPS yet.
-- [ ] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
+- [x] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
+      **Done 2026-12-11:** runbook "Office procedures" (add a service, a branch, an employee, someone leaves, money
+      returned by hand, daily/weekly/monthly routine; each step checked against the code) and three stale lines fixed;
+      responding to alerts stays in [alerts.md](alerts.md); [go-live-checklist.md](go-live-checklist.md) with owner
+      and check per line; [handover.md](handover.md); non-functional requirements in requirements.md (F7, availability
+      only proposed). Findings F1-F4, F8, F10-F12 checked against the code and their status written in the plan.
+      Nothing here ran on a server: every server step is a checklist line.
 - [ ] T8.8 Final look. **Part 1 done 2026-12-10 (ADR-057):** admin and employee dashboards redesigned (floating brand
       sidebar that collapses to icons with tooltips and remembers the choice; one header card with greeting, avatar,
       date, period and last update; KPI cards with icon tones and a change pill only from real comparison data; money

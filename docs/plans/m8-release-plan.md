@@ -43,27 +43,27 @@ The review document itself is not in the repository; the findings below are the 
 
 ### 1.2 Other things found while reading (not in the review)
 
-- **F1 Dependabot watches GitHub Actions only**, not npm (`.github/dependabot.yml`). `security.md` implies otherwise.
+- **F1 Dependabot watches GitHub Actions only**, not npm (`.github/dependabot.yml`). `security.md` implies otherwise. **FIXED:** npm, Docker and Compose are watched too (status checked in the code 2026-12-11, T8.7).
 - **F2 `argon2` uses a caret range** (`^0.45.2`) in `server/package.json`; every other dependency is exact. The lock file
-  pins it, but the rule "exact versions" is broken.
-- **F3 CI does not run `npm run typecheck`** (already noted in the M6 findings; still true in `ci.yml`).
+  pins it, but the rule "exact versions" is broken. **FIXED:** exact `0.45.2` (status checked in the code 2026-12-11, T8.7).
+- **F3 CI does not run `npm run typecheck`** (already noted in the M6 findings; still true in `ci.yml`). **FIXED:** `ci.yml` runs `npm run typecheck -w server` (status checked in the code 2026-12-11, T8.7).
 - **F4 `server/.env.example` has `ramz_dev_password`** while `docker-compose.yml` uses another local password, so a
-  fresh copy of the example cannot reach the local database.
+  fresh copy of the example cannot reach the local database. **Still open** (status checked in the code 2026-12-11, T8.7): local setup only, not a release item; in the handover.
 - **F5 No `client/public/`**: no favicon, app icons, web manifest; `index.html` has no meta description or Open Graph. **FIXED 2026-12-10 (ADR-060)**; og:image/og:url wait for the final domain.
 - **F6 After a deploy an old tab fails to load a lazy chunk** (open item of ADR-047). Real with every deploy. **FIXED 2026-12-10 (ADR-060)**: one guarded reload.
 - **F7 `requirements.md` has no non-functional requirements** (the brief mentions them). I will propose a short NFR
-  list in T8.7 from the targets you approve here (RPO, RTO, availability, latency), not invent them now.
-- **F8 Admin employee routes have no limiter of their own** (open item of ADR-047; T8.1).
+  list in T8.7 from the targets you approve here (RPO, RTO, availability, latency), not invent them now. **FIXED 2026-12-11:** in requirements.md; availability is a proposal for the owner.
+- **F8 Admin employee routes have no limiter of their own** (open item of ADR-047; T8.1). **FIXED:** 30 writes per 15 minutes per admin (status checked in the code 2026-12-11, T8.7).
 - **F9 Webhook limit is 300 per 15 minutes per IP.** Moyasar sends from a few IPs; a refund wave plus payments is far
   below that for 3 branches, but the 429 would make Moyasar retry, not lose events. Kept, documented.
 - **F11 npm 12 blocks argon2's install script** (`allowScripts` lists only Prisma). It works because the package
-  bundles prebuilt binaries; the image build must prove the same on Linux, or allow the script explicitly.
+  bundles prebuilt binaries; the image build must prove the same on Linux, or allow the script explicitly. **Decided:** `allowScripts` sets argon2 to `false` on purpose; the prebuilt binary works in the Linux image (T8.5 image scan and boot test) (status checked in the code 2026-12-11, T8.7).
 - **F12 Prettier on Windows** flags every CRLF checkout. Fix: `.gitattributes` with `* text=auto eol=lf` so a local
-  `npm run check` matches CI.
+  `npm run check` matches CI. **FIXED:** `.gitattributes` with `eol=lf` (T8.6) (status checked in the code 2026-12-11, T8.7).
 - **F13 Client tests are timing-sensitive under load** (one 5 s wait failed in the full run, passes alone). T8.5
   looks at the slow set-up instead of raising timeouts.
 - **F10 `monthly_package_agreements` hold name, phone and email and have no retention rule** (open since ADR-042;
-  product decision, Q15).
+  product decision, Q15). **FIXED:** same 24 months as tickets (Q15, T8.4) (status checked in the code 2026-12-11, T8.7).
 - Good news, verified: no DDL at run time (only `pg_advisory_xact_lock`), so a DML-only database role works; every job
   is already safe with two instances (conditional updates, `SKIP LOCKED`, advisory locks); shutdown drains jobs.
 - **F14 (found in T8.1, fixed) Admin routes were protected by mount order.** The employees router is mounted first at
