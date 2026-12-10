@@ -500,3 +500,8 @@
   staging load test is a required line because the laptop run missed the targets), handover document, and
   non-functional requirements (only approved targets; availability proposed). The plan's early findings were checked
   against the code: F1, F2, F3, F8, F10, F12 were already fixed, F11 decided, F4 still open (local set-up only).
+- **2026-12-11 (PR #50, first CI run of the branch):** `check` passed; `image` failed at the boot test's last step
+  because no job had run yet. Jobs first run 60 s after the app starts, and on GitHub's faster machine only 43 s had
+  passed since the rollback step restarted the app. Test-only race, not an app bug: the boot test now waits up to
+  90 s for the first heartbeat. Everything before it passed (blue/green, rollback, maintenance, backup, restore drill,
+  alert rules).

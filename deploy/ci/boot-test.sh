@@ -245,6 +245,16 @@ grep -q 'disk_low firing=[a-z]* severity=[a-z]* value=[0-9]*%' "$WORK/alerts.txt
 grep -q 'certificate firing=true severity=critical value=1 days' "$WORK/alerts.txt" ||
   fail "the 2-day test certificate was not seen as expiring"
 grep -q 'refund_failed firing=false' "$WORK/alerts.txt" || fail "database counters not read"
+# Jobs run for the first time one interval (60 s) after the app starts (jobs/runner.js), and the blue/green and
+# rollback steps above restart the app. On a fast CI machine fewer than 60 s may have passed (first CI run, PR #50),
+# so wait for the first heartbeat instead of assuming the timing.
+for _ in $(seq 1 45); do
+  # A marker, not the bare number: `ramz.sh sql` prints a table with a "(1 row)" footer.
+  beats=$( (cd "$WORK" && ./ramz.sh sql "SELECT 'beats=' || count(*) FROM job_runs") 2>/dev/null |
+    grep -o 'beats=[0-9]*' | cut -d= -f2 || true)
+  [[ "${beats:-0}" -gt 0 ]] && break
+  sleep 2
+done
 (cd "$WORK" && ./ramz.sh alerts) | tee "$WORK/ramz-alerts.txt"
 grep -q 'unpaid-ticket-expiry' "$WORK/ramz-alerts.txt" || fail "ramz.sh alerts shows no job heartbeats"
 if (cd "$WORK" && ./ramz.sh sql "DELETE FROM job_runs") >/dev/null 2>&1; then
