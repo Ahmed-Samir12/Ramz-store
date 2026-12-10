@@ -45,6 +45,8 @@ enum RefundStatus {
   PENDING
   SUCCEEDED
   FAILED
+  // ADR-059: closed by an admin, the money was returned outside the system (closed_* say who, when, why).
+  MANUAL
 }
 
 enum EmailKind {
@@ -169,6 +171,7 @@ model Employee {
   tickets              Ticket[]         @relation("AssignedTickets")
   notifiedTickets      Ticket[]         @relation("NotifiedBy")
   reviewDecisions      Review[]         @relation("ReviewDecisions")
+  refundClosures       Refund[]         @relation("RefundClosures")
 
   @@index([branchId, active])
   @@map("employees")
@@ -272,6 +275,11 @@ model Refund {
   nextAttemptAt   DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
   lastErrorCode   String?      @map("last_error_code")
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  closedAt   DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedById Int?      @map("closed_by_id")
+  closedBy   Employee? @relation("RefundClosures", fields: [closedById], references: [id], onDelete: Restrict)
+  closeNote  String?   @map("close_note")
 
   @@index([status, nextAttemptAt])
   @@map("refunds")

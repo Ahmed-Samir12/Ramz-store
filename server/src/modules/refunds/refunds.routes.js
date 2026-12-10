@@ -4,7 +4,7 @@ import { createLimiter } from '../../shared/middleware/rate-limit.js';
 import { validate } from '../../shared/middleware/validate.js';
 import { requireAdmin, requirePasswordChanged, requireStaff } from '../auth/auth.middleware.js';
 import * as controller from './refunds.controller.js';
-import { refundIdParams, ticketIdParams } from './refunds.schemas.js';
+import { closeRefundBody, refundIdParams, ticketIdParams } from './refunds.schemas.js';
 
 // Counted per logged-in admin, not per IP. The guards run first, so req.staff exists.
 const byStaff = (req) => `staff:${req.staff.id}`;
@@ -27,6 +27,13 @@ export function refundsAdminRouter(useRedis = !config.isTest) {
     act,
     validate({ params: refundIdParams }),
     controller.retry,
+  );
+  // ADR-059: the money went back outside the system; the worker will never be asked again.
+  router.post(
+    '/refunds/:refundId/close',
+    act,
+    validate({ params: refundIdParams, body: closeRefundBody }),
+    controller.close,
   );
   router.post(
     '/tickets/:ticketId/queue-refund',

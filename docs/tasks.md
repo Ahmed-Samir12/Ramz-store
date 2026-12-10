@@ -161,3 +161,4 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       every token pair.
       **Reviews (ADR-058), 2026-12-10:** customer review form (verified by ticket code + phone, completed tickets only),
       admin approval page, approved reviews on the homepage, dev-only sample cards; erase covers reviews.
+      **Refund close by hand (ADR-059, F24), 2026-12-10:** admin action for a failed refund that can never succeed.

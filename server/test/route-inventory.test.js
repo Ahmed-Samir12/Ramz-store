@@ -90,6 +90,7 @@ const INVENTORY = {
   'GET /api/v1/admin/availability': 'admin',
   'GET /api/v1/admin/refunds': 'admin',
   'POST /api/v1/admin/refunds/:refundId/retry': 'admin',
+  'POST /api/v1/admin/refunds/:refundId/close': 'admin',
   'POST /api/v1/admin/tickets/:ticketId/queue-refund': 'admin',
   'GET /api/v1/admin/tickets': 'admin',
   'GET /api/v1/admin/tickets/:ticketId/contact': 'admin',

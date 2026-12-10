@@ -141,3 +141,12 @@ test (recommended), PDPL items (T8.4).
   (published with consent under a chosen name).
 - Invented sample reviews exist only for `npm run dev` and are absent from the production build (grep of
   `client/dist`).
+
+## Refund closed by hand (2026-12-10, ADR-059)
+
+- New admin write `POST /api/v1/admin/refunds/:refundId/close`: behind the admin gate, CSRF, the refund actions'
+  per-admin rate limit, strict body (a 10-500 character note, no control characters). In the route inventory.
+- Only FAILED refunds; conditional update under the worker's lock order, so it cannot race a retry or the worker.
+- Never calls Moyasar, never sends an email. Recorded three times: the refund row (who, when, note), the ticket event
+  (`byHand: true`) and the audit log. A database CHECK refuses a MANUAL row without who, when and note.
+- Risk accepted: the system cannot verify that money really went back; it records whose statement it is.

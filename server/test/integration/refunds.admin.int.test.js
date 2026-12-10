@@ -2,6 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/database/prisma.js';
 import { runRefundWorker } from '../../src/modules/refunds/refunds.service.js';
+import { moneyTotals } from '../../src/modules/statistics/statistics.repository.js';
 import {
   auditRows,
   createCatalog,
@@ -59,7 +60,12 @@ async function login(over = {}) {
   expect(session.res.status).toBe(200);
   const call = (method, path) =>
     session.agent[method](`/api/v1${path}`).set('X-CSRF-Token', session.csrfToken);
-  return { staff, session, get: (p) => call('get', p), post: (p) => call('post', p).send({}) };
+  return {
+    staff,
+    session,
+    get: (p) => call('get', p),
+    post: (p, body = {}) => call('post', p).send(body),
+  };
 }
 
 // A ticket in the state the worker leaves behind after giving up, with its FAILED refund.
@@ -107,6 +113,7 @@ integrationDescribe('admin refund queue (T4.10 part 2) on a real database', () =
       const routes = [
         ['get', '/admin/refunds'],
         ['post', `/admin/refunds/${c.refund.id}/retry`],
+        ['post', `/admin/refunds/${c.refund.id}/close`],
         ['post', `/admin/tickets/${c.ticket.id}/queue-refund`],
       ];
 
@@ -380,6 +387,151 @@ integrationDescribe('admin refund queue (T4.10 part 2) on a real database', () =
     it('answers 404 for a ticket that does not exist', async () => {
       const admin = await login({ role: 'ADMIN' });
       expect((await admin.post('/admin/tickets/424242/queue-refund')).status).toBe(404);
+    });
+  });
+
+  describe('close a failed refund by hand (ADR-059)', () => {
+    const NOTE = 'أعيد المبلغ بتحويل بنكي للعميل بتاريخ اليوم.';
+
+    it('REFUND_FAILED ticket -> REFUNDED, refund MANUAL with who/when/why, event, audit, Moyasar never called', async () => {
+      const c = await failedCase({ code: 'GATEWAY_PAYMENT_MISMATCH' });
+      const admin = await login({ role: 'ADMIN' });
+
+      const res = await admin.post(`/admin/refunds/${c.refund.id}/close`, { note: `  ${NOTE}  ` });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ refundId: c.refund.id, ticketId: c.ticket.id });
+      expect((await ticketRow(c.ticket.id)).status).toBe('REFUNDED');
+      const refund = await refundRow(c.refund.id);
+      expect(refund).toMatchObject({
+        status: 'MANUAL',
+        closedById: admin.staff.id,
+        closeNote: NOTE,
+      });
+      expect(refund.closedAt).toBeInstanceOf(Date);
+
+      const events = await eventsOf(c.ticket.id);
+      expect(events.map((e) => e.type)).toEqual(['refunded']);
+      expect(events[0]).toMatchObject({ actorType: 'ADMIN', actorId: admin.staff.id });
+      expect(events[0].data).toEqual({
+        refundId: c.refund.id,
+        paymentId: c.payment.id,
+        amountHalalas: 500,
+        byHand: true,
+      });
+      expect(await auditRows('refund.close_by_hand')).toEqual([
+        expect.objectContaining({
+          actorId: admin.staff.id,
+          targetType: 'refund',
+          targetId: String(c.refund.id),
+        }),
+      ]);
+      expect(gw.getPayment).not.toHaveBeenCalled();
+      expect(gw.refundPayment).not.toHaveBeenCalled();
+
+      // it leaves the queue, and the worker never picks it up again
+      const queue = await admin.get('/admin/refunds');
+      expect(queue.body.failedRefunds).toEqual([]);
+      await runRefundWorker();
+      expect(gw.getPayment).not.toHaveBeenCalled();
+      expect((await refundRow(c.refund.id)).status).toBe('MANUAL');
+    });
+
+    it('statistics count the closed refund as money returned', async () => {
+      const c = await failedCase();
+      await prisma.payment.update({
+        where: { id: c.payment.id },
+        data: { paidAt: new Date(Date.now() - 60_000) },
+      });
+      const admin = await login({ role: 'ADMIN' });
+      const range = {
+        from: new Date(Date.now() - 3_600_000),
+        to: new Date(Date.now() + 3_600_000),
+      };
+      const before = await moneyTotals(range);
+
+      expect((await admin.post(`/admin/refunds/${c.refund.id}/close`, { note: NOTE })).status).toBe(
+        200,
+      );
+
+      const after = await moneyTotals(range);
+      expect(after.refundedHalalas - before.refundedHalalas).toBe(500);
+      expect(after.collectedHalalas).toBe(before.collectedHalalas);
+    });
+
+    it('a ticket in another state (duplicate charge) stays put and gets an event', async () => {
+      const c = await failedCase({ ticketStatus: 'COMPLETED' });
+      const admin = await login({ role: 'ADMIN' });
+
+      expect((await admin.post(`/admin/refunds/${c.refund.id}/close`, { note: NOTE })).status).toBe(
+        200,
+      );
+
+      expect((await ticketRow(c.ticket.id)).status).toBe('COMPLETED');
+      expect((await refundRow(c.refund.id)).status).toBe('MANUAL');
+      expect(await eventTypes(c.ticket.id)).toEqual(['refund_closed_by_hand']);
+    });
+
+    it('needs a note of 10 to 500 characters and nothing else', async () => {
+      const c = await failedCase();
+      const admin = await login({ role: 'ADMIN' });
+      for (const body of [
+        {},
+        { note: '' },
+        { note: 'قصيرة' },
+        { note: 'x'.repeat(501) },
+        { note: NOTE, extra: 1 },
+        { note: 'سطر\u0000آخر طويل بما يكفي' },
+      ]) {
+        const res = await admin.post(`/admin/refunds/${c.refund.id}/close`, body);
+        expect(res.status, JSON.stringify(body)).toBe(400);
+      }
+      expect((await refundRow(c.refund.id)).status).toBe('FAILED');
+      expect((await ticketRow(c.ticket.id)).status).toBe('REFUND_FAILED');
+    });
+
+    it('refuses a refund that is not FAILED, twice in a row, or unknown, and changes nothing', async () => {
+      const ticket = await createTicket(ctx, { status: 'REFUND_PENDING' });
+      const payment = await createPayment(ticket.id);
+      const pending = await prisma.refund.create({
+        data: { paymentId: payment.id, amountHalalas: 500 },
+      });
+      const c = await failedCase();
+      const admin = await login({ role: 'ADMIN' });
+
+      const res = await admin.post(`/admin/refunds/${pending.id}/close`, { note: NOTE });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('REFUND_NOT_FAILED');
+      expect((await refundRow(pending.id)).status).toBe('PENDING');
+
+      expect((await admin.post(`/admin/refunds/${c.refund.id}/close`, { note: NOTE })).status).toBe(
+        200,
+      );
+      const again = await admin.post(`/admin/refunds/${c.refund.id}/close`, { note: NOTE });
+      expect(again.status).toBe(409);
+      expect(await eventTypes(c.ticket.id)).toEqual(['refunded']);
+      expect(await auditRows('refund.close_by_hand')).toHaveLength(1);
+
+      expect((await admin.post('/admin/refunds/424242/close', { note: NOTE })).status).toBe(404);
+    });
+
+    it('a retry and a close of the same refund at once: exactly one wins', async () => {
+      const c = await failedCase();
+      const admin = await login({ role: 'ADMIN' });
+      const [a, b] = await Promise.all([
+        admin.post(`/admin/refunds/${c.refund.id}/retry`),
+        admin.post(`/admin/refunds/${c.refund.id}/close`, { note: NOTE }),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      const refund = await refundRow(c.refund.id);
+      expect(refund.status).toBe(a.status === 200 ? 'PENDING' : 'MANUAL');
+    });
+
+    it('the database refuses a MANUAL row without who, when and why', async () => {
+      const c = await failedCase();
+      await expect(
+        prisma.$executeRaw`UPDATE refunds SET status = 'MANUAL' WHERE id = ${c.refund.id}`,
+      ).rejects.toThrow(/refunds_manual_close_recorded/);
     });
   });
 });

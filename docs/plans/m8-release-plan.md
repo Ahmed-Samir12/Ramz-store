@@ -111,6 +111,20 @@ The review document itself is not in the repository; the findings below are the 
 | 15  | Other         | Final look: icons, meta, privacy/maintenance/500 pages, Lighthouse, keyboard pass                                            | T8.8      |
 | 16  | Other         | Runbook "Production notes" empty; no handover                                                                                | T8.7      |
 
+- **F24 (found 2026-12-10, FIXED same day by ADR-059: you chose an admin action) A failed refund that can never
+  succeed had no way out.**
+  The admin page said "هناك مشكلة في الاسترجاعات". Cause, checked in the data: NOT a Moyasar fault and not a code bug.
+  (a) Dev database `ramz`: refunds 1 and 2 (tickets RZ-7YZ3NVB5, RZ-JZGHYNGT) are sandbox payments from 1-2 Dec,
+  made before ADR-030 (3 Dec) moved the link to our id at the end of the Moyasar description. The worker fetched
+  them, found no id of ours, and stopped (`GATEWAY_PAYMENT_MISMATCH`): the safety rule of ADR-034 doing its job.
+  (b) Preview database `ramz_design`: refund 121 is a fake ticket from the design-preview script with an invented
+  Moyasar id; its 24 h deadline passed, the timeout job queued a refund, Moyasar's sandbox answered "no such
+  payment" (`GATEWAY_PAYMENT_NOT_FOUND`). Production cannot have either kind of row. The gap: "retry" only repeats
+  the same check, and there is no audited admin action "refunded by hand outside the system / close without
+  refund". If a real refund ever lands here (money returned by bank transfer, a payment removed at Moyasar), it
+  stays REFUND_FAILED and the critical alert fires every check. Decide before go-live: add that action (with a
+  required note, admin only, audited) or handle such cases in the database by runbook.
+
 ## 2. Infrastructure design (DECIDE: Q1 to Q4)
 
 ### 2.1 Where it runs

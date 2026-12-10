@@ -16,3 +16,10 @@ export async function retry(req, res) {
 export async function queueRefund(req, res) {
   res.json(await service.queueRefund(req.staff.id, req.validated.params.ticketId));
 }
+
+// POST /api/v1/admin/refunds/:refundId/close  (ADR-059)
+export async function close(req, res) {
+  res.json(
+    await service.closeRefund(req.staff.id, req.validated.params.refundId, req.validated.body.note),
+  );
+}

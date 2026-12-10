@@ -34,7 +34,8 @@ const bucketOf = (at, granularity) => sql`
     ELSE date_trunc('month', (${at}) AT TIME ZONE ${TZ})
   END`;
 
-// Refunds that really paid money back IN A PERIOD, with WHEN. The refunds table has no success timestamp, so the time
+// Refunds that really paid money back IN A PERIOD, with WHEN. Includes refunds an admin closed by hand (MANUAL,
+// ADR-059): the admin states the money went back outside the system; dated by their 'refunded' event. The refunds table has no success timestamp, so the time
 // is the first `refunded` / `refund_succeeded` ticket event the worker writes in the same transaction as
 // status = SUCCEEDED (refunds.service.js succeed()), matched by data.refundId. A refund without that event (none are
 // expected) falls back to refunds.created_at. Only refunds of a payment with status PAID count: a duplicate charge is
@@ -57,7 +58,7 @@ const succeededRefundsIn = (from, to) => sql`
   FROM ticket_events e
   JOIN payments p ON p.ticket_id = e.ticket_id AND p.status = 'PAID'::"PaymentStatus"
   JOIN refunds r ON r.payment_id = p.id AND r.id::text = e.data ->> 'refundId'
-                AND r.status = 'SUCCEEDED'::"RefundStatus"
+                AND r.status IN ('SUCCEEDED'::"RefundStatus", 'MANUAL'::"RefundStatus")
   WHERE e.type IN ('refunded', 'refund_succeeded')
     AND e.created_at >= ${from} AND e.created_at < ${to}
     AND NOT EXISTS (
@@ -70,7 +71,7 @@ const succeededRefundsIn = (from, to) => sql`
   SELECT r.id, p.ticket_id, coalesce(r.amount_halalas, p.amount_halalas), r.created_at
   FROM refunds r
   JOIN payments p ON p.id = r.payment_id AND p.status = 'PAID'::"PaymentStatus"
-  WHERE r.status = 'SUCCEEDED'::"RefundStatus"
+  WHERE r.status IN ('SUCCEEDED'::"RefundStatus", 'MANUAL'::"RefundStatus")
     AND r.created_at >= ${from} AND r.created_at < ${to}
     AND NOT EXISTS (
       SELECT 1 FROM ticket_events e
@@ -160,8 +161,8 @@ export async function ticketKpis({ from, to }, db = prisma) {
 }
 
 // Money of one period. Collected = PAID payments by payments.paid_at (the money really taken, never ticket prices;
-// one PAID payment per ticket at most, by a unique index, so nothing is counted twice). Refunded = SUCCEEDED refunds
-// by the time they succeeded. PENDING and FAILED refunds are NOT refunded money.
+// one PAID payment per ticket at most, by a unique index, so nothing is counted twice). Refunded = SUCCEEDED and MANUAL
+// (ADR-059) refunds by the time they succeeded or were closed. PENDING and FAILED refunds are NOT refunded money.
 /**
  * @param {Range} range
  * @param {Db} [db]

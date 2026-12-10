@@ -382,3 +382,18 @@ and more) and sends a message. What each alert means and what to do: [alerts.md]
   service. Never edit the words; if the customer wants a change, they can ask for erase and post again.
 - No alert for new reviews yet: look at the queue once a day in the first weeks.
 - A customer asks to remove their review: `ramz.sh customer-data erase` deletes it with the rest of their data.
+
+## A refund that keeps failing (ADR-059)
+
+The admin page shows "هناك مشكلة في الاسترجاعات" and the `refund_failed` alert fires. Open **الاستردادات**.
+
+1. Read the reason. Network or Moyasar errors (`HTTP_5xx`, "تعذّر الاتصال بالبوابة"): wait for Moyasar, then **إعادة
+   المحاولة**. Retrying is always safe: the worker asks Moyasar first and never pays twice.
+2. Reasons marked "راجع الدفعة في لوحة موسيار" (not ours, not found, partly refunded, amount too high): open the
+   payment in the Moyasar dashboard first.
+3. If the customer must still get the money and Moyasar can do it: refund it in the Moyasar dashboard, then **إعادة
+   المحاولة** (the worker sees it and records it).
+4. If the money went back outside the system (bank transfer), or it was a test payment that took no money: **إغلاق
+   يدوي**, write how and when the money went back (a transfer reference), confirm. The ticket becomes "مسترد", the
+   amount counts as refunded, nothing is sent to Moyasar or the customer, and it cannot be undone. Tell the customer
+   yourself.

@@ -470,3 +470,9 @@
   menu (tablets too, because the full header wrapped there); the booking button hidden while booking or paying; the
   hero picture floats (still for reduced motion); dividers and title accents between sections; a CSS-drawn background
   of soft glows and dots. No photo was added: it needs one the company owns or has a licence for.
+- **2026-12-10 (refund problem on the admin page):** You saw "هناك مشكلة في الاسترجاعات" and asked whether it came from our
+  code or Moyasar. Neither: two old sandbox payments made before the 3 Dec payment change (ADR-030) and one fake
+  preview ticket, each stopped on purpose by the "never refund what is not provably ours" rule. The real gap was that
+  such a refund could never be closed. You chose an admin action: "إغلاق يدوي" on the refunds page, with a required
+  note, audited, ticket marked refunded, counted in statistics, Moyasar and the customer not contacted (ADR-059).
+  The preview refund was closed through the page; the two in your dev database are left for you.
