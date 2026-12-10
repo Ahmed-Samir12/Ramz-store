@@ -428,3 +428,151 @@
     padding: var(--space-6) var(--space-7);
   }
 }
+
+/* dev preview banner over the invented sample reviews (never in the production build) */
+.testimonials-preview {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3) 0.375rem;
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ---- review form (ADR-058) ---------------------------------------------------------------------------------------- */
+
+.home-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.home-section__head .section-title {
+  margin: 0;
+}
+
+.review-form {
+  max-inline-size: 42rem;
+}
+
+.review-form__row {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .review-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.review-form__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.rating-input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating-input legend {
+  margin-block-end: var(--space-2);
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.rating-input__stars {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.rating-input__star {
+  position: relative;
+  cursor: pointer;
+  color: var(--line-strong);
+  font-size: 2rem;
+  line-height: 1;
+  transition: color var(--ease);
+}
+
+.rating-input__star input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* the chosen star and every star before it (lower values come first in the DOM, so they sit to the right in RTL) */
+.rating-input__star:has(input:checked),
+.rating-input__star:has(~ .rating-input__star input:checked) {
+  color: var(--warning);
+}
+
+/* hover preview: the hovered star and the ones before it */
+.rating-input__stars:hover .rating-input__star {
+  color: var(--line-strong);
+}
+
+.rating-input__stars .rating-input__star:hover,
+.rating-input__stars .rating-input__star:has(~ .rating-input__star:hover) {
+  color: var(--warning);
+}
+
+.rating-input__star:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.rating-input__label {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.review-done {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-inline-size: 32rem;
+  margin: var(--space-7) auto;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.review-done h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--navy);
+}
+
+.review-done p {
+  margin: 0;
+}
+
+.review-done__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.track-review {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--lavender);
+}

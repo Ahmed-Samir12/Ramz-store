@@ -371,3 +371,14 @@ and more) and sends a message. What each alert means and what to do: [alerts.md]
 5. **Test it:** `sudo ./ramz.sh maintenance on` does not trigger anything (on purpose); instead stop the app for 6
    minutes in a quiet hour (`sudo ./ramz.sh stop`, wait, `sudo ./ramz.sh start`) and confirm the outside monitor
    alerted. Write the date in the drill log of "Backups and restore".
+
+## Customer reviews (T8.8, ADR-058)
+
+- Customers post from **شاركنا رأيك** (`/review`, also linked from the homepage and from a completed ticket on the
+  tracking page). Nothing is public until an admin approves it.
+- Review queue: admin menu **آراء العملاء** (`/admin/reviews`). Tabs: waiting, published, hidden. **نشر** publishes,
+  **حجب** hides; both can be reversed later and both are in the audit log.
+- Hide a review that contains a phone number, an email, another person's name, insults, or anything not about our
+  service. Never edit the words; if the customer wants a change, they can ask for erase and post again.
+- No alert for new reviews yet: look at the queue once a day in the first weeks.
+- A customer asks to remove their review: `ramz.sh customer-data erase` deletes it with the rest of their data.

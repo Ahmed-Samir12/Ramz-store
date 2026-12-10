@@ -28,6 +28,7 @@ import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { trackingRouter } from './modules/tracking/tracking.routes.js';
+import { reviewsAdminRouter, reviewsRouter } from './modules/reviews/reviews.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
 import {
@@ -120,6 +121,7 @@ export function createApp({
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
   app.use('/api/v1', trackingRouter(useRedis));
+  app.use('/api/v1', reviewsRouter(useRedis)); // customer reviews (ADR-058)
   app.use('/api/v1', chatRouter(useRedis)); // rule-based assistant, read-only (ADR-043)
   app.use('/api/v1', paymentsRouter(useRedis));
 
@@ -130,6 +132,7 @@ export function createApp({
   app.use('/api/v1/admin', refundsAdminRouter(useRedis));
   app.use('/api/v1/admin', ticketsAdminRouter(useRedis));
   app.use('/api/v1/admin', adminStatisticsRouter(useRedis)); // M7, read only (ADR-045)
+  app.use('/api/v1/admin', reviewsAdminRouter(useRedis)); // approve or hide customer reviews (ADR-058)
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

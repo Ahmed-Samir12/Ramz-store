@@ -126,3 +126,18 @@ test (recommended), PDPL items (T8.4).
 - Erase locks the customer's rows and decides on the locked rows (no payment can land in between); it refuses open
   tickets, moving money and running agreements.
 - Erased data stays in encrypted backups up to 93 days; the runbook says to repeat erases after a restore.
+
+## T8.8 customer reviews (2026-12-10, ADR-058)
+
+- New public write `POST /api/v1/reviews`: CSRF, strict body, honeypot, 10 per IP per hour, and ownership proven by
+  ticket code + phone with the SAME per-code throttle as `/track` (guesses on both pages share one counter). Same 404
+  for a wrong phone and an unknown code. Only COMPLETED tickets; one review per ticket (unique index).
+- New public read `GET /api/v1/reviews`: approved reviews only; fields listed by hand (name the customer typed, rating,
+  text, service name, date). Integration test checks no phone, customer name or ticket code is in the answer.
+- Admin approve/hide: behind the admin gate, per-admin rate limit, conditional update, audit rows `review.approved`
+  and `review.hidden`. In `test/route-inventory.test.js`.
+- Stored XSS: reviews are rendered by React as text (no `dangerouslySetInnerHTML`); links are refused at input.
+- Privacy: export includes the review, erase deletes it. Approved reviews survive the automatic ticket anonymisation
+  (published with consent under a chosen name).
+- Invented sample reviews exist only for `npm run dev` and are absent from the production build (grep of
+  `client/dist`).

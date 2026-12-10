@@ -75,6 +75,9 @@ const ticketSelect = {
   paidAt: true,
   completedAt: true,
   branch: { select: { nameAr: true } },
+  review: {
+    select: { displayName: true, rating: true, body: true, status: true, createdAt: true },
+  },
   payments: {
     select: {
       amountHalalas: true,
@@ -162,6 +165,15 @@ export async function exportCustomerData({ code, phone, staffEmail }, db = prism
           : null,
       })),
       emails: t.emailOutbox.map((e) => ({ kind: e.kind, status: e.status, sentAt: e.sentAt })),
+      review: t.review
+        ? {
+            name: t.review.displayName,
+            rating: t.review.rating,
+            text: t.review.body,
+            status: t.review.status,
+            createdAt: t.review.createdAt,
+          }
+        : null,
     })),
     monthlyAgreements: agreements.map((a) => ({
       code: a.publicCode,
@@ -217,6 +229,8 @@ export async function eraseCustomerData({ code, phone, staffEmail, confirm = fal
     const ids = locked.tickets.map((t) => t.id);
     if (ids.length) {
       await anonymizeOnRequest(tx, { ids, actorId });
+      // The review (ADR-058): its name and words are the customer's own data, so it is deleted, published or not.
+      await tx.review.deleteMany({ where: { ticketId: { in: ids } } });
       // The emails' address and content (name, ticket code). An email not sent yet will never be: it has no address.
       await tx.$executeRaw`
         UPDATE email_outbox

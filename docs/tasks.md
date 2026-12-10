@@ -159,3 +159,5 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       (`ramz_design`, not committed). **Still open (part 2):** favicon and app icons, meta and Open Graph, 500 and
       maintenance pages, print styles, stale-chunk recovery (F6), Lighthouse, full keyboard pass, contrast check of
       every token pair.
+      **Reviews (ADR-058), 2026-12-10:** customer review form (verified by ticket code + phone, completed tickets only),
+      admin approval page, approved reviews on the homepage, dev-only sample cards; erase covers reviews.

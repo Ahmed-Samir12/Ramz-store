@@ -43,6 +43,7 @@ const NotificationsPage = lazyNamed(
   'NotificationsPage',
 );
 const RefundsPage = lazyNamed(() => import('./pages/admin/RefundsPage.jsx'), 'RefundsPage');
+const ReviewsPage = lazyNamed(() => import('./pages/admin/ReviewsPage.jsx'), 'ReviewsPage');
 const ServiceEditor = lazyNamed(() => import('./pages/admin/ServiceEditor.jsx'), 'ServiceEditor');
 const ServicesPage = lazyNamed(() => import('./pages/admin/ServicesPage.jsx'), 'ServicesPage');
 const EmployeesPage = lazyNamed(
@@ -71,6 +72,7 @@ const StaffTicketsPage = lazyNamed(
   'StaffTicketsPage',
 );
 const Track = lazyNamed(() => import('./pages/Track.jsx'), 'Track');
+const ReviewPage = lazyNamed(() => import('./pages/ReviewPage.jsx'), 'ReviewPage');
 const RoleLayout = lazyNamed(() => import('./auth/RoleLayout.jsx'), 'RoleLayout');
 
 // The pages of the site. Add each new page here.
@@ -114,6 +116,7 @@ export function App() {
                 <Route path="refunds" element={<RefundsPage />} />
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="reviews" element={<ReviewsPage />} />
               </Route>
             </Route>
 
@@ -132,6 +135,7 @@ export function App() {
             <Route path="s/:slug" element={<Service />} />
             <Route path="s/:slug/book" element={<Booking />} />
             <Route path="track" element={<Track />} />
+            <Route path="review" element={<ReviewPage />} />
             <Route path="pay/:code" element={<Pay />} />
             <Route path="pay/:code/return" element={<PayReturn />} />
             <Route path="*" element={<NotFound />} />

@@ -58,6 +58,8 @@ const INVENTORY = {
   'POST /api/v1/bookings': 'public',
   'POST /api/v1/track': 'public', // needs the code AND the phone number; throttled (ADR-028)
   'POST /api/v1/chat': 'public',
+  'GET /api/v1/reviews': 'public', // approved reviews only, no customer data (ADR-058)
+  'POST /api/v1/reviews': 'public', // needs the code AND the phone of a completed ticket; throttled with /track
   'POST /api/v1/payments/start': 'booked',
   'POST /api/v1/payments/intent': 'booked',
   'POST /api/v1/payments/gateway-id': 'booked',
@@ -98,6 +100,9 @@ const INVENTORY = {
   'GET /api/v1/admin/statistics/trends': 'admin',
   'GET /api/v1/admin/statistics/breakdowns': 'admin',
   'GET /api/v1/admin/statistics/employees': 'admin',
+  'GET /api/v1/admin/reviews': 'admin',
+  'POST /api/v1/admin/reviews/:reviewId/approve': 'admin',
+  'POST /api/v1/admin/reviews/:reviewId/hide': 'admin',
 };
 
 // Every METHOD + full path the app registers. Express 5 keeps each mounted router's path in `rawPath`.

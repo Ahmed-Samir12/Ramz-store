@@ -458,3 +458,9 @@
   there are no real reviews yet, so it says so instead of inventing any (ADR-057). Found on the way: the mobile menu
   never moved keyboard focus into itself (an M7 bug), fixed. Judged on a local copy with 3,000 fake tickets; your
   database was not touched.
+- **2026-12-10 (T8.8, reviews):** You asked for made-up reviews shown to customers as real; I declined that part
+  (it misleads customers) and you chose a dev-only preview with sample cards plus a real review form. You decided: only
+  customers with a completed ticket (code + phone, like tracking), an admin approves before anything is public, and the
+  customer types the name shown. Built: "شاركنا رأيك" form, "آراء العملاء" admin page (publish / hide, audited), the
+  homepage shows approved reviews, and the customer-data erase now deletes reviews too (ADR-058). Tried end to end in
+  the browser on the preview database.

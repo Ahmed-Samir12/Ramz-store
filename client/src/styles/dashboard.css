@@ -1303,3 +1303,60 @@
 .dash-main .presence-card .alert {
   flex-basis: 100%;
 }
+
+/* ---- customer reviews queue (ADR-058) ------------------------------------------------------------------------------ */
+
+.review-queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-item {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.review-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--navy);
+}
+
+.review-item__stars {
+  color: var(--warning);
+  letter-spacing: 0.1em;
+}
+
+.review-item__stars-off {
+  color: var(--line-strong);
+}
+
+.review-item__text {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.review-item__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.review-item__actions {
+  display: flex;
+  gap: var(--space-2);
+}

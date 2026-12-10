@@ -7,7 +7,11 @@ import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { categoryStyle } from '../lib/categoryStyle.js';
-import { TESTIMONIALS } from '../lib/testimonials.js';
+import { SAMPLE_TESTIMONIALS } from '../lib/testimonials.sample.js';
+
+// Local design preview only: with no approved reviews, `npm run dev` shows invented samples (marked as such) so the
+// cards can be judged. MODE is 'production' in the build (the sample data is dropped there) and 'test' in Vitest.
+const IS_DEV_SERVER = import.meta.env.MODE === 'development';
 
 // 'من نحن' (T8.8): what the company does, in the owner's words. Facts only: no founding year, licence, award or
 // number of customers is stated, because none was given to us.
@@ -59,6 +63,10 @@ function CategoryCard({ category }) {
 export function Home() {
   usePageTitle('');
   const query = useApi('/catalog');
+  // Approved reviews (ADR-058). While loading or on error the section simply shows no cards.
+  const reviewsQuery = useApi('/reviews');
+  const reviews = reviewsQuery.data?.reviews ?? [];
+  const devPreview = IS_DEV_SERVER && Boolean(reviewsQuery.data) && reviews.length === 0;
   const location = useLocation();
 
   // The header button links to /#categories; the router does not scroll to a hash by itself.
@@ -149,7 +157,7 @@ export function Home() {
         </ul>
       </section>
 
-      <Testimonials items={TESTIMONIALS} />
+      <Testimonials items={devPreview ? SAMPLE_TESTIMONIALS : reviews} preview={devPreview} />
 
       <section className="home-cta" aria-labelledby="cta-title">
         <div>

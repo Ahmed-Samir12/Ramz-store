@@ -48,6 +48,12 @@ function TicketResult({ ticket }) {
       </dl>
 
       <TicketTimeline steps={ticketTimeline(ticket)} />
+
+      {ticket.status === 'COMPLETED' && (
+        <p className="track-review">
+          اكتمل طلبك. <Link to="/review">شاركنا رأيك في الخدمة</Link>
+        </p>
+      )}
     </section>
   );
 }

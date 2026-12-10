@@ -87,3 +87,14 @@ Order: hero, categories, "كيف يعمل الحجز؟", "من نحن", "ماذ�
 - **Call to action** (`.home-cta`): primary band (not navy: the footer right below is navy), white button "اختر
   خدمتك" to the categories and an outlined "تتبع طلبك". New button variants `.btn--light`, `.btn--outline-light`
   for dark backgrounds.
+
+## Reviews (ADR-058)
+
+- **Form** `/review` (`ReviewPage`): code and phone side by side on wide screens; rating as five radio buttons styled
+  as stars (lower values first in the DOM, so they sit on the right in RTL; the chosen star and those before it turn
+  `--warning`; the word under them names the rating); textarea with a live character count; the shown name; consent
+  checkbox. Success: a centred card with a check icon saying the review waits for approval.
+- **Homepage**: the section head carries a ghost button "شاركنا رأيك"; cards show approved reviews only. On the dev
+  server with no approved reviews, invented samples appear under a dashed amber banner ("معاينة التطوير").
+- **Admin** `/admin/reviews`: segmented tabs (waiting / published / hidden), one card per review with stars, the
+  words, service, ticket code and date, and the actions نشر / حجب.

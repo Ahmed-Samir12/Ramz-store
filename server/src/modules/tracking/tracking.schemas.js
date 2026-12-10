@@ -5,8 +5,9 @@ import { normalizeSaudiMobile } from '../../shared/phone.js';
 // code the booking module can generate passes this schema, so the two cannot drift apart.
 const CODE_PATTERN = /^RZ-?([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8})$/;
 
+// Exported for the review form (T8.8), which identifies the customer the same way.
 // Accepts "rz-abcd2345", " RZ-ABCD2345 " or "RZABCD2345" and always returns "RZ-ABCD2345".
-const publicCode = z
+export const publicCode = z
   .string()
   .trim()
   .max(20)
@@ -15,7 +16,7 @@ const publicCode = z
   .transform((value) => `RZ-${value.match(CODE_PATTERN)[1]}`);
 
 // Same phone rules as booking: any usual Saudi format (Arabic digits too) becomes 966XXXXXXXXX.
-const phone = z
+export const phone = z
   .string()
   .max(32)
   .refine((value) => normalizeSaudiMobile(value) !== null, { message: 'invalid_saudi_mobile' })
