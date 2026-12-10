@@ -19,7 +19,7 @@ secret() { openssl rand -hex 24; }
 SU_PW=$(secret) OWNER_PW=$(secret) BACKUP_PW=$(secret) S3_KEY=$(secret) S3_SECRET=$(secret)
 
 cleanup() {
-  docker rm -f "$P-pg" "$P-s3" >/dev/null 2>&1 || true
+  docker rm -f -v "$P-pg" "$P-s3" >/dev/null 2>&1 || true # -v: the data volumes too
   docker volume rm "$P-backups" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
 }

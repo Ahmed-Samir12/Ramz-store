@@ -59,6 +59,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [053](0053-backups-and-restore.md)                       | Backups: hourly encrypted dumps off-site, restore drill, payment reconciliation | Accepted              |
 | [054](0054-monitoring-and-alerts.md)                     | Monitoring: job heartbeats, in-app alert check, Telegram/email, dead-man switch | Accepted              |
 | [055](0055-privacy-requests-and-notice.md)               | Customer privacy requests (code + phone), agreement retention, no privacy page  | Accepted              |
+| [056](0056-e2e-load-and-resilience.md)                   | Browser e2e tests (Playwright, sandbox), local load test, drills                | Accepted              |
 | [057](0057-dashboard-redesign-and-reviews.md)            | Dashboard redesign, collapsible sidebar, homepage about us and reviews (no CMS) | Accepted              |
 | [058](0058-customer-reviews.md)                          | Customer reviews: verified by ticket code + phone, approved by an admin         | Accepted              |
 | [059](0059-close-refund-by-hand.md)                      | An admin can close a failed refund by hand (MANUAL, note, audit)                | Accepted              |

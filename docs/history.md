@@ -450,6 +450,15 @@
   the retention job was run on a restored backup copy of 300,000 fake tickets: exactly the 10,000 allowed per run were anonymised, open tickets and payment totals did not change. A privacy page with a cookie statement and a notice line on
   the booking form were built, shown to you in the browser, and removed at your request: the site has no privacy
   notice (accepted risk; questions for your lawyer in docs/privacy-lawyer-notes.md, ADR-055).
+- **2026-12-10 (T8.5):** Testing like a customer. You asked why a browser tool was needed; after the explanation you
+  chose Playwright, a few real sandbox payments per run, and a fake Moyasar only on `.test` hosts. The suite books,
+  pays through Moyasar's real 3-D Secure test page, lets an employee finish the ticket, tracks it, and checks the
+  automatic refund: 6/6 pass. You also asked whether a ticket should exist only after payment; after the analysis
+  (an attacker could fill a "pending checkout" table just the same; limits and expiry are the protection) you kept
+  the flow (F19). The load test showed nothing fails at the target rates, but this computer's disk (14 flushes a
+  second) is far too slow to judge speed: that waits for the staging VPS. Killing the app, Postgres or Redis lost no
+  confirmed booking and the site came back within 2 to 12 s; with Redis down requests hang instead of showing an
+  error (F21, open).
 - **2026-12-10 (T8.8, part 1):** New look. You sent two reference pictures and asked for the same feel with our
   names and texts. Both dashboards now share one sidebar in the brand colour that folds to icons (your choice is
   remembered in this browser only), the overview starts with one header card ("مرحباً أحمد، إليك ملخص أداء الشركة."),
@@ -476,3 +485,7 @@
   such a refund could never be closed. You chose an admin action: "إغلاق يدوي" on the refunds page, with a required
   note, audited, ticket marked refunded, counted in statistics, Moyasar and the customer not contacted (ADR-059).
   The preview refund was closed through the page; the two in your dev database are left for you.
+- **2026-12-10 (T8.5 finished):** Full server run in Los Angeles time through PowerShell: 1455/1455, the email race
+  (F23) not seen again. You approved the image build and scan (about 2-3 GB on C:, cleaned afterwards): passed, with 9
+  Debian base findings that have no fix yet (accepted, in security.md). Docker was put back to only Postgres and
+  Redis; Windows keeps about 3.5 GB in Docker's disk file until it is compacted.

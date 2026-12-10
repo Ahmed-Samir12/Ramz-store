@@ -85,6 +85,48 @@ The review document itself is not in the repository; the findings below are the 
   only 35 files / 263 tests instead of 41 / 341. The output was cut to the summary lines, so the failing test and the
   missing files are unknown. Reruns right after, with no code change: server 1383/1383, client 341/341. Next time:
   keep the full output, and do not run the suites while the boot test runs.
+- **F19 (found in T8.5, decided: keep) Booking creates an UNPAID ticket before payment.** The owner asked whether a
+  ticket should exist only after payment, so an attacker cannot create many unpaid tickets. Analysis: Moyasar needs a
+  server-side record of what is paid for (the intent, ADR-030) before the card form, so "create after paying" only
+  moves the rows to a "pending checkout" table that an attacker can fill the same way; the real protection is the
+  limits already in place (20 bookings/hour per address, 5 unpaid per phone, cancelled after 30 minutes, honeypot,
+  never shown to staff or counted in statistics). Options offered: go straight to payment with tighter limits; a
+  pending-checkout table (rewrites the payment path before launch); keep it. **Owner (2026-12-10): keep the flow as
+  it is.** Revisit if unpaid tickets per day grow far beyond paid ones (alert idea for after launch).
+- **F20 (found in T8.5, fixed) `.prettierignore` had `client/dist` and `sbom` joined into one line** (`client/distsbom`,
+  T8.6), so neither was ignored. Split again; `e2e/report` and `e2e/results` added.
+- **F21 (found in T8.5, open) With Redis down, requests hang instead of failing fast.** Resilience drill D: bookings
+  waited past the probe's 3 s timeout while Redis was stopped (sessions and the rate limiter queue commands until it
+  returns); back 4 s after Redis. Fix idea: a short command timeout / no offline queue for the session store and the
+  limiter, then a clear 503. Not release-blocking (Redis on the same VPS, recovers by itself). Own PR later.
+- **F22 (found in T8.5, fixed) The fake dataset's ticket codes were not valid codes** (hex has 0 and 1, which the code
+  alphabet excludes), so no dataset ticket could ever be tracked. Codes now map each hex digit to an allowed letter.
+- **F23 (found in T8.5, open, not reproduced) The email claim race test once claimed 4 of 5 rows.** Full server run
+  in `TZ=America/Los_Angeles`, right after Docker Desktop was restarted: "two claimers at once never get the same row"
+  got 4 claims instead of 5 in one of its 30 rounds (no duplicate claim: the safety property held). The normal run
+  before it passed 1442/1442; five reruns of the file in Los Angeles time (150 rounds) all passed. Idea checked and
+  not supported: Prisma fills `next_attempt_at` with the app's clock and the claim uses the database clock, but the
+  Windows clock was measured 2 ms behind the database, which makes rows due earlier, not later. Next time: log the
+  row's `next_attempt_at` and `now()` when the assertion fails. **Rerun 2026-12-10 17:32 UTC** (PowerShell, Node confirmed
+  `America/Los_Angeles`, UTC-8): 90 files, 1455/1455 passed, including this test. Still not reproduced; left open
+  as a watch item, not a release blocker (the safety property never failed).
+- **F24 (found 2026-12-10, FIXED same day by ADR-059: you chose an admin action) A failed refund that can never
+  succeed had no way out.**
+  The admin page said "هناك مشكلة في الاسترجاعات". Cause, checked in the data: NOT a Moyasar fault and not a code bug.
+  (a) Dev database `ramz`: refunds 1 and 2 (tickets RZ-7YZ3NVB5, RZ-JZGHYNGT) are sandbox payments from 1-2 Dec,
+  made before ADR-030 (3 Dec) moved the link to our id at the end of the Moyasar description. The worker fetched
+  them, found no id of ours, and stopped (`GATEWAY_PAYMENT_MISMATCH`): the safety rule of ADR-034 doing its job.
+  (b) Preview database `ramz_design`: refund 121 is a fake ticket from the design-preview script with an invented
+  Moyasar id; its 24 h deadline passed, the timeout job queued a refund, Moyasar's sandbox answered "no such
+  payment" (`GATEWAY_PAYMENT_NOT_FOUND`). Production cannot have either kind of row. The gap: "retry" only repeats
+  the same check, and there is no audited admin action "refunded by hand outside the system / close without
+  refund". If a real refund ever lands here (money returned by bank transfer, a payment removed at Moyasar), it
+  stays REFUND_FAILED and the critical alert fires every check. Decide before go-live: add that action (with a
+  required note, admin only, audited) or handle such cases in the database by runbook.
+- **Deviation (T8.5):** the plan said the refund-path fixture would be a staging-only script guarded by a database name
+  containing `staging`. Built instead: a local `ramz_e2e` database, and the guard accepts only names ending in `_e2e`
+  or `_test`, so no staging or production database can ever be emptied by it. Running the suite against staging is
+  not supported (it would need the staging database password on a laptop); webhook delivery stays NOT VERIFIED (T3.7).
 - **Testing note (T8.1):** in Git Bash on Windows, `TZ=...` never reaches Node (MSYS drops it); Node silently uses the
   local zone. Run time-zone tests from PowerShell (`$env:TZ = 'America/Los_Angeles'`) or in CI (Linux).
 - **Deviation (T8.1):** `/healthz` still returns `database` and `redis` as up/down (plan said status only): the
@@ -110,20 +152,6 @@ The review document itself is not in the repository; the findings below are the 
 | 14  | Other         | No E2E test, no load numbers, no resilience drills                                                                           | T8.5      |
 | 15  | Other         | Final look: icons, meta, privacy/maintenance/500 pages, Lighthouse, keyboard pass                                            | T8.8      |
 | 16  | Other         | Runbook "Production notes" empty; no handover                                                                                | T8.7      |
-
-- **F24 (found 2026-12-10, FIXED same day by ADR-059: you chose an admin action) A failed refund that can never
-  succeed had no way out.**
-  The admin page said "هناك مشكلة في الاسترجاعات". Cause, checked in the data: NOT a Moyasar fault and not a code bug.
-  (a) Dev database `ramz`: refunds 1 and 2 (tickets RZ-7YZ3NVB5, RZ-JZGHYNGT) are sandbox payments from 1-2 Dec,
-  made before ADR-030 (3 Dec) moved the link to our id at the end of the Moyasar description. The worker fetched
-  them, found no id of ours, and stopped (`GATEWAY_PAYMENT_MISMATCH`): the safety rule of ADR-034 doing its job.
-  (b) Preview database `ramz_design`: refund 121 is a fake ticket from the design-preview script with an invented
-  Moyasar id; its 24 h deadline passed, the timeout job queued a refund, Moyasar's sandbox answered "no such
-  payment" (`GATEWAY_PAYMENT_NOT_FOUND`). Production cannot have either kind of row. The gap: "retry" only repeats
-  the same check, and there is no audited admin action "refunded by hand outside the system / close without
-  refund". If a real refund ever lands here (money returned by bank transfer, a payment removed at Moyasar), it
-  stays REFUND_FAILED and the critical alert fires every check. Decide before go-live: add that action (with a
-  required note, admin only, audited) or handle such cases in the database by runbook.
 
 ## 2. Infrastructure design (DECIDE: Q1 to Q4)
 

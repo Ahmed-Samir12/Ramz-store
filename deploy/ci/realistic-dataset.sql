@@ -22,9 +22,10 @@ INSERT INTO tickets (
   unit_price_halalas, quantity
 )
 SELECT
-  'RZ-' || lpad(upper(to_hex(g)), 8, '0'),
+  -- the generator's alphabet (no 0, 1, I, L, O): each hex digit maps to one letter, so codes stay unique and valid
+  'RZ-' || translate(lpad(upper(to_hex(g)), 8, '0'), '0123456789ABCDEF', '23456789ABCDEFGH'),
   s.id, s.name_ar, 15000, b.id,
-  'عميل تجريبي ' || g, '05' || lpad((g % 100000000)::text, 8, '0'), 'drill' || g || '@example.test',
+  'عميل تجريبي ' || g, '9665' || lpad((g % 100000000)::text, 8, '0'), 'drill' || g || '@example.test',
   st::"TicketStatus",
   jsonb_build_object('nationalIdLast4', lpad((g % 10000)::text, 4, '0'), 'note', 'بيانات تجريبية'),
   created,

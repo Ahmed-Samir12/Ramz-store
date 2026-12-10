@@ -318,3 +318,36 @@ describe('alert settings (T8.3)', () => {
     ).not.toThrow();
   });
 });
+
+describe('fake Moyasar API for load tests (T8.5)', () => {
+  it('defaults to the real API', () => {
+    expect(buildConfig(parseEnv(goodEnv)).moyasar.apiBase).toBe('https://api.moyasar.com/v1');
+  });
+
+  it('accepts only a .test host, never any other address', () => {
+    expect(
+      buildConfig(parseEnv({ ...goodEnv, MOYASAR_API_BASE: 'http://fake-moyasar.test:8080/v1' }))
+        .moyasar.apiBase,
+    ).toBe('http://fake-moyasar.test:8080/v1');
+    for (const bad of [
+      'https://evil.example/v1',
+      'https://api.moyasar.com.evil.example/v1',
+      'http://localhost:8080/v1',
+      'https://fake.test.example.com/v1',
+    ]) {
+      expect(() => parseEnv({ ...goodEnv, MOYASAR_API_BASE: bad })).toThrow(/MOYASAR_API_BASE/);
+    }
+  });
+
+  it('refuses a fake API together with a live key', () => {
+    expect(() =>
+      parseEnv({
+        ...goodEnv,
+        MOYASAR_SECRET_KEY: `sk_live_${'a'.repeat(40)}`,
+        MOYASAR_PUBLISHABLE_KEY: `pk_live_${'a'.repeat(40)}`,
+        MOYASAR_WEBHOOK_SECRET: 'w'.repeat(40),
+        MOYASAR_API_BASE: 'http://fake-moyasar.test/v1',
+      }),
+    ).toThrow(/never used with a live key/);
+  });
+});

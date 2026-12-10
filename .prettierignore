@@ -3,4 +3,7 @@ coverage
 package-lock.json
 server/src/generated
 server/prisma/migrations
-client/distsbom
+client/dist
+sbom
+e2e/report
+e2e/results

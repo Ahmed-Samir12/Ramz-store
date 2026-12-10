@@ -8,6 +8,8 @@ if (existsSync('.env')) {
 
 import { z } from 'zod';
 
+export const MOYASAR_REAL_API = 'https://api.moyasar.com/v1';
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -42,6 +44,9 @@ const schema = z
     MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     // Live keys stay blocked in production until the refund worker (T4.10) exists. Set deliberately.
     MOYASAR_ALLOW_LIVE: z.enum(['true', 'false']).optional(),
+    // Load tests only (T8.5, ADR-056): a fake Moyasar API. Accepted values are the real API or a host ending in
+    // `.test` (a reserved name that can never exist on the internet), and never together with a live key.
+    MOYASAR_API_BASE: z.url().optional(),
     // Resend (M5, ADR-040): PRODUCTION only (ADR-044). Optional: without both, the email worker does not start and
     // emails wait in the outbox. Ignored outside production.
     RESEND_API_KEY: z
@@ -219,6 +224,23 @@ const schema = z
         path: [env.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER'],
         message: 'SMTP_USER and SMTP_PASS go together',
       });
+    }
+
+    if (env.MOYASAR_API_BASE && env.MOYASAR_API_BASE !== MOYASAR_REAL_API) {
+      const host = new URL(env.MOYASAR_API_BASE).hostname;
+      if (!host.endsWith('.test')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_API_BASE'],
+          message: `must be ${MOYASAR_REAL_API} or a fake on a .test host (load tests)`,
+        });
+      } else if (env.MOYASAR_SECRET_KEY?.startsWith('sk_live_')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_API_BASE'],
+          message: 'a fake Moyasar API is never used with a live key',
+        });
+      }
     }
 
     if (

@@ -141,7 +141,18 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       drafted `/privacy` page and booking notice line (accepted risk, ADR-055).
       **Still open (owner):** a lawyer's review: whether a notice is required, periods, transfers abroad
       ([privacy-lawyer-notes.md](privacy-lawyer-notes.md)).
-- [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
+- [x] T8.5 End-to-end test of the full journey in staging with sandbox payments.
+      **Done locally 2026-12-10 (ADR-056), not on staging:** `npm run e2e` (Playwright, 6/6 against the Moyasar
+      sandbox: book, pay with 3-D Secure, employee completes and notifies, tracking, refused 3-D Secure, automatic
+      refund, admin screens), a local load test (k6, 300,000 tickets, fake Moyasar on a `.test` host) and four
+      resilience drills. At the target rates nothing failed; the latency targets were missed on this computer (disk
+      14 flushes/s, 4 shared CPUs) and are **NOT VERIFIED** until the load test runs on the staging VPS.
+      **Still open:** webhook delivery from Moyasar (T3.7, needs staging), the load test on server hardware (your OK),
+      F21 (Redis down makes requests hang instead of failing fast).
+      **Checks 2026-12-10 (after the T8.8 work):** server 1455/1455 in the normal zone and in `America/Los_Angeles`
+      (F23 not seen again), client 362/362, `npm audit --omit=dev` 0 vulnerabilities. Image built and scanned
+      (`deploy/ci/scan.sh`): passed; 0 npm findings, no secrets, 9 Debian base findings without a published fix
+      (accepted, listed in security.md). Docker cleaned up afterwards.
 - [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.
       **Repository side done 2026-12-09 (ADR-048, ADR-049, ADR-050, plan: [m8-release-plan.md](plans/m8-release-plan.md)):**
       multi-stage image (non-root, read-only, no npm), `deploy/` compose for one Hostinger VPS with Nginx + certbot,

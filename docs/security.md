@@ -127,6 +127,26 @@ test (recommended), PDPL items (T8.4).
   tickets, moving money and running agreements.
 - Erased data stays in encrypted backups up to 93 days; the runbook says to repeat erases after a restore.
 
+## T8.5 end-to-end, load and resilience (2026-12-10, ADR-056)
+
+- New setting `MOYASAR_API_BASE` (load test only). Missing = the real Moyasar API. Any other value must be a `.test`
+  host (reserved, never on the internet), and the app refuses to start with it and an `sk_live_` key. Tests in
+  `config.test.js`.
+- The e2e fixtures empty a database: they refuse any database whose name does not end in `_e2e` or `_test`, and any
+  Moyasar key that is not `sk_test_` (`e2e-fixtures.guard.test.js`). The random admin and employee password is written
+  to `e2e/.state.json` (git-ignored) and the file is deleted after the run.
+- Load and drills run only on a private Docker network with throw-away secrets (`openssl rand`), never against
+  Moyasar, Resend, staging or production.
+
+- **Image scan 2026-12-10 (T8.5):** `docker build --target runtime` then `deploy/ci/scan.sh` (Trivy 0.70.0, pinned):
+  passed. npm packages in the image: 0 HIGH/CRITICAL. Secrets in layers: none. `npm audit --omit=dev`: 0. Debian 12.15
+  base: 9 HIGH/CRITICAL **with no fix published** (accepted for release, the scan gate only fails on fixable ones; look
+  again at every release and when Debian ships fixes): zlib1g CVE-2023-45853 (CRITICAL, will not fix: minizip, not
+  used by Node), gzip CVE-2026-41992, libacl1 CVE-2026-54369, libsystemd0 and libudev1 CVE-2026-16742, libtinfo6, ncurses-base
+  and ncurses-bin CVE-2025-69720, perl-base CVE-2026-9538 (8 HIGH, 1 CRITICAL).
+  None of these tools is called by the app at run time; the container runs read-only as a non-root user (ADR-049).
+  First try failed with a Docker socket timeout right after the build (Docker Desktop busy); the retry passed.
+
 ## T8.8 customer reviews (2026-12-10, ADR-058)
 
 - New public write `POST /api/v1/reviews`: CSRF, strict body, honeypot, 10 per IP per hour, and ownership proven by

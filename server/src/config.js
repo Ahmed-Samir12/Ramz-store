@@ -1,7 +1,7 @@
 // The settings the rest of the code uses, built from the checked environment (env.js).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { env, parseEnv } from './env.js';
+import { MOYASAR_REAL_API, env, parseEnv } from './env.js';
 
 const serverFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -49,7 +49,7 @@ export function buildConfig(values) {
       publishableKey: values.MOYASAR_PUBLISHABLE_KEY ?? null,
       secretKey: values.MOYASAR_SECRET_KEY ?? null,
       webhookSecret: values.MOYASAR_WEBHOOK_SECRET ?? null,
-      apiBase: 'https://api.moyasar.com/v1',
+      apiBase: values.MOYASAR_API_BASE ?? MOYASAR_REAL_API, // a .test fake only in load tests (ADR-056)
     },
 
     // Customer emails (M5, ADR-040, ADR-044). Resend in production, SMTP (Mailtrap) in development and tests. Off

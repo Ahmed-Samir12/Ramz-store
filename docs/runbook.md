@@ -372,6 +372,60 @@ and more) and sends a message. What each alert means and what to do: [alerts.md]
    minutes in a quiet hour (`sudo ./ramz.sh stop`, wait, `sudo ./ramz.sh start`) and confirm the outside monitor
    alerted. Write the date in the drill log of "Backups and restore".
 
+## Before a release: end-to-end, load test, resilience drills (T8.5, ADR-056)
+
+These are manual checks, not part of the PR checks: the end-to-end suite needs the internet and Moyasar's sandbox,
+and the load test takes about 10 minutes. All three run on your own computer only.
+
+**End-to-end (a real browser).** Needs Docker's Postgres and Redis running (`docker compose up -d postgres redis`) and
+`server/.env` with **sandbox** Moyasar keys (`pk_test_`, `sk_test_`). Once per computer: `npx playwright install
+chromium` (about 180 MB).
+
+```powershell
+npm run e2e
+```
+
+It builds the client, creates and empties the database `ramz_e2e` (never your `ramz` database: the script refuses any
+name that does not end in `_e2e` or `_test`, and any key that is not `sk_test_`), starts the server on port 3100 and
+runs six tests: book and pay with 3-D Secure, the employee finishes the ticket and notifies the customer, tracking,
+a refused 3-D Secure, the automatic refund, every admin screen. About 3 minutes and 3 sandbox payments. When a test
+fails: `npx playwright show-report e2e/report` shows screenshots and a step-by-step trace. Without sandbox keys the
+payment tests are skipped, not failed.
+
+**Load test** (Docker; builds nothing, uses the images you built):
+
+```powershell
+docker build --target migrate -t ramz-migrate:ci .
+```
+
+```powershell
+docker build --target runtime -t ramz:ci .
+```
+
+```powershell
+bash deploy/ci/load-test.sh ramz-migrate:ci ramz:ci
+```
+
+It starts a private copy of the stack with the server's memory and CPU limits, 300,000 fake tickets and a fake
+Moyasar, then sends 20 bookings/s, 50 track lookups/s and 10 paid bookings/s (with webhooks). It fails when a target
+in ADR-056 is missed. Compare the numbers with the last run in ADR-056; a big change means a slow query or a new
+bottleneck.
+
+**Resilience drills:**
+
+```powershell
+bash deploy/ci/resilience-drill.sh ramz-migrate:ci ramz:ci
+```
+
+It kills the app in the middle of requests and of a job, stops Postgres for 60 s and stops Redis for 60 s, and prints
+what a customer saw and how long recovery took. Expected results are in ADR-056.
+
+Never point any of these at Moyasar's live API, Resend, staging or production.
+
+Options of the load test, for finding a bottleneck: `ONLY=booking|track|pay` runs one phase alone,
+`SAVE_LOGS=<folder>` keeps the app log and Postgres samples (every 2 s), `PG_ARGS="-c synchronous_commit=off"` shows
+whether the disk is the limit (diagnosis only: never compare its numbers with the targets).
+
 ## Customer reviews (T8.8, ADR-058)
 
 - Customers post from **شاركنا رأيك** (`/review`, also linked from the homepage and from a completed ticket on the

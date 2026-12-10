@@ -29,6 +29,7 @@ stg = staging VPS, prod = production VPS. Rotation: see [runbook.md](runbook.md)
 | `MOYASAR_SECRET_KEY`       | O   | -    | R   | R    | `sk_test_...` / `sk_live_...`; never mixed with the other mode    | owner     | 12 months, or on a leak     |
 | `MOYASAR_WEBHOOK_SECRET`   | O   | -    | R   | R    | >= 32 chars, same value as in the Moyasar dashboard webhook       | owner     | 12 months, or on a leak     |
 | `MOYASAR_ALLOW_LIVE`       | -   | -    | -   | R\*  | `true` only when the owner opens live payments (T3.7 gate)        | **owner** | -                           |
+| `MOYASAR_API_BASE`         | -   | -    | -   | -    | local load test only, a `.test` host (ADR-056)                    | developer | -                           |
 | `RESEND_API_KEY`           | -   | -    | R   | R    | `re_...`, "sending access" only, one domain                       | owner     | 12 months, or on a leak     |
 | `EMAIL_FROM`               | O   | O    | R   | R    | `شركة الرمز ... <no-reply@mail.ramz.example>` (verified domain)   | owner     | -                           |
 | `EMAIL_REPLY_TO`           | O   | O    | O   | O    | a mailbox someone reads                                           | owner     | -                           |
