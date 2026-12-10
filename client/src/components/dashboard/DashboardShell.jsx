@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { keepTabInside } from '../../lib/focusTrap.js';
 import { NavLink, useLocation } from 'react-router';
 import { Icon } from '../Icon.jsx';
 import { LogoMark } from '../Logo.jsx';
@@ -55,6 +56,7 @@ export function DashboardShell({ navLabel, items, identity, onLogout, children }
     if (!open) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') setOpen(false);
+      else keepTabInside(event, document.getElementById(sidebarId));
     };
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden'; // the page behind the drawer stays still
@@ -63,7 +65,7 @@ export function DashboardShell({ navLabel, items, identity, onLogout, children }
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
     };
-  }, [open]);
+  }, [open, sidebarId]);
 
   function toggleCollapsed() {
     setCollapsed((value) => {

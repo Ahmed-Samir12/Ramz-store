@@ -93,7 +93,7 @@ function ServiceDetails({ service }) {
 export function Service() {
   const { slug } = useParams();
   const query = useApi(`/services/${encodeURIComponent(slug)}`);
-  usePageTitle(query.data?.service.nameAr ?? '');
+  usePageTitle(query.data?.service.nameAr ?? '', query.data?.service.descriptionAr);
 
   return (
     <div className="wrap">

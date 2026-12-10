@@ -1336,12 +1336,12 @@
 }
 
 .review-item__stars {
-  color: var(--warning);
+  color: var(--star);
   letter-spacing: 0.1em;
 }
 
 .review-item__stars-off {
-  color: var(--line-strong);
+  color: var(--star-empty);
 }
 
 .review-item__text {

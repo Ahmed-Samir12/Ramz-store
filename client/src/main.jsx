@@ -15,11 +15,15 @@ import './styles/staff.css';
 import './styles/chat.css';
 import './styles/dashboard.css';
 import './styles/account.css';
+import './styles/print.css'; // last: print rules win over screen styles
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App.jsx';
+import { watchStaleChunks } from './lib/staleChunks.js';
+
+watchStaleChunks(); // F6: an old tab after a deploy reloads once instead of breaking
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing #root element in index.html');

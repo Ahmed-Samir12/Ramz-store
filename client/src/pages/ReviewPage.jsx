@@ -14,7 +14,10 @@ const RATING_LABELS = ['', 'سيئة', 'مقبولة', 'جيدة', 'جيدة ج�
 // "شاركنا رأيك" (T8.8, ADR-058). Only a customer with a completed ticket can post: the ticket code and the phone prove
 // it, as on the tracking page. The review is published only after an admin approves it, and the page says so.
 export function ReviewPage() {
-  usePageTitle('شاركنا رأيك');
+  usePageTitle(
+    'شاركنا رأيك',
+    'قيّم خدمتنا بعد اكتمال طلبك، وشاركنا رأيك ليظهر في الصفحة الرئيسية بعد مراجعته.',
+  );
   const [form, setForm] = useState({
     publicCode: '',
     phone: '',

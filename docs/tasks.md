@@ -173,3 +173,16 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       **Reviews (ADR-058), 2026-12-10:** customer review form (verified by ticket code + phone, completed tickets only),
       admin approval page, approved reviews on the homepage, dev-only sample cards; erase covers reviews.
       **Refund close by hand (ADR-059, F24), 2026-12-10:** admin action for a failed refund that can never succeed.
+      **Part 2 (ADR-060), 2026-12-10:** favicon, app icons, web manifest, meta description and Open Graph (og:image and
+      og:url wait for the final domain), per-page descriptions; stale-chunk reload after a deploy (F6); Nginx
+      "unavailable" page for 502/504 and a clear app message; print styles (tracking page printed to PDF and checked);
+      reduced motion now stops endless animations; keyboard pass of the public pages, phone menu and staff drawer
+      (fixed: Tab escaped the open menu and drawer); contrast of 25 token pairs (fixed: review stars); screenshots at
+      320/375/768/1024/1440 of home, category and tracking for the PR (not committed; no sideways scroll at any width).
+      **Lighthouse 13.8.0 mobile, measured on this laptop against the production build served by Express (no
+      compression, busy machine):** accessibility 100, best practices 100, SEO 100 on /, /track, /review, /c/student;
+      performance 33 / 44 / 72 / 69. A direct measurement in the same browser at 4x CPU slowdown showed the longest
+      task at about 180 ms and the page ready in about 0.5 s, so the Lighthouse performance figure mostly reflects the
+      machine and the missing compression (Nginx compresses in production). **Performance NOT VERIFIED:** rerun on
+      staging behind Nginx (needs your OK). Admin and employee pages were not run through Lighthouse (they need a
+      login); their keyboard pass covered the drawer only.

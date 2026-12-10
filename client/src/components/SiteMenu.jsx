@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Icon } from './Icon.jsx';
 import { LogoMark } from './Logo.jsx';
+import { keepTabInside } from '../lib/focusTrap.js';
 
 // The public site's links, shared by the wide-screen header and the phone menu (T8.8). Section links are plain
 // links, not NavLink, so only "الرئيسية" is marked as the current page.
@@ -38,6 +39,7 @@ export function SiteMenu({ showBooking }) {
   const { pathname, hash } = useLocation();
   const buttonRef = useRef(null);
   const firstLinkRef = useRef(null);
+  const panelRef = useRef(null);
   const wasOpen = useRef(false);
   const panelId = useId();
 
@@ -56,6 +58,7 @@ export function SiteMenu({ showBooking }) {
     if (!open) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') setOpen(false);
+      else keepTabInside(event, panelRef.current);
     };
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
@@ -88,6 +91,7 @@ export function SiteMenu({ showBooking }) {
               onClick={() => setOpen(false)}
             />
             <div
+              ref={panelRef}
               id={panelId}
               className="site-menu"
               role="dialog"

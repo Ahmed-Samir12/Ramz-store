@@ -103,7 +103,12 @@ function CategoryServices({ category }) {
 export function Category() {
   const { slug } = useParams();
   const query = useApi(`/categories/${encodeURIComponent(slug)}`);
-  usePageTitle(query.data?.category.nameAr ?? '');
+  usePageTitle(
+    query.data?.category.nameAr ?? '',
+    query.data
+      ? `خدمات ${query.data.category.nameAr}: احجز الخدمة عبر الإنترنت وتابع طلبك.`
+      : undefined,
+  );
 
   return (
     <div className="wrap">

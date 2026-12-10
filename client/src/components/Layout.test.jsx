@@ -79,6 +79,21 @@ describe('Phone menu (T8.8)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('keeps Tab inside the open menu (keyboard pass T8.8)', async () => {
+    const user = userEvent.setup();
+    renderAt('/track');
+    await user.click(screen.getByRole('button', { name: 'فتح القائمة' }));
+    const menu = screen.getByRole('dialog', { name: 'القائمة' });
+    const first = within(menu).getByRole('button', { name: 'إغلاق القائمة' });
+    const last = within(menu).getByRole('link', { name: 'احجز الآن' });
+
+    last.focus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+  });
+
   it('closes from the close button', async () => {
     const user = userEvent.setup();
     renderAt('/');

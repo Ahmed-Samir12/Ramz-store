@@ -489,3 +489,9 @@
   (F23) not seen again. You approved the image build and scan (about 2-3 GB on C:, cleaned afterwards): passed, with 9
   Debian base findings that have no fix yet (accepted, in security.md). Docker was put back to only Postgres and
   Redis; Windows keeps about 3.5 GB in Docker's disk file until it is compacted.
+- **2026-12-10 (T8.8 part 2, ADR-060):** Icons, manifest and link previews; one guarded reload for old tabs after a
+  deploy (F6); a calm Arabic page when the app is down (502/504, code kept so monitors and Moyasar still see it); print
+  styles; reduced motion stops endless animations; Tab stays inside the phone menu and staff drawer; review stars got
+  a darker colour after the contrast check. Lighthouse on this laptop: accessibility, best practices and SEO 100,
+  performance 33-72, judged unreliable here (busy machine, no compression locally); left NOT VERIFIED until a staging
+  run. Bundle size noted as F25.

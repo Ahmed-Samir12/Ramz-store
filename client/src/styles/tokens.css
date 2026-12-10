@@ -40,6 +40,11 @@
   --info-ink: #4b3db8;
 
   /* Category tones (a soft background and an ink colour, both >= 4.5:1 together) */
+  /* Stars (T8.8 contrast check): --warning is 2.07:1 on white, too light for a graphic that carries the rating.
+     --star is 3.63:1 on white, 3.19:1 on lavender (WCAG 1.4.11 needs 3:1). --star-empty is lighter on purpose, so a
+     filled and an empty star also differ in lightness, not only in hue. */
+  --star: #c27400;
+  --star-empty: #c9cadb;
   --tone-purple-bg: #ece9ff;
   --tone-purple-ink: #4334b0;
   --tone-blue-bg: #e6eeff;
@@ -90,6 +95,7 @@
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; /* an endless animation would otherwise restart every 0.01ms */
     scroll-behavior: auto !important;
   }
 }

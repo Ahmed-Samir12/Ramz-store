@@ -9,6 +9,9 @@ import { ApiError } from './ApiError.js';
 
 const NETWORK_MESSAGE = 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
 const GENERIC_MESSAGE = 'حدث خطأ غير متوقع. حاول مرة أخرى لاحقاً.';
+// 502/503/504 without our JSON: Nginx answered because the app is restarting, down or in maintenance (T8.8).
+const UNAVAILABLE_MESSAGE = 'الخدمة غير متاحة مؤقتاً. حاول مرة أخرى بعد دقائق.';
+const UNAVAILABLE = new Set([502, 503, 504]);
 
 let csrfToken = null;
 let tokenRequest = null; // so several calls at once ask for the token only once
@@ -36,10 +39,11 @@ async function send(method, path, body, extraHeaders = {}) {
 
 function toApiError(res, data) {
   const error = data?.error ?? {};
+  const unavailable = !error.code && UNAVAILABLE.has(res.status);
   return new ApiError({
     status: res.status,
-    code: error.code ?? 'HTTP_ERROR',
-    message: error.message ?? GENERIC_MESSAGE,
+    code: error.code ?? (unavailable ? 'SERVICE_UNAVAILABLE' : 'HTTP_ERROR'),
+    message: error.message ?? (unavailable ? UNAVAILABLE_MESSAGE : GENERIC_MESSAGE),
     requestId: error.requestId,
     details: error.details,
   });

@@ -117,3 +117,22 @@ Order: hero, categories, "كيف يعمل الحجز؟", "من نحن", "ماذ�
   photo needs one we own or have a licence for; add it later if the company has one.
 - Jumps to a section keep a 5 rem gap for the sticky header (one value now that the phone header is one row), and
   wait until the services and reviews have loaded so the target does not move after the scroll.
+
+## Icons, link previews, print, keyboard, contrast (T8.8 part 2, ADR-060)
+
+- **Icons:** `client/public/favicon.svg` is the source (book mark, white on `--primary`, 64 px box, radius 14). The
+  PNGs (192, 512, maskable 512 with the mark at 75 % so it survives round masks, apple-touch 180) were drawn from it
+  with the Playwright Chromium: set the SVG as an `<img>` at the target size and take a screenshot. Redraw them all
+  if the logo changes. `manifest.webmanifest` colours: background `--bg`, theme `--primary`.
+- **Page descriptions:** `usePageTitle(title, description)`; keep descriptions plain Arabic, one sentence, under 160
+  characters. Pages without one fall back to the description in `index.html`.
+- **Print:** `styles/print.css` (imported last). Add the class of any new site-wide chrome (bars, floating buttons) to
+  its hidden list.
+- **Keyboard:** any panel that covers the page (menu, drawer, dialog) keeps Tab inside with `keepTabInside()` from
+  `lib/focusTrap.js`, closes on Escape, and returns focus to the button that opened it.
+- **Contrast (checked 2026-12-10, 25 pairs):** all text pairs pass 4.5:1 (lowest: `--muted` on `--lavender` 4.79,
+  `--success-ink` on `--success-soft` 4.74). Stars use `--star` (3.63:1 on white) and `--star-empty`.
+  `--warning` (2.07:1) and `--success` (2.36:1) are too light to carry meaning alone: use them only for borders,
+  dots or icons that sit next to text saying the same thing.
+- **Motion:** every animation must stop under `prefers-reduced-motion`; the global rule in `tokens.css` stops endless
+  ones (iteration count 1), so new animations need nothing extra unless they are driven by JavaScript.

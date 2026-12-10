@@ -313,7 +313,7 @@
 
 .testimonial__rating {
   margin: 0;
-  color: var(--warning);
+  color: var(--star);
   letter-spacing: 0.1em;
 }
 
@@ -512,7 +512,7 @@
 /* the chosen star and every star before it (lower values come first in the DOM, so they sit to the right in RTL) */
 .rating-input__star:has(input:checked),
 .rating-input__star:has(~ .rating-input__star input:checked) {
-  color: var(--warning);
+  color: var(--star);
 }
 
 /* hover preview: the hovered star and the ones before it */
@@ -522,7 +522,7 @@
 
 .rating-input__stars .rating-input__star:hover,
 .rating-input__stars .rating-input__star:has(~ .rating-input__star:hover) {
-  color: var(--warning);
+  color: var(--star);
 }
 
 .rating-input__star:has(input:focus-visible) {

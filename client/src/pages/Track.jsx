@@ -59,7 +59,7 @@ function TicketResult({ ticket }) {
 }
 
 export function Track() {
-  usePageTitle('تتبع الطلب');
+  usePageTitle('تتبع الطلب', 'تابع حالة طلبك برقم الطلب ورقم الجوال الذي استخدمته في الحجز.');
 
   const [form, setForm] = useState({ publicCode: '', phone: '' });
   const [ticket, setTicket] = useState(null);

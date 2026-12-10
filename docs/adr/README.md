@@ -63,3 +63,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [057](0057-dashboard-redesign-and-reviews.md)            | Dashboard redesign, collapsible sidebar, homepage about us and reviews (no CMS) | Accepted              |
 | [058](0058-customer-reviews.md)                          | Customer reviews: verified by ticket code + phone, approved by an admin         | Accepted              |
 | [059](0059-close-refund-by-hand.md)                      | An admin can close a failed refund by hand (MANUAL, note, audit)                | Accepted              |
+| [060](0060-site-polish-and-release-safety.md)            | Icons, link previews, stale-chunk reload, unavailable page, print, keyboard     | Accepted              |

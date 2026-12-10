@@ -107,9 +107,10 @@ describe('api client', () => {
   });
 
   it('copes with an error answer that is not JSON', async () => {
-    fakeFetch(() => new Response('<html>bad gateway</html>', { status: 502 }));
+    // 500: a 502/503/504 page now gets its own message (see 'answers from Nginx' below)
+    fakeFetch(() => new Response('<html>server error</html>', { status: 500 }));
     const error = await api.get('/x').catch((e) => e);
-    expect(error).toMatchObject({ status: 502, code: 'HTTP_ERROR' });
+    expect(error).toMatchObject({ status: 500, code: 'HTTP_ERROR' });
     expect(error.message).toContain('حدث خطأ');
     expect(error.message).not.toContain('html');
   });
@@ -161,5 +162,30 @@ describe('background requests (admin idle timeout)', () => {
     );
     expect(post[1].headers['X-Ramz-Background']).toBe('1');
     expect(post[1].headers['X-CSRF-Token']).toBe('t');
+  });
+});
+
+describe('answers from Nginx instead of the app (T8.8)', () => {
+  it.each([502, 503, 504])(
+    '%i with an HTML page becomes SERVICE_UNAVAILABLE with a clear message',
+    async (status) => {
+      fakeFetch(
+        () => new Response('<html>…</html>', { status, headers: { 'Content-Type': 'text/html' } }),
+      );
+      const error = await api.get('/catalog').catch((e) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status, code: 'SERVICE_UNAVAILABLE' });
+      expect(error.message).toMatch(/غير متاحة مؤقتاً/);
+    },
+  );
+
+  it("keeps the app's own code when a 503 carries our JSON", async () => {
+    fakeFetch(() => jsonResponse({ error: { code: 'MAINTENANCE', message: 'm' } }, 503));
+    await expect(api.get('/catalog')).rejects.toMatchObject({ code: 'MAINTENANCE', message: 'm' });
+  });
+
+  it('other errors without JSON keep the generic message', async () => {
+    fakeFetch(() => new Response('oops', { status: 500 }));
+    await expect(api.get('/catalog')).rejects.toMatchObject({ code: 'HTTP_ERROR' });
   });
 });

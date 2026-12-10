@@ -84,6 +84,18 @@ server {
     add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:" always;
   }
 
+  # T8.8: the app is down or restarting (502) or too slow (504). A calm page instead of Nginx's default. The status
+  # code stays 502/504 (no "="), so Moyasar still retries webhooks and the client shows its own message for API calls.
+  error_page 502 504 @unavailable;
+  location @unavailable {
+    root /usr/share/nginx/maintenance;
+    rewrite ^ /unavailable.html break;
+    default_type text/html;
+    add_header Retry-After 60 always;
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:" always;
+  }
+
   # Moyasar webhooks are NEVER put in maintenance: while the app runs they must be processed. When the app is down,
   # Nginx answers 502 and Moyasar retries; reconciliation (ADR-030) is the backstop.
   location /webhooks/ {

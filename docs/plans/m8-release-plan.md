@@ -49,8 +49,8 @@ The review document itself is not in the repository; the findings below are the 
 - **F3 CI does not run `npm run typecheck`** (already noted in the M6 findings; still true in `ci.yml`).
 - **F4 `server/.env.example` has `ramz_dev_password`** while `docker-compose.yml` uses another local password, so a
   fresh copy of the example cannot reach the local database.
-- **F5 No `client/public/`**: no favicon, app icons, web manifest; `index.html` has no meta description or Open Graph.
-- **F6 After a deploy an old tab fails to load a lazy chunk** (open item of ADR-047). Real with every deploy.
+- **F5 No `client/public/`**: no favicon, app icons, web manifest; `index.html` has no meta description or Open Graph. **FIXED 2026-12-10 (ADR-060)**; og:image/og:url wait for the final domain.
+- **F6 After a deploy an old tab fails to load a lazy chunk** (open item of ADR-047). Real with every deploy. **FIXED 2026-12-10 (ADR-060)**: one guarded reload.
 - **F7 `requirements.md` has no non-functional requirements** (the brief mentions them). I will propose a short NFR
   list in T8.7 from the targets you approve here (RPO, RTO, availability, latency), not invent them now.
 - **F8 Admin employee routes have no limiter of their own** (open item of ADR-047; T8.1).
@@ -123,6 +123,10 @@ The review document itself is not in the repository; the findings below are the 
   refund". If a real refund ever lands here (money returned by bank transfer, a payment removed at Moyasar), it
   stays REFUND_FAILED and the critical alert fires every check. Decide before go-live: add that action (with a
   required note, admin only, audited) or handle such cases in the database by runbook.
+- **F25 (found 2026-12-10, open, not a release blocker) One 243 KB main script and one 62 KB stylesheet.**
+  Lighthouse estimates about 93 KB of JavaScript and 49 KB of CSS unused on the home page. With compression this is
+  roughly 75 KB + 12 KB over the wire. Splitting the dashboard CSS and the shared components out of the public bundle
+  would help slow phones. Revisit after the staging Lighthouse run.
 - **Deviation (T8.5):** the plan said the refund-path fixture would be a staging-only script guarded by a database name
   containing `staging`. Built instead: a local `ramz_e2e` database, and the guard accepts only names ending in `_e2e`
   or `_test`, so no staging or production database can ever be emptied by it. Running the suite against staging is

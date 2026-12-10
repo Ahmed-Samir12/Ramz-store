@@ -244,6 +244,12 @@ Read [vps-guide.md](vps-guide.md) first: day to day you only use `deploy/ramz.sh
 - **Smoke test any time:** `./smoke.sh https://$DOMAIN` (read-only).
 - **Maintenance:** `./maintenance.sh on` -> everything answers 503 with the Arabic page except `/webhooks/`;
   `./maintenance.sh off`. For a restore or a major Postgres upgrade, not for normal deploys.
+- **App down or too slow (ADR-060):** Nginx answers 502/504 with `nginx/maintenance/unavailable.html` (Arabic, `Retry-After: 60`).
+  The code stays 502/504 on purpose: monitors and Moyasar must still see the failure. In the app, API calls show
+  "الخدمة غير متاحة مؤقتاً". Check `docker compose ... ps` and the app logs.
+- **Old tabs after a deploy (F6, ADR-060):** a tab opened before the deploy reloads itself once when it asks for a
+  page file that no longer exists. If customers report a page that keeps showing the error screen right after a
+  deploy, the new build is missing a file: roll back.
 - **Which version runs:** `cat state/images.env` (`ACTIVE` and its `*_IMAGE` digest).
 - **Logs:** `docker compose --env-file state/images.env logs --tail 200 app-blue` (or `app-green`, `nginx`,
   `postgres`). JSON, rotated at 5 x 20 MB per container.
