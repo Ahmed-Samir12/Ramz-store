@@ -36,3 +36,21 @@ Out of scope for v1: performing government services online, collecting governmen
 - FR-13 The admin dashboard shows overall stats, employee performance and live availability.
 - FR-14 Admins manage categories, services, branches and employees, and can reassign tickets.
 - FR-15 Clients can track a ticket with its code and phone number.
+
+## Non-functional requirements (T8.7, finding F7)
+
+Only targets the owner approved are requirements; the last row is a proposal. Where each one is checked is in the last
+column.
+
+| Area             | Requirement                                                                                                             | Source            | Checked by                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------- |
+| Data loss        | At most 1 hour of data lost if the server is lost (RPO 1 h)                                                             | Q2, ADR-053       | hourly backup + `backup_stale` alert                       |
+| Recovery         | Service back within 2 hours after losing the server (RTO 2 h)                                                           | Q7, ADR-053       | monthly restore drill (time in the log)                    |
+| Backup retention | 35 daily and 3 monthly copies                                                                                           | Q7, ADR-053       | bucket lifecycle rules                                     |
+| Speed            | Under 20 bookings/s, 50 tracking lookups/s and 10 payments/s: p95 booking < 500 ms, tracking < 300 ms, webhook < 500 ms | ADR-056           | load test; **not met on the laptop, to verify on staging** |
+| Page quality     | Lighthouse mobile: performance >= 90, accessibility >= 95, best practices >= 95, SEO >= 90                              | M8 brief          | Lighthouse on staging                                      |
+| Accessibility    | Keyboard use everywhere, visible focus, WCAG AA contrast, reduced motion respected                                      | M8 brief, ADR-060 | jsx-a11y lint, keyboard pass, contrast script              |
+| Sessions         | Admin logged out after 2 idle hours; employee after 8 h; temporary password valid 72 h                                  | Q10               | integration tests                                          |
+| Money            | A payment is never refunded twice; no refund without fetching the payment first                                         | ADR-034           | integration tests, refund worker                           |
+| Data retention   | Closed tickets anonymized after 24 months; emails 30 days; webhook rows 90 days                                         | ADR-042, Q15      | `data-retention` job                                       |
+| Availability     | **Proposal, not approved:** 99.5 % a month (about 3.6 hours down), planned maintenance excluded                         | needs the owner   | outside `/healthz` monitor                                 |

@@ -1,0 +1,7 @@
+# Written on the VPS by deploy.sh: active colour, image digests, Nginx upstream, maintenance flag.
+*
+!.gitignore
+!nginx/
+nginx/*
+!nginx/upstream.conf.example
+!images.env.example

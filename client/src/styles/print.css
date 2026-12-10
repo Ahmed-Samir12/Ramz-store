@@ -1,0 +1,71 @@
+/* Print (T8.8): a customer prints the tracking result, an employee prints a ticket. Paper gets the content only:
+   no header, menus, sidebar, chat, buttons or forms; black on white; no shadows; the page's own heading on top.
+   Links keep their text (an address printed after every link would only add noise in Arabic text). */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .skip-link,
+  .top,
+  .foot,
+  .chat,
+  .site-menu,
+  .site-menu__backdrop,
+  .dash-sidebar,
+  .dash-topbar,
+  .dash-backdrop,
+  .dash-header__avatar,
+  .track-form,
+  .track-help,
+  .track-review,
+  .actions,
+  button,
+  .btn,
+  [role='alert'] {
+    display: none !important;
+  }
+
+  main,
+  .wrap,
+  .dash,
+  .dash-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-inline-size: none !important;
+    display: block !important;
+  }
+
+  .card,
+  .hero,
+  .svc-head,
+  .dash-header,
+  .track-result,
+  .ticket-detail {
+    box-shadow: none !important;
+    background: #fff !important;
+    border: 1px solid #999 !important;
+    break-inside: avoid;
+  }
+
+  /* the tracking page lays out form and result side by side on screen; on paper only the result remains */
+  .track-layout {
+    display: block !important;
+  }
+
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  a {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+}

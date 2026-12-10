@@ -234,7 +234,17 @@ integrationDescribe('data retention (review S3, ADR-042)', () => {
     await outboxRow({ status: 'SENT', days: 31 });
     await webhookEvent(91);
 
-    expect(await runRetention()).toEqual({ emails: 1, webhookEvents: 1, tickets: 1 });
-    expect(await runRetention()).toEqual({ emails: 0, webhookEvents: 0, tickets: 0 });
+    expect(await runRetention()).toEqual({
+      emails: 1,
+      webhookEvents: 1,
+      tickets: 1,
+      agreements: 0,
+    });
+    expect(await runRetention()).toEqual({
+      emails: 0,
+      webhookEvents: 0,
+      tickets: 0,
+      agreements: 0,
+    });
   });
 });

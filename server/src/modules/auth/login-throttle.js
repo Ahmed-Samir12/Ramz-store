@@ -21,7 +21,7 @@ import { logger } from '../../shared/logger.js';
 import { createMemoryStore, createRedisStore } from './login-throttle.store.js';
 
 function keyFor(kind, value) {
-  const digest = createHmac('sha256', config.sessionSecret)
+  const digest = createHmac('sha256', config.sessionSecrets[0]) // a rotation resets these counters once (ADR-051)
     .update(`login-throttle:v1:${kind}:${value}`)
     .digest('hex');
   return `rz:login:${kind}:${digest}`;

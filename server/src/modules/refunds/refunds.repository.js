@@ -380,3 +380,20 @@ export function resetRefund(refundId, db = prisma) {
     WHERE id = ${refundId} AND status = 'FAILED'::"RefundStatus"
   `;
 }
+
+// ADR-059: FAILED -> MANUAL, with who, when (database clock) and why. Conditional: a row that is not FAILED is left
+// alone (returns 0), so a retry and a close at the same moment cannot both win.
+/**
+ * @param {number} refundId
+ * @param {number} actorId
+ * @param {string} note
+ * @param {Db} [db]
+ * @returns {Promise<number>}
+ */
+export function closeRefundByHand(refundId, actorId, note, db = prisma) {
+  return db.$executeRaw`
+    UPDATE refunds
+    SET status = 'MANUAL'::"RefundStatus", closed_at = now(), closed_by_id = ${actorId}::int, close_note = ${note}
+    WHERE id = ${refundId} AND status = 'FAILED'::"RefundStatus"
+  `;
+}

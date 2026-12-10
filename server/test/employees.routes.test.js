@@ -40,6 +40,7 @@ function staffRow(id, role, overrides = {}) {
     branchId: 1,
     mustChangePassword: false,
     passwordChangedAt: null,
+    createdAt: new Date(), // the 72-hour temporary-password clock starts here (T8.1)
     passwordHash: hash,
     ...overrides,
   };
@@ -313,5 +314,23 @@ describe('deactivate, activate, reset password', () => {
     expect(res.status).toBe(200);
     expect(res.body.temporaryPassword.length).toBeGreaterThanOrEqual(12);
     expect(mocks.repo.setTemporaryPassword.mock.calls[0][1]).toMatch(/^\$argon2id\$/);
+  });
+});
+
+// T8.1: a stolen admin session cannot create accounts or reset passwords in bulk.
+describe('write limit per admin (T8.1)', () => {
+  it('allows 30 writes in 15 minutes, then answers 429; reads still work', async () => {
+    const fresh = createApp(); // its own limiter counters
+    const { agent, csrfToken } = await loginAs(fresh, 'admin@ramz.test', PASSWORD);
+    const h = { 'X-CSRF-Token': csrfToken };
+    for (let i = 0; i < 30; i += 1) {
+      expect((await agent.post('/api/v1/admin/employees/7/deactivate').set(h)).status).not.toBe(
+        429,
+      );
+    }
+    const blocked = await agent.post('/api/v1/admin/employees/7/reset-password').set(h);
+    expect(blocked.status).toBe(429);
+    expect(mocks.repo.setTemporaryPassword).not.toHaveBeenCalled();
+    expect((await agent.get('/api/v1/admin/employees')).status).toBe(200);
   });
 });

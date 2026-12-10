@@ -30,7 +30,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [024](0024-visual-form-builder-and-quantity-field.md)    | Visual form builder, stable field names, system `quantity` field                | Accepted              |
 | [025](0025-booking-idempotency-proposal.md)              | Booking idempotency key on tickets                                              | Accepted              |
 | [026](0026-design-system-tokens-and-plain-css.md)        | Design system as CSS tokens in plain CSS                                        | Accepted              |
-| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP               | Accepted              |
+| [027](0027-moyasar-payments.md)                          | Moyasar payments: one settle(), extra money refunded, payment CSP               | Accepted (CSP: 052)   |
 | [028](0028-payment-attempts-and-refund-amount.md)        | One payment row per gateway attempt, refund amount                              | Accepted              |
 | [029](0029-ticket-state-machine-single-writer.md)        | Ticket status has one writer                                                    | Accepted              |
 | [030](0030-payment-intents.md)                           | Payments through Moyasar payment intents                                        | Accepted              |
@@ -51,3 +51,16 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [045](0045-recharts-and-dashboard-shell.md)              | Recharts (lazy chunk) and a dashboard shell outside the public layout           | Accepted              |
 | [046](0046-self-service-account.md)                      | Self-service account /me: name, email with password, existing password change   | Amended by ADR-047    |
 | [047](0047-m7-followups.md)                              | M7 follow-ups: name, lazy pages, indexes, range, CSV, employees, email link     | Accepted              |
+| [048](0048-hosting-and-topology.md)                      | Hosting: one Hostinger VPS, Docker Compose, Nginx + certbot, blue/green         | Accepted              |
+| [049](0049-container-image-and-database-roles.md)        | Container image, explicit migrations, least-privilege database roles            | Accepted              |
+| [050](0050-release-process.md)                           | Release process: digests, staging first, approval, expand/contract, rollback    | Accepted              |
+| [051](0051-secrets-and-rotation.md)                      | Secrets: strict production checks, rotation without logging everyone out        | Accepted              |
+| [052](0052-bundled-payment-form.md)                      | Moyasar card form bundled and served from our origin (no CDN in the CSP)        | Accepted              |
+| [053](0053-backups-and-restore.md)                       | Backups: hourly encrypted dumps off-site, restore drill, payment reconciliation | Accepted              |
+| [054](0054-monitoring-and-alerts.md)                     | Monitoring: job heartbeats, in-app alert check, Telegram/email, dead-man switch | Accepted              |
+| [055](0055-privacy-requests-and-notice.md)               | Customer privacy requests (code + phone), agreement retention, no privacy page  | Accepted              |
+| [056](0056-e2e-load-and-resilience.md)                   | Browser e2e tests (Playwright, sandbox), local load test, drills                | Accepted              |
+| [057](0057-dashboard-redesign-and-reviews.md)            | Dashboard redesign, collapsible sidebar, homepage about us and reviews (no CMS) | Accepted              |
+| [058](0058-customer-reviews.md)                          | Customer reviews: verified by ticket code + phone, approved by an admin         | Accepted              |
+| [059](0059-close-refund-by-hand.md)                      | An admin can close a failed refund by hand (MANUAL, note, audit)                | Accepted              |
+| [060](0060-site-polish-and-release-safety.md)            | Icons, link previews, stale-chunk reload, unavailable page, print, keyboard     | Accepted              |

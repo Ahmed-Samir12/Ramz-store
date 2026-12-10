@@ -11,3 +11,5 @@
 - [ ] No secrets, personal data or unescaped Pug output added
 - [ ] **Did a decision change?** If yes, add or update an ADR in `docs/adr/` and mark the old one superseded
 - [ ] `docs/tasks.md` updated (task status)
+- [ ] **Migrations are expand/contract** (ADR-050): the version still serving can run on the new schema; nothing is
+      dropped in the same release that stops using it

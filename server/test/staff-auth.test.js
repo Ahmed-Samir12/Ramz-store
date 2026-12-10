@@ -15,7 +15,7 @@ vi.mock('../src/modules/auth/auth.repository.js', () => mocks.auth);
 const { createApp } = await import('../src/app.js');
 const { config } = await import('../src/config.js');
 const { hashPassword } = await import('../src/shared/password.js');
-const { isSessionFresh } = await import('../src/modules/auth/staff-session.js');
+const { ADMIN_IDLE_MINUTES, isSessionFresh } = await import('../src/modules/auth/staff-session.js');
 
 const PASSWORD = 'correct horse battery staple';
 const HOUR = 60 * 60 * 1000;
@@ -31,6 +31,7 @@ function row(id, email, overrides = {}) {
     branchId: 1,
     mustChangePassword: false,
     passwordChangedAt: null,
+    createdAt: new Date(), // the 72-hour temporary-password clock starts here (T8.1)
     passwordHash: hash,
     ...overrides,
   };
@@ -342,8 +343,10 @@ describe('session', () => {
   });
 
   it('a session lives 8 hours at most, even if it is used all the time (copied cookies expire)', async () => {
+    // An EMPLOYEE: admins also have the 30-minute idle rule (tested below), which would end this session sooner.
+    mocks.staff.set('emp@ramz.test', row(5, 'emp@ramz.test', { role: 'EMPLOYEE' }));
     const start = Date.now();
-    const { res } = await loginAs(app, 'admin@ramz.test', PASSWORD);
+    const { res } = await loginAs(app, 'emp@ramz.test', PASSWORD);
     const cookies = cookieHeader(res);
     const me = () => request(app).get('/api/v1/staff/me').set('Cookie', cookies);
 
@@ -352,6 +355,68 @@ describe('session', () => {
 
     vi.spyOn(Date, 'now').mockReturnValue(start + 8 * HOUR + 1000);
     expect((await me()).status).toBe(401);
+  });
+});
+
+// T8.1: an admin session ends after ADMIN_IDLE_MINUTES (2 hours) without activity; background polling is not activity.
+describe('admin idle timeout (T8.1)', () => {
+  const MINUTE = 60 * 1000;
+  async function session(email) {
+    const start = Date.now();
+    const { res } = await loginAs(app, email, PASSWORD);
+    const cookies = cookieHeader(res);
+    const at = (minutes) => vi.spyOn(Date, 'now').mockReturnValue(start + minutes * MINUTE);
+    const me = (background = false) => {
+      const req = request(app).get('/api/v1/staff/me').set('Cookie', cookies);
+      return background ? req.set('X-Ramz-Background', '1') : req;
+    };
+    return { at, me };
+  }
+
+  const IDLE = ADMIN_IDLE_MINUTES;
+
+  it('is 2 hours (owner decision 2026-12-09)', () => {
+    expect(IDLE).toBe(120);
+  });
+
+  it('ends an admin session after the idle time, with its own code', async () => {
+    const { at, me } = await session('admin@ramz.test');
+    at(10);
+    expect((await me()).status).toBe(200);
+    at(10 + IDLE - 1);
+    expect((await me(true)).status).toBe(200); // just inside the limit (background: does not reset the clock)
+    at(10 + IDLE + 1);
+    const res = await me();
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('SESSION_IDLE');
+    at(10 + IDLE + 2);
+    expect((await me()).status).toBe(401); // destroyed, not just refused once
+  });
+
+  it('keeps an admin who keeps working logged in past the idle time', async () => {
+    const { at, me } = await session('admin@ramz.test');
+    const step = IDLE - 10;
+    for (const minute of [step, 2 * step, 3 * step]) {
+      at(minute);
+      expect((await me()).status).toBe(200);
+    }
+  });
+
+  it('does not count background polling as activity', async () => {
+    const { at, me } = await session('admin@ramz.test');
+    for (const minute of [10, IDLE / 2, IDLE - 1]) {
+      at(minute);
+      expect((await me(true)).status).toBe(200);
+    }
+    at(IDLE + 1);
+    expect((await me(true)).status).toBe(401);
+  });
+
+  it('does not apply to employees (their counter screen is open all shift)', async () => {
+    mocks.staff.set('emp@ramz.test', row(5, 'emp@ramz.test', { role: 'EMPLOYEE' }));
+    const { at, me } = await session('emp@ramz.test');
+    at(5 * 60);
+    expect((await me(true)).status).toBe(200);
   });
 });
 
@@ -423,5 +488,45 @@ describe('logout', () => {
     expect(
       (await agent.post('/api/v1/staff/logout').set('X-CSRF-Token', body.csrfToken)).status,
     ).toBe(204);
+  });
+});
+
+// T8.1: a temporary password (new account or admin reset) works for 72 hours, then only the admin can issue a new one.
+describe('temporary password expiry (T8.1)', () => {
+  const ago = (hours) => new Date(Date.now() - hours * HOUR);
+  const temp = (overrides) => row(9, 'temp@ramz.test', { mustChangePassword: true, ...overrides });
+
+  it('accepts a temporary password up to 72 hours after it was issued', async () => {
+    mocks.staff.set('temp@ramz.test', temp({ createdAt: ago(71) }));
+    const res = await attempt(await anonymousBrowser(), 'temp@ramz.test', PASSWORD);
+    expect(res.status).toBe(200);
+    expect(res.body.staff.mustChangePassword).toBe(true);
+  });
+
+  it('refuses it after 72 hours with its own code, counted from the last reset', async () => {
+    mocks.staff.set('temp@ramz.test', temp({ createdAt: ago(500), passwordChangedAt: ago(73) }));
+    const res = await attempt(await anonymousBrowser(), 'temp@ramz.test', PASSWORD);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('TEMPORARY_PASSWORD_EXPIRED');
+    expect(cookieHeader(res)).not.toMatch(/sid/i); // no session was started
+  });
+
+  it('a recent reset gives an old account a fresh 72 hours', async () => {
+    mocks.staff.set('temp@ramz.test', temp({ createdAt: ago(500), passwordChangedAt: ago(1) }));
+    expect((await attempt(await anonymousBrowser(), 'temp@ramz.test', PASSWORD)).status).toBe(200);
+  });
+
+  it('says nothing about expiry to someone with the WRONG password', async () => {
+    mocks.staff.set('temp@ramz.test', temp({ createdAt: ago(500) }));
+    const res = await attempt(await anonymousBrowser(), 'temp@ramz.test', 'wrong password here');
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('never expires a password the employee chose', async () => {
+    mocks.staff.set(
+      'temp@ramz.test',
+      temp({ mustChangePassword: false, passwordChangedAt: ago(5000) }),
+    );
+    expect((await attempt(await anonymousBrowser(), 'temp@ramz.test', PASSWORD)).status).toBe(200);
   });
 });

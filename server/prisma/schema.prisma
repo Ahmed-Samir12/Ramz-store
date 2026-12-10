@@ -45,6 +45,8 @@ enum RefundStatus {
   PENDING
   SUCCEEDED
   FAILED
+  // ADR-059: closed by an admin, the money was returned outside the system (closed_* say who, when, why).
+  MANUAL
 }
 
 enum EmailKind {
@@ -60,6 +62,12 @@ enum EmailStatus {
   PENDING
   SENT
   FAILED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
 }
 
 enum ServicePricingModel {
@@ -137,31 +145,33 @@ model Branch {
 }
 
 model Employee {
-  id                 Int              @id @default(autoincrement())
-  branchId           Int?             @map("branch_id")
-  branch             Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  email              String           @unique
-  fullName           String           @map("full_name")
-  passwordHash       String           @map("password_hash")
-  role               EmployeeRole     @default(EMPLOYEE)
-  active             Boolean          @default(true)
-  mustChangePassword Boolean          @default(true) @map("must_change_password")
-  passwordChangedAt  DateTime?        @map("password_changed_at") @db.Timestamptz(3)
+  id                   Int              @id @default(autoincrement())
+  branchId             Int?             @map("branch_id")
+  branch               Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  email                String           @unique
+  fullName             String           @map("full_name")
+  passwordHash         String           @map("password_hash")
+  role                 EmployeeRole     @default(EMPLOYEE)
+  active               Boolean          @default(true)
+  mustChangePassword   Boolean          @default(true) @map("must_change_password")
+  passwordChangedAt    DateTime?        @map("password_changed_at") @db.Timestamptz(3)
   // ADR-047: an email change waiting for its confirmation link. All three set or all null (CHECK). Only the SHA-256
   // of the token is stored; the token itself exists only in the email sent to the new address.
-  pendingEmail         String?   @map("pending_email")
-  emailChangeTokenHash String?   @map("email_change_token_hash")
-  emailChangeExpiresAt DateTime? @map("email_change_expires_at") @db.Timestamptz(3)
-  availabilityPref   AvailabilityPref @default(AVAILABLE) @map("availability_pref")
-  lastSeenAt         DateTime?        @map("last_seen_at") @db.Timestamptz(3)
-  maxOpenTickets     Int              @default(3) @map("max_open_tickets")
-  lastAssignedAt     DateTime?        @map("last_assigned_at") @db.Timestamptz(3)
-  failedLoginCount   Int              @default(0) @map("failed_login_count")
-  lockedUntil        DateTime?        @map("locked_until") @db.Timestamptz(3)
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tickets            Ticket[]         @relation("AssignedTickets")
-  notifiedTickets    Ticket[]         @relation("NotifiedBy")
+  pendingEmail         String?          @map("pending_email")
+  emailChangeTokenHash String?          @map("email_change_token_hash")
+  emailChangeExpiresAt DateTime?        @map("email_change_expires_at") @db.Timestamptz(3)
+  availabilityPref     AvailabilityPref @default(AVAILABLE) @map("availability_pref")
+  lastSeenAt           DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  maxOpenTickets       Int              @default(3) @map("max_open_tickets")
+  lastAssignedAt       DateTime?        @map("last_assigned_at") @db.Timestamptz(3)
+  failedLoginCount     Int              @default(0) @map("failed_login_count")
+  lockedUntil          DateTime?        @map("locked_until") @db.Timestamptz(3)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tickets              Ticket[]         @relation("AssignedTickets")
+  notifiedTickets      Ticket[]         @relation("NotifiedBy")
+  reviewDecisions      Review[]         @relation("ReviewDecisions")
+  refundClosures       Refund[]         @relation("RefundClosures")
 
   @@index([branchId, active])
   @@map("employees")
@@ -222,6 +232,7 @@ model Ticket {
   payments    Payment[]
   events      TicketEvent[]
   emailOutbox EmailOutbox[]
+  review      Review?
 
   @@index([status, dueAt])
   @@index([employeeId, status])
@@ -264,6 +275,11 @@ model Refund {
   nextAttemptAt   DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
   lastErrorCode   String?      @map("last_error_code")
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  closedAt   DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedById Int?      @map("closed_by_id")
+  closedBy   Employee? @relation("RefundClosures", fields: [closedById], references: [id], onDelete: Restrict)
+  closeNote  String?   @map("close_note")
 
   @@index([status, nextAttemptAt])
   @@map("refunds")
@@ -336,6 +352,8 @@ model MonthlyAgreement {
 
   currentPeriodStartAt DateTime? @map("current_period_start_at") @db.Timestamptz(3)
   currentPeriodEndAt   DateTime? @map("current_period_end_at") @db.Timestamptz(3)
+  // T8.4, ADR-055: set when the customer's name, phone and email were removed (retention or a customer request).
+  anonymizedAt         DateTime? @map("anonymized_at") @db.Timestamptz(3)
 
   tickets Ticket[]
 
@@ -357,4 +375,46 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
   @@map("audit_log")
+}
+
+// T8.3, ADR-054: written by the job runner around every run; read by the alert rules.
+model JobRun {
+  name           String    @id
+  lastStartedAt  DateTime? @map("last_started_at") @db.Timestamptz(3)
+  lastSuccessAt  DateTime? @map("last_success_at") @db.Timestamptz(3)
+  lastErrorAt    DateTime? @map("last_error_at") @db.Timestamptz(3)
+  lastErrorCode  String?   @map("last_error_code")
+  lastDurationMs Int?      @map("last_duration_ms")
+
+  @@map("job_runs")
+}
+
+// T8.3, ADR-054: one row per alert rule that has fired; shared by the app instances so a message is sent once.
+model AlertState {
+  rule           String    @id
+  firingSince    DateTime? @map("firing_since") @db.Timestamptz(3)
+  lastNotifiedAt DateTime? @map("last_notified_at") @db.Timestamptz(3)
+  lastValue      String?   @map("last_value")
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("alert_state")
+}
+
+// T8.8, ADR-058: a customer's review of one completed ticket; shown publicly only once an admin approves it.
+model Review {
+  id          Int          @id @default(autoincrement())
+  ticketId    Int          @unique @map("ticket_id")
+  ticket      Ticket       @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  displayName String       @map("display_name")
+  rating      Int          @db.SmallInt
+  body        String
+  status      ReviewStatus @default(PENDING)
+  consentAt   DateTime     @map("consent_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt   DateTime?    @map("decided_at") @db.Timestamptz(3)
+  decidedById Int?         @map("decided_by_id")
+  decidedBy   Employee?    @relation("ReviewDecisions", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@map("reviews")
 }

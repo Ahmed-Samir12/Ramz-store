@@ -42,7 +42,7 @@ vi.mock('../src/modules/catalog-admin/catalog-admin.repository.js', () => mocks.
 // otherwise it would answer 401/403 for catalog paths and hide a missing guard in catalog-admin.
 vi.mock('../src/modules/employees/employees.routes.js', async () => {
   const { Router } = await import('express');
-  return { employeesAdminRouter: Router() };
+  return { employeesAdminRouter: () => Router() };
 });
 vi.mock('../src/shared/audit.js', () => ({ recordAudit: mocks.recordAudit }));
 
@@ -105,6 +105,7 @@ function staffRow(id, role, mustChangePassword, hash) {
     branchId: 1,
     mustChangePassword,
     passwordChangedAt: null,
+    createdAt: new Date(), // the 72-hour temporary-password clock starts here (T8.1)
     passwordHash: hash,
   };
 }

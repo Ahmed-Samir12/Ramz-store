@@ -7,7 +7,10 @@ import { useSubmit } from '../../hooks/useSubmit.js';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 
 // The server answers every login failure with the same message (no hint about which part was wrong),
-// and throttles attempts. We just show what it says.
+// and throttles attempts. We just show what it says. One exception: a CORRECT temporary password older than 72 hours
+// (T8.1). Saying so helps the employee and tells an attacker nothing (they would need the password first).
+const EXPIRED_TEMPORARY =
+  'انتهت صلاحية كلمة المرور المؤقتة (72 ساعة). اطلب من المدير إعادة تعيينها.';
 export function Login() {
   usePageTitle('دخول الموظفين');
   const { status, staff, login } = useAuth();
@@ -49,7 +52,9 @@ export function Login() {
         />
         {submit.error && (
           <p className="alert" role="alert">
-            {submit.error.message}
+            {submit.error.code === 'TEMPORARY_PASSWORD_EXPIRED'
+              ? EXPIRED_TEMPORARY
+              : submit.error.message}
           </p>
         )}
         <button className="btn" type="submit" disabled={submit.busy}>

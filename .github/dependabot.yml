@@ -4,3 +4,27 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # T8.1 / T8.6: npm (both workspaces share the root lock file) and the pinned base images.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      dev-tools:
+        dependency-type: development
+        update-types: [minor, patch]
+      production-patches:
+        dependency-type: production
+        update-types: [patch]
+
+  - package-ecosystem: docker
+    directories: [/]
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directories: [/deploy]
+    schedule:
+      interval: weekly

@@ -1,9 +1,20 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App.jsx';
 import { fakeApi } from '../../test/fakeApi.js';
+
+// The charts (Recharts) and this page are lazy chunks: the first test that shows a chart used to pay for compiling them
+// (about 3 s alone, 25 s in the full parallel run, so it timed out; finding F13 in the M8 plan). Compile them once here,
+// before any test runs, with a generous limit for this one-time cost. No assertion or test timeout changes.
+beforeAll(async () => {
+  await Promise.all([
+    import('../../components/charts/charts.jsx'),
+    import('./AdminOverviewPage.jsx'),
+    import('./AdminLayout.jsx'),
+  ]);
+}, 60_000);
 
 afterEach(() => vi.unstubAllGlobals());
 

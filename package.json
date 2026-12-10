@@ -29,14 +29,17 @@
     "db:status": "npm run db:status -w server",
     "db:studio": "npm run db:studio -w server",
     "db:seed": "npm run db:seed -w server",
-    "check": "npm run lint && npm run format:check && npm test && npm run build"
+    "check": "npm run lint && npm run format:check && npm test && npm run build",
+    "e2e": "npm run build && playwright test -c e2e/playwright.config.js"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "concurrently": "10.0.7",
     "prettier": "3.9.10"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
-    "prisma@7.10.1": true
+    "prisma@7.10.1": true,
+    "argon2@0.45.2": false
   }
 }

@@ -16,7 +16,7 @@ import { createMemoryStore, createRedisStore } from '../auth/login-throttle.stor
 import { MAX_FAILED_PER_CODE, WINDOW_MS } from './tracking.policy.js';
 
 function keyFor(publicCode) {
-  const digest = createHmac('sha256', config.sessionSecret)
+  const digest = createHmac('sha256', config.sessionSecrets[0]) // a rotation resets these counters once (ADR-051)
     .update(`track-throttle:v1:code:${publicCode}`)
     .digest('hex');
 

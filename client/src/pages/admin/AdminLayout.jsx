@@ -17,6 +17,7 @@ const ADMIN_NAV = [
   { to: '/admin/availability', label: 'الحضور', icon: 'clock' },
   { to: '/admin/refunds', label: 'الاستردادات', icon: 'refund' },
   { to: '/admin/notifications', label: 'إبلاغ العملاء', icon: 'bell' },
+  { to: '/admin/reviews', label: 'آراء العملاء', icon: 'quote' },
   { to: '/me', label: 'حسابي', icon: 'user' },
 ];
 

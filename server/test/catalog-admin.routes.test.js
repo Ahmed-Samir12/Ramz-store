@@ -53,6 +53,7 @@ function staffRow(id, role) {
     branchId: 1,
     mustChangePassword: false,
     passwordChangedAt: null,
+    createdAt: new Date(), // the 72-hour temporary-password clock starts here (T8.1)
     passwordHash: hash,
   };
 }

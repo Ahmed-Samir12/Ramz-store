@@ -1,0 +1,5 @@
+# Real secrets live only on the VPS (mode 0600). Only the templates are in git.
+*
+!.gitignore
+!README.md
+!*.example

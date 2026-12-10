@@ -211,3 +211,465 @@
 .steps__item p {
   margin: 0;
 }
+
+/* ---- T8.8: about us, testimonials, closing call to action ------------------------------------------------------- */
+
+.home-section {
+  margin-block-start: var(--space-7);
+}
+
+.home-section .section-title {
+  margin-block-start: 0;
+}
+
+.about {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  border-radius: 1.5rem;
+  background: var(--lavender);
+}
+
+.about__lead {
+  margin: 0;
+  max-inline-size: 38rem;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  line-height: 1.9;
+}
+
+.about__points {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about__point {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.about__point h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  color: var(--navy);
+}
+
+.about__point p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.about__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.875rem;
+  background: var(--primary);
+  color: #fff;
+}
+
+@media (min-width: 60rem) {
+  .about {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: var(--space-7);
+    padding: var(--space-7);
+  }
+}
+
+.testimonials {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.testimonial {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.testimonial__mark {
+  color: var(--indigo);
+}
+
+.testimonial__rating {
+  margin: 0;
+  color: var(--star);
+  letter-spacing: 0.1em;
+}
+
+.testimonial__text {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.9;
+}
+
+.testimonial__by {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.testimonials-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.testimonials-empty__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  margin-block-end: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--lavender);
+  color: var(--primary);
+}
+
+.testimonials-empty__title {
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.testimonials-empty .muted {
+  margin: 0;
+  max-inline-size: 28rem;
+}
+
+.home-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-block: var(--space-7) var(--space-6);
+  padding: var(--space-6) var(--space-5);
+  border-radius: 1.5rem;
+  /* brand purple, not navy: the footer right below is navy and the two would merge */
+  background: var(--primary);
+  color: #fff;
+}
+
+.home-cta h2 {
+  margin: 0 0 var(--space-2);
+  color: #fff;
+  font-size: var(--text-xl);
+}
+
+.home-cta p {
+  margin: 0;
+  color: rgb(255 255 255 / 80%);
+}
+
+.home-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.btn--light {
+  background: #fff;
+  color: var(--primary);
+}
+
+.btn--light:hover {
+  background: var(--lavender);
+  color: var(--primary-hover);
+}
+
+.btn--outline-light {
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: transparent;
+  color: #fff;
+}
+
+.btn--outline-light:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.home-cta .btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (min-width: 60rem) {
+  .home-cta {
+    padding: var(--space-6) var(--space-7);
+  }
+}
+
+/* dev preview banner over the invented sample reviews (never in the production build) */
+.testimonials-preview {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3) 0.375rem;
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ---- review form (ADR-058) ---------------------------------------------------------------------------------------- */
+
+.home-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.home-section__head .section-title {
+  margin: 0;
+}
+
+.review-form {
+  max-inline-size: 42rem;
+}
+
+.review-form__row {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .review-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.review-form__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.rating-input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating-input legend {
+  margin-block-end: var(--space-2);
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.rating-input__stars {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.rating-input__star {
+  position: relative;
+  cursor: pointer;
+  color: var(--line-strong);
+  font-size: 2rem;
+  line-height: 1;
+  transition: color var(--ease);
+}
+
+.rating-input__star input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* the chosen star and every star before it (lower values come first in the DOM, so they sit to the right in RTL) */
+.rating-input__star:has(input:checked),
+.rating-input__star:has(~ .rating-input__star input:checked) {
+  color: var(--star);
+}
+
+/* hover preview: the hovered star and the ones before it */
+.rating-input__stars:hover .rating-input__star {
+  color: var(--line-strong);
+}
+
+.rating-input__stars .rating-input__star:hover,
+.rating-input__stars .rating-input__star:has(~ .rating-input__star:hover) {
+  color: var(--star);
+}
+
+.rating-input__star:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.rating-input__label {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.review-done {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-inline-size: 32rem;
+  margin: var(--space-7) auto;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.review-done h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--navy);
+}
+
+.review-done p {
+  margin: 0;
+}
+
+.review-done__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+
+.track-review {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--lavender);
+}
+
+/* ---- T8.8: hero motion, section dividers, page background ------------------------------------------------------- */
+
+/* The hero picture floats a little up and down: one slow, quiet motion on the page. Off for reduced motion
+   (the global rule only shortens durations, which would make an endless animation flicker). */
+.art {
+  animation: art-float 6s ease-in-out infinite;
+}
+
+@keyframes art-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art {
+    animation: none;
+  }
+}
+
+/* Phones see the picture too, smaller and under the text. */
+@media (max-width: 39.99rem) {
+  .art {
+    display: block;
+    max-inline-size: 16rem;
+  }
+}
+
+/* Page background: an original drawing in CSS (no photo, so nothing to license): two soft colour glows behind the
+   hero and a faint dot grid that fades out down the page. Only the homepage. */
+main:has(.home) {
+  background:
+    radial-gradient(40rem 26rem at 85% -4rem, rgb(99 85 214 / 16%), transparent 70%),
+    radial-gradient(34rem 24rem at 5% 30rem, rgb(78 168 222 / 12%), transparent 70%),
+    radial-gradient(circle at 1px 1px, rgb(67 52 176 / 10%) 1px, transparent 0) 0 0 / 22px 22px;
+}
+
+.home {
+  position: relative;
+}
+
+/* Divider between sections: a fading line with the brand diamond in the middle. */
+.home-divider {
+  position: relative;
+  block-size: 1px;
+  margin-block: var(--space-7) 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--line) 20%,
+    rgb(99 85 214 / 35%) 50%,
+    var(--line) 80%,
+    transparent
+  );
+}
+
+.home-divider::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 2px solid var(--primary);
+  border-radius: 3px;
+  background: var(--bg);
+  transform: translate(50%, -50%) rotate(45deg);
+}
+
+.home-divider + .home-section,
+.home-divider + .home-block {
+  margin-block-start: var(--space-6);
+}
+
+.home-block .section-title,
+.home-section .section-title {
+  position: relative;
+  padding-block-end: var(--space-2);
+}
+
+/* a short accent bar under each section title */
+.home-block .section-title::after,
+.home-section .section-title::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 2.5rem;
+  block-size: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--primary), #8b7cf0);
+}

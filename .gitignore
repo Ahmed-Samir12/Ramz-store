@@ -10,3 +10,10 @@ dist/
 server/src/generated/
 # Rendered email previews (npm run email:preview).
 server/email-preview/
+# Image scan reports and SBOMs (deploy/ci/scan.sh); CI keeps them as artifacts.
+sbom/
+
+# End-to-end runs (T8.5): fixture file with the run's random password, reports and traces
+e2e/.state.json
+e2e/report/
+e2e/results/

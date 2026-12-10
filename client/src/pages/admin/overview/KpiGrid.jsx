@@ -14,71 +14,78 @@ export function KpiGrid({ overview, loading }) {
     k && p ? { current: k[key], previous: p[key], higherIsBetter } : undefined;
 
   return (
-    <div className="kpi-grid kpi-grid--wide">
-      <StatCard
-        label="إجمالي التذاكر"
-        icon="ticket"
-        loading={loading}
-        value={k && formatCount(k.tickets)}
-        hint={`المدفوعة خلال ${period}`}
-        compare={compare('tickets')}
-      />
-      <StatCard
-        label="الطلبات المكتملة"
-        icon="check"
-        tone="success"
-        loading={loading}
-        value={k && formatCount(k.completed)}
-        hint={period}
-        compare={compare('completed')}
-      />
-      <StatCard
-        label="الطلبات المفتوحة"
-        icon="clock"
-        tone="info"
-        loading={loading}
-        value={overview && formatCount(overview.open.total)}
-        hint={
-          overview &&
-          `الآن: ${formatCount(overview.open.unassigned)} بانتظار الإسناد، ${formatCount(overview.open.inProgress)} قيد التنفيذ`
-        }
-      />
-      <StatCard
-        label="الطلبات منتهية المهلة"
-        icon="alert"
-        tone="danger"
-        loading={loading}
-        value={k && formatCount(k.timedOut)}
-        hint={period}
-        compare={compare('timedOut', false)}
-      />
-      <StatCard
-        label="إجمالي الإيرادات المحصلة"
-        icon="money"
-        tone="success"
-        loading={loading}
-        value={k && formatSar(k.collectedHalalas)}
-        hint="المدفوعات الناجحة فقط"
-        compare={compare('collectedHalalas')}
-      />
-      <StatCard
-        label="المبالغ المستردة"
-        icon="refund"
-        tone="warning"
-        loading={loading}
-        value={k && formatSar(k.refundedHalalas)}
-        hint="الاستردادات الناجحة فقط"
-        compare={compare('refundedHalalas', false)}
-      />
-      <StatCard
-        label="صافي المبالغ المحصلة"
-        icon="wallet"
-        tone="primary"
-        loading={loading}
-        value={k && formatSar(k.netHalalas)}
-        hint="المحصل ناقص المسترد"
-        compare={compare('netHalalas')}
-      />
-    </div>
+    <>
+      <div className="kpi-grid kpi-grid--four">
+        <StatCard
+          label="إجمالي التذاكر"
+          icon="ticket"
+          loading={loading}
+          value={k && formatCount(k.tickets)}
+          hint={`المدفوعة خلال ${period}`}
+          compare={compare('tickets')}
+        />
+        <StatCard
+          label="الطلبات المكتملة"
+          icon="check"
+          tone="success"
+          loading={loading}
+          value={k && formatCount(k.completed)}
+          hint={period}
+          compare={compare('completed')}
+        />
+        <StatCard
+          label="الطلبات المفتوحة"
+          icon="clock"
+          tone="info"
+          loading={loading}
+          value={overview && formatCount(overview.open.total)}
+          hint={
+            overview &&
+            `الآن: ${formatCount(overview.open.unassigned)} بانتظار الإسناد، ${formatCount(overview.open.inProgress)} قيد التنفيذ`
+          }
+        />
+        <StatCard
+          label="الطلبات منتهية المهلة"
+          icon="alert"
+          tone="danger"
+          loading={loading}
+          value={k && formatCount(k.timedOut)}
+          hint={period}
+          compare={compare('timedOut', false)}
+        />
+      </div>
+      <div className="kpi-strip" role="group" aria-label="المبالغ">
+        <StatCard
+          variant="strip"
+          label="إجمالي الإيرادات المحصلة"
+          icon="money"
+          tone="success"
+          loading={loading}
+          value={k && formatSar(k.collectedHalalas)}
+          hint="المدفوعات الناجحة فقط"
+          compare={compare('collectedHalalas')}
+        />
+        <StatCard
+          variant="strip"
+          label="المبالغ المستردة"
+          icon="refund"
+          tone="warning"
+          loading={loading}
+          value={k && formatSar(k.refundedHalalas)}
+          hint="الاستردادات الناجحة فقط"
+          compare={compare('refundedHalalas', false)}
+        />
+        <StatCard
+          variant="strip"
+          label="صافي المبالغ المحصلة"
+          icon="wallet"
+          tone="primary"
+          loading={loading}
+          value={k && formatSar(k.netHalalas)}
+          hint="المحصل ناقص المسترد"
+          compare={compare('netHalalas')}
+        />
+      </div>
+    </>
   );
 }

@@ -75,13 +75,19 @@ export function buildAlerts({ board, overview, notifications }) {
 
 const ICON = { danger: 'alert', warning: 'clock', info: 'refund' };
 
+// The severity in words, not only in colour (WCAG 1.4.1).
+const SEVERITY = { danger: 'عاجل', warning: 'تنبيه', info: 'للعلم' };
+
 export function OperationalAlerts({ board, overview, notifications, ready }) {
   const alerts = buildAlerts({ board, overview, notifications });
   return (
     <section aria-labelledby="alerts-title" className="dash-section">
-      <h2 id="alerts-title" className="dash-section__title">
-        تنبيهات تشغيلية
-      </h2>
+      <div className="dash-section__head">
+        <h2 id="alerts-title" className="dash-section__title">
+          تنبيهات تشغيلية
+        </h2>
+        {alerts.length > 0 && <span className="ops-alerts__count">{alerts.length}</span>}
+      </div>
       {alerts.length === 0 ? (
         ready && (
           <p className="dash-ok">
@@ -93,8 +99,13 @@ export function OperationalAlerts({ board, overview, notifications, ready }) {
         <ul className="ops-alerts">
           {alerts.map((alert) => (
             <li key={alert.id} className={`ops-alert ops-alert--${alert.tone}`}>
-              <Icon name={ICON[alert.tone]} size={20} />
-              <p>{alert.text}</p>
+              <span className="ops-alert__icon">
+                <Icon name={ICON[alert.tone]} size={18} />
+              </span>
+              <p>
+                <span className="ops-alert__severity">{SEVERITY[alert.tone]}</span>
+                {alert.text}
+              </p>
               {alert.to && (
                 <Link to={alert.to} className="ops-alert__link">
                   {alert.action}

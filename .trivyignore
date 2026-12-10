@@ -1,0 +1,2 @@
+# Accepted image-scan findings (T8.6, ADR-049). One line per CVE, each with: why it does not apply or cannot be fixed,
+# who accepted it, and when to look again. Reviewed at every release. Empty means none accepted.

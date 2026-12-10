@@ -4,3 +4,6 @@ package-lock.json
 server/src/generated
 server/prisma/migrations
 client/dist
+sbom
+e2e/report
+e2e/results

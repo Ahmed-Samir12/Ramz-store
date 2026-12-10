@@ -1,0 +1,7 @@
+# Staging = production files + these overrides (T8.6, ADR-048). Own VPS, own domain, own database, Moyasar TEST keys
+# (env/app.env holds pk_test_/sk_test_), basic auth and noindex at Nginx.
+#   docker compose -f compose.yml -f compose.staging.yml --env-file state/images.env up -d nginx certbot postgres redis
+services:
+  nginx:
+    volumes:
+      - ./nginx/staging:/etc/nginx/ramz-extra:ro # replaces ./nginx/extra; holds staging.conf and an htpasswd you create

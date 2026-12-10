@@ -329,3 +329,34 @@ export async function anonymizeClosed(db, { months, limit }) {
     SELECT id, 'customer_data_removed', 'SYSTEM', NULL, '{}'::jsonb FROM done
   `;
 }
+
+// T8.4, ADR-055: the same removal as anonymizeClosed, early, for the given tickets on a customer's request. Only closed
+// tickets change (the caller has already refused open ones; the status check stays as a second guard). The event names
+// the admin who ran it. Returns how many tickets were anonymized.
+/**
+ * @param {Db} db
+ * @param {{ ids: number[], actorId: number }} options
+ * @returns {Promise<number>}
+ */
+export function anonymizeOnRequest(db, { ids, actorId }) {
+  return db.$executeRaw`
+    WITH done AS (
+      UPDATE tickets
+      SET customer_name = '',
+          customer_phone = '',
+          customer_email = '',
+          details = jsonb_build_object(
+            'fields', COALESCE(details -> 'fields', '[]'::jsonb),
+            'values', '{}'::jsonb
+          ),
+          idempotency_key = NULL,
+          request_fingerprint = NULL,
+          anonymized_at = now()
+      WHERE id = ANY(${ids}) AND anonymized_at IS NULL
+        AND status IN ('COMPLETED', 'REFUNDED', 'CANCELLED')
+      RETURNING id
+    )
+    INSERT INTO ticket_events (ticket_id, type, actor_type, actor_id, data)
+    SELECT id, 'customer_data_removed', 'EMPLOYEE', ${actorId}, '{"reason": "customer_request"}'::jsonb FROM done
+  `;
+}

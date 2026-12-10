@@ -31,7 +31,7 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 - Payment webhook: constant-time `secret_token` check, re-fetch from the Moyasar API, amount and currency check, deduplication (T3.3).
 - File uploads, if any: type and size validation, private storage, malware scanning.
 - Audit log of staff views of client data (M7/M8).
-- Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Still open: monthly package agreements (no rule yet) and backup retention (must match).
+- Backups with a tested restore, alerts (M8). ~~PDPL retention and deletion~~ **done** for the database (review S3, ADR-042): emails 30 days, webhook rows 90 days, closed tickets anonymized after 24 months; audit log and suppression list kept. Agreements (24 months after they end) **done** in T8.4 (ADR-055); backups are kept 93 days (ADR-053). No privacy notice on the site (owner's decision, accepted risk).
 
 - **done** Refund worker finish fenced on the claimed attempt, and the lease re-checked right before each refund request (review S6, ADR-042). Moyasar has no refund idempotency key, so a few milliseconds of double-refund risk remain; Moyasar refuses a second full refund.
 
@@ -62,22 +62,111 @@ Decision record: [ADR-013](adr/0013-security-baseline-and-no-credentials-rule.md
 
 ## Threat list (short)
 
-| Threat                                      | Main defence                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------ |
-| Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text             |
-| Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services |
-| Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication          |
-| Prompt injection through chat               | No model: the question is matched, never followed (ADR-043); read-only   |
-| Insider abuse                               | Roles, least privilege, audit log                                        |
-| XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                   |
-| CSRF                                        | Session-bound tokens on all state-changing requests                      |
-| Account takeover                            | argon2id, throttling, rotating sessions                                  |
-| PII in logs                                 | Redaction list, no query strings, no bodies                              |
+| Threat                                      | Main defence                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Government credentials collected by mistake | Rule: no such fields; warning text; length caps on free text                                   |
+| Reading another client's ticket (IDOR)      | Random codes, code plus phone, rate limits, ownership checks in services, route-inventory test |
+| Forged or replayed payment webhook          | Token check, re-fetch from Moyasar, amount match, deduplication                                |
+| Prompt injection through chat               | No model: the question is matched, never followed (ADR-043); read-only                         |
+| Insider abuse                               | Roles, least privilege, audit log                                                              |
+| XSS                                         | "React escaping, ESLint bans on raw HTML, strict CSP".                                         |
+| CSRF                                        | Session-bound tokens on all state-changing requests                                            |
+| Account takeover                            | argon2id, throttling, rotating sessions, 72 h temporary passwords, admin idle 2 h              |
+| PII in logs                                 | Redaction list, no query strings, no bodies                                                    |
 
 ## Known advisories
+
+- **2026-12-09, dev tools only:** ESLint 9 is out of support (npm prints a deprecation notice). It never runs in
+  production. Upgrade to the next major in its own pull request (finding in the M8 plan).
 
 - **2026-10-30, moderate, dev tools only:** `minimatch` denial of service through glob patterns (GHSA-g3hv-75wg-m249), pulled in by ESLint and nodemon. Production dependencies have no known vulnerabilities (`npm audit --omit=dev`). The suggested `npm audit fix --force` would install a very old ESLint, so it is **not** applied. CI fails only on high severity. Re-check when ESLint or nodemon release a fix; Dependabot opens the pull requests.
 
 - **done** (ADR-047) Email change confirmed by a link: current password first, then a 256-bit token sent only to the new address, stored as its SHA-256, single use, 24 h, valid only from the same account's session (CSRF), constant-time compare, one answer for every failure; the token travels in the URL fragment (never sent to a server, not in logs or Referer) and the page removes it from history; the outbox blanks the token once the email is sent or failed; the old address gets a notice with the new one masked; an admin email change clears a pending one.
 - **done** (ADR-047) CSV export of the employee table: built in the browser from data the page already shows (no customer fields); text cells starting with `= + - @`, tab or CR get a leading `'` (formula injection).
-- **open** (ADR-047) The admin employee routes have no rate limiter of their own (admin only, CSRF, audited). For T8.1.
+- **done** (T8.1) The admin employee routes have their own limit: 30 writes per admin in 15 minutes.
+
+## T8.1 security review (2026-12-09)
+
+Full review against OWASP ASVS 5.0 Level 2: [security-review.md](security-review.md). Fixed in that work: the payment
+form is bundled and served from our origin (ADR-052, release blocker H5); one explicit guard for every
+`/api/v1/admin` path (it used to depend on router mount order); a route-inventory test covering all 68 routes;
+temporary passwords expire after 72 hours; admin sessions end after 2 idle hours (background polling does not
+count); session and CSRF secrets can be rotated without logging everyone out (ADR-051); production refuses
+`TRUST_PROXY=0` and a Redis URL without a password; four password field names added to log redaction; `/healthz`
+not cached and rate limited. Still open before launch: the payment sandbox checklist (T3.7), an outside penetration
+test (recommended), PDPL items (T8.4).
+
+## T8.2 backups (2026-12-09, ADR-053)
+
+- Backups are encrypted with `age` while `pg_dump` streams: no plain dump is ever written to disk, and the bucket holds
+  only ciphertext (checked in the boot test). The decryption key is never stored on the server.
+- `pg_dump` runs as `ramz_backup` (read-only, `pg_read_all_data`); restores run as the superuser in a separate,
+  short-lived container with the key on standard input (RAM disk only).
+- A live restore refuses a database that has tables; it cannot overwrite production by mistake.
+- The reconciliation after a restore is read-only (Moyasar list API with the secret key, no writes) and prints no
+  customer data: booking code, amounts, statuses and Moyasar ids only.
+- Open: with a bucket key that may delete, root on the VPS can also delete the off-site copies. Use a write-only key
+  plus bucket lifecycle rules (`BACKUP_PRUNE=0`) when the provider is chosen.
+
+## T8.3 monitoring (2026-12-09, ADR-054)
+
+- Alert messages carry counts, rule names and times only; heartbeats store an error code, never an error message.
+- The Telegram bot token is in the request URL: errors from the channel carry a status code only (tested), never the
+  URL or the response body.
+- `ramz.sh sql` runs as the read-only backup role (checked in the boot test: a DELETE fails).
+- The app mounts the backups volume read-only for the backup age and disk checks; the dumps in it are `0600` age
+  ciphertext owned by the backup user, so the app cannot read them.
+- The certificate check connects to Nginx without verifying the chain on purpose: it reads only the expiry date and
+  sends nothing.
+
+## T8.4 privacy (2026-12-09, ADR-055)
+
+- No web endpoint can export or erase customer data: only an admin on the server, through `ramz.sh customer-data`,
+  after the ticket code AND the phone match. Every run is audited; the phone is asked, never an argument.
+- Erase locks the customer's rows and decides on the locked rows (no payment can land in between); it refuses open
+  tickets, moving money and running agreements.
+- Erased data stays in encrypted backups up to 93 days; the runbook says to repeat erases after a restore.
+
+## T8.5 end-to-end, load and resilience (2026-12-10, ADR-056)
+
+- New setting `MOYASAR_API_BASE` (load test only). Missing = the real Moyasar API. Any other value must be a `.test`
+  host (reserved, never on the internet), and the app refuses to start with it and an `sk_live_` key. Tests in
+  `config.test.js`.
+- The e2e fixtures empty a database: they refuse any database whose name does not end in `_e2e` or `_test`, and any
+  Moyasar key that is not `sk_test_` (`e2e-fixtures.guard.test.js`). The random admin and employee password is written
+  to `e2e/.state.json` (git-ignored) and the file is deleted after the run.
+- Load and drills run only on a private Docker network with throw-away secrets (`openssl rand`), never against
+  Moyasar, Resend, staging or production.
+
+- **Image scan 2026-12-10 (T8.5):** `docker build --target runtime` then `deploy/ci/scan.sh` (Trivy 0.70.0, pinned):
+  passed. npm packages in the image: 0 HIGH/CRITICAL. Secrets in layers: none. `npm audit --omit=dev`: 0. Debian 12.15
+  base: 9 HIGH/CRITICAL **with no fix published** (accepted for release, the scan gate only fails on fixable ones; look
+  again at every release and when Debian ships fixes): zlib1g CVE-2023-45853 (CRITICAL, will not fix: minizip, not
+  used by Node), gzip CVE-2026-41992, libacl1 CVE-2026-54369, libsystemd0 and libudev1 CVE-2026-16742, libtinfo6, ncurses-base
+  and ncurses-bin CVE-2025-69720, perl-base CVE-2026-9538 (8 HIGH, 1 CRITICAL).
+  None of these tools is called by the app at run time; the container runs read-only as a non-root user (ADR-049).
+  First try failed with a Docker socket timeout right after the build (Docker Desktop busy); the retry passed.
+
+## T8.8 customer reviews (2026-12-10, ADR-058)
+
+- New public write `POST /api/v1/reviews`: CSRF, strict body, honeypot, 10 per IP per hour, and ownership proven by
+  ticket code + phone with the SAME per-code throttle as `/track` (guesses on both pages share one counter). Same 404
+  for a wrong phone and an unknown code. Only COMPLETED tickets; one review per ticket (unique index).
+- New public read `GET /api/v1/reviews`: approved reviews only; fields listed by hand (name the customer typed, rating,
+  text, service name, date). Integration test checks no phone, customer name or ticket code is in the answer.
+- Admin approve/hide: behind the admin gate, per-admin rate limit, conditional update, audit rows `review.approved`
+  and `review.hidden`. In `test/route-inventory.test.js`.
+- Stored XSS: reviews are rendered by React as text (no `dangerouslySetInnerHTML`); links are refused at input.
+- Privacy: export includes the review, erase deletes it. Approved reviews survive the automatic ticket anonymisation
+  (published with consent under a chosen name).
+- Invented sample reviews exist only for `npm run dev` and are absent from the production build (grep of
+  `client/dist`).
+
+## Refund closed by hand (2026-12-10, ADR-059)
+
+- New admin write `POST /api/v1/admin/refunds/:refundId/close`: behind the admin gate, CSRF, the refund actions'
+  per-admin rate limit, strict body (a 10-500 character note, no control characters). In the route inventory.
+- Only FAILED refunds; conditional update under the worker's lock order, so it cannot race a retry or the worker.
+- Never calls Moyasar, never sends an email. Recorded three times: the refund row (who, when, note), the ticket event
+  (`byHand: true`) and the audit log. A database CHECK refuses a MANUAL row without who, when and note.
+- Risk accepted: the system cannot verify that money really went back; it records whose statement it is.

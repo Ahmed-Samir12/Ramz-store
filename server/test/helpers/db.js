@@ -38,7 +38,9 @@ export async function resetDb() {
       "audit_log",
       "services",
       "categories",
-      "branches"
+      "branches",
+      "job_runs",
+      "alert_state"
     RESTART IDENTITY CASCADE
   `;
 }

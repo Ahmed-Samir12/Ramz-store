@@ -8,6 +8,8 @@ if (existsSync('.env')) {
 
 import { z } from 'zod';
 
+export const MOYASAR_REAL_API = 'https://api.moyasar.com/v1';
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -25,6 +27,10 @@ const schema = z
     REDIS_URL: z.string().regex(/^rediss?:\/\//, 'must start with redis://'),
     SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
     CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    // Only during a rotation (runbook "Rotating secrets", ADR-051): the old value keeps existing cookies and tokens
+    // valid for one session lifetime while the new one signs everything new. Remove it after 8 hours.
+    SESSION_SECRET_PREVIOUS: z.string().min(32, 'must be at least 32 characters').optional(),
+    CSRF_SECRET_PREVIOUS: z.string().min(32, 'must be at least 32 characters').optional(),
     CLIENT_DIST_DIR: z.string().min(1).optional(), // folder of the built React app
     // Moyasar (M3). Optional so development and tests start without them; all three go together.
     MOYASAR_PUBLISHABLE_KEY: z
@@ -38,6 +44,9 @@ const schema = z
     MOYASAR_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     // Live keys stay blocked in production until the refund worker (T4.10) exists. Set deliberately.
     MOYASAR_ALLOW_LIVE: z.enum(['true', 'false']).optional(),
+    // Load tests only (T8.5, ADR-056): a fake Moyasar API. Accepted values are the real API or a host ending in
+    // `.test` (a reserved name that can never exist on the internet), and never together with a live key.
+    MOYASAR_API_BASE: z.url().optional(),
     // Resend (M5, ADR-040): PRODUCTION only (ADR-044). Optional: without both, the email worker does not start and
     // emails wait in the outbox. Ignored outside production.
     RESEND_API_KEY: z
@@ -69,6 +78,28 @@ const schema = z
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(2525),
     SMTP_USER: z.string().min(1).max(200).optional(),
     SMTP_PASS: z.string().min(1).max(200).optional(),
+
+    // Alerts (T8.3, ADR-054). Every channel is optional: without one, alerts are only logged (level error,
+    // event "alert"). The bot token and the heartbeat URL are secrets.
+    ALERT_TELEGRAM_BOT_TOKEN: z
+      .string()
+      .regex(/^\d{5,}:[A-Za-z0-9_-]{30,}$/, 'must look like 123456:ABC... (from @BotFather)')
+      .optional(),
+    ALERT_TELEGRAM_CHAT_ID: z
+      .string()
+      .regex(/^-?\d{1,20}$/, 'must be the numeric chat id')
+      .optional(),
+    ALERT_EMAIL_TO: z.email().max(254).optional(),
+    // Dead-man's switch: an outside monitor this app calls after every alert check. If the calls stop, it alerts.
+    ALERT_HEARTBEAT_URL: z.url().optional(),
+    // What the container can see of the host (compose mounts the backups volume read-only at /backups).
+    ALERT_BACKUP_STATUS_FILE: z.string().min(1).optional(),
+    ALERT_DISK_PATH: z.string().min(1).optional(),
+    // Host that serves our certificate inside the Docker network (nginx): the app reads its expiry date.
+    ALERT_TLS_HOST: z
+      .string()
+      .regex(/^[A-Za-z0-9.-]{1,253}$/)
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SESSION_SECRET === env.CSRF_SECRET) {
@@ -78,7 +109,35 @@ const schema = z
         message: 'must be different from SESSION_SECRET',
       });
     }
+    for (const name of ['SESSION_SECRET', 'CSRF_SECRET']) {
+      const previous = env[`${name}_PREVIOUS`];
+      if (previous && previous === env[name]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [`${name}_PREVIOUS`],
+          message: `must differ from ${name} (it is the value being replaced)`,
+        });
+      }
+    }
     if (env.NODE_ENV === 'production') {
+      // Behind Nginx (ADR-048) the app must trust exactly the proxy hops. With 0, express-session never sets the
+      // Secure cookie (every login silently fails) and every visitor shares the proxy's rate-limit bucket. Fail, do
+      // not warn (review finding, T8.1).
+      if (env.TRUST_PROXY < 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TRUST_PROXY'],
+          message: 'must be the number of proxy hops (1 behind Nginx) in production',
+        });
+      }
+      // Production Redis holds sessions: it must require a password (ADR-048).
+      if (!/^rediss?:\/\/[^@/]*:[^@/]+@/.test(env.REDIS_URL)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['REDIS_URL'],
+          message: 'must include a password in production (redis://:password@host:6379)',
+        });
+      }
       if (!env.BASE_URL.startsWith('https://')) {
         ctx.addIssue({
           code: 'custom',
@@ -87,7 +146,7 @@ const schema = z
         });
       }
       for (const name of ['SESSION_SECRET', 'CSRF_SECRET']) {
-        if (env[name].includes('change-me')) {
+        if (env[name].includes('change-me') || env[name].includes('REPLACE')) {
           ctx.addIssue({
             code: 'custom',
             path: [name],
@@ -139,12 +198,49 @@ const schema = z
         });
       }
     }
+    if (Boolean(env.ALERT_TELEGRAM_BOT_TOKEN) !== Boolean(env.ALERT_TELEGRAM_CHAT_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [
+          env.ALERT_TELEGRAM_BOT_TOKEN ? 'ALERT_TELEGRAM_CHAT_ID' : 'ALERT_TELEGRAM_BOT_TOKEN',
+        ],
+        message: 'ALERT_TELEGRAM_BOT_TOKEN and ALERT_TELEGRAM_CHAT_ID go together',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.ALERT_HEARTBEAT_URL &&
+      !env.ALERT_HEARTBEAT_URL.startsWith('https://')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALERT_HEARTBEAT_URL'],
+        message: 'must use https in production',
+      });
+    }
     if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
       ctx.addIssue({
         code: 'custom',
         path: [env.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER'],
         message: 'SMTP_USER and SMTP_PASS go together',
       });
+    }
+
+    if (env.MOYASAR_API_BASE && env.MOYASAR_API_BASE !== MOYASAR_REAL_API) {
+      const host = new URL(env.MOYASAR_API_BASE).hostname;
+      if (!host.endsWith('.test')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_API_BASE'],
+          message: `must be ${MOYASAR_REAL_API} or a fake on a .test host (load tests)`,
+        });
+      } else if (env.MOYASAR_SECRET_KEY?.startsWith('sk_live_')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_API_BASE'],
+          message: 'a fake Moyasar API is never used with a live key',
+        });
+      }
     }
 
     if (

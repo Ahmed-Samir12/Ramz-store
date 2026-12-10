@@ -166,4 +166,61 @@ describe('admin refund queue', () => {
     renderPage();
     expect(await screen.findByText('هذه الصفحة للمدير فقط.')).toBeInTheDocument();
   });
+
+  describe('close a refund by hand (ADR-059)', () => {
+    it('asks for a note, explains the effect, posts it and reloads', async () => {
+      const user = userEvent.setup();
+      const list = vi.fn().mockReturnValueOnce(QUEUE).mockReturnValue(EMPTY);
+      const server = fakeApi({
+        'GET /staff/me': ME,
+        'GET /admin/refunds': list,
+        'POST /admin/refunds/5/close': { refundId: 5, ticketId: 11 },
+      });
+      renderPage();
+
+      await user.click(
+        await screen.findByRole('button', { name: 'إغلاق الاسترداد يدوياً للطلب RZ-AAAAAAAA' }),
+      );
+      const form = screen.getByRole('form', { name: /إغلاق الاسترداد يدوياً للطلب RZ-AAAAAAAA/ });
+      expect(within(form).getByRole('heading')).toHaveFocus();
+      expect(within(form).getByText(/لن يتواصل النظام مع موسيار/)).toBeInTheDocument();
+      expect(within(form).getByText(/12\.50/)).toBeInTheDocument();
+
+      // too short: refused on the page, nothing sent
+      await user.type(within(form).getByLabelText('سبب الإغلاق وكيف أُعيد المبلغ'), 'قصير');
+      await user.click(within(form).getByRole('button', { name: 'تأكيد الإغلاق' }));
+      expect(await within(form).findByText(/10 أحرف على الأقل/)).toBeInTheDocument();
+      expect(server.calls.filter((c) => c.method === 'POST')).toEqual([]);
+
+      await user.type(
+        within(form).getByLabelText('سبب الإغلاق وكيف أُعيد المبلغ'),
+        ' - أعيد بتحويل بنكي',
+      );
+      await user.click(within(form).getByRole('button', { name: 'تأكيد الإغلاق' }));
+
+      expect(
+        await screen.findByText(/أُغلق الاسترداد للطلب RZ-AAAAAAAA يدوياً/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('form')).toBeNull();
+      expect(server.calls.filter((c) => c.method === 'POST')).toEqual([
+        expect.objectContaining({
+          path: '/admin/refunds/5/close',
+          body: { note: 'قصير - أعيد بتحويل بنكي' },
+        }),
+      ]);
+      expect(await screen.findByText('لا توجد استردادات متعثرة.')).toBeInTheDocument();
+    });
+
+    it('cancel closes the form without sending anything', async () => {
+      const user = userEvent.setup();
+      const server = fakeApi({ 'GET /staff/me': ME, 'GET /admin/refunds': QUEUE });
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: /إغلاق الاسترداد يدوياً/ }));
+      await user.click(screen.getByRole('button', { name: 'إلغاء' }));
+
+      expect(screen.queryByRole('form')).toBeNull();
+      expect(server.calls.filter((c) => c.method === 'POST')).toEqual([]);
+    });
+  });
 });

@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startJob } from '../src/jobs/runner.js';
 import { useFakeClock } from './helpers/fake-clock.js';
 
+// The database heartbeat is replaced here (fake timers and real I/O do not mix); it has its own integration test.
+const beats = vi.hoisted(() => ({ started: vi.fn(), succeeded: vi.fn(), failed: vi.fn() }));
+vi.mock('../src/jobs/heartbeat.js', () => ({ heartbeat: beats }));
+
 describe('job runner', () => {
   let clock;
   afterEach(() => clock?.restore());
@@ -106,5 +110,30 @@ describe('job runner', () => {
 
     expect(run).toHaveBeenCalledTimes(2);
     await stop();
+  });
+
+  it('writes a heartbeat before and after every run (T8.3): success with a duration, failure with the error', async () => {
+    clock = useFakeClock();
+    for (const fn of Object.values(beats)) fn.mockReset().mockResolvedValue();
+    const boom = new Error('x');
+    const run = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(boom);
+    const stop = startJob({ name: 'hb', everyMs: 1000, run });
+    await clock.advance(2000);
+    await stop();
+    expect(beats.started).toHaveBeenCalledTimes(2);
+    expect(beats.succeeded).toHaveBeenCalledWith('hb', expect.any(Number));
+    expect(beats.failed).toHaveBeenCalledWith('hb', boom);
+  });
+
+  it('a heartbeat that cannot be written never stops the job', async () => {
+    clock = useFakeClock();
+    for (const fn of Object.values(beats))
+      fn.mockReset().mockRejectedValue(new Error('database is down'));
+    const run = vi.fn().mockResolvedValue();
+    const stop = startJob({ name: 'hb2', everyMs: 1000, run });
+    await clock.advance(3000);
+    await stop();
+    expect(run).toHaveBeenCalledTimes(3);
+    for (const fn of Object.values(beats)) fn.mockReset();
   });
 });

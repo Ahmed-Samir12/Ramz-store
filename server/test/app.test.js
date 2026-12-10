@@ -120,7 +120,12 @@ describe('serving the built React app', () => {
     const home = (await request(app).get('/').set('Accept', 'text/html')).headers[
       'content-security-policy'
     ];
-    expect(pay).toContain('https://cdn.moyasar.com');
+    // ADR-052: the form's code is ours (bundled); only its API calls and the 3-D Secure form post leave the site.
+    expect(pay).toContain("connect-src 'self' https://api.moyasar.com");
+    expect(pay).toContain("form-action 'self' https://api.moyasar.com");
+    expect(pay).toContain("script-src 'self';");
+    expect(pay).toContain("style-src 'self';");
+    expect(pay).not.toContain('cdn.');
     expect(pay).not.toContain('unsafe-inline');
     expect(home).not.toContain('moyasar');
   });

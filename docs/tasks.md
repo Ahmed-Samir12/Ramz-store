@@ -121,10 +121,74 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
 
 ## M8: Hardening and release
 
-- [ ] T8.1 Security review against an OWASP ASVS checklist and fixes.
-- [ ] T8.2 Backups and a tested restore.
-- [ ] T8.3 Monitoring and alerts: `refund_failed`, unassigned over 15 minutes, webhook failures, job failures, error tracking.
-- [ ] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
-- [ ] T8.5 End-to-end test of the full journey in staging with sandbox payments.
+- [x] T8.1 Security review against an OWASP ASVS checklist and fixes. **Done 2026-12-09:**
+      [security-review.md](security-review.md) (ASVS 5.0 L2, money threat model, T3.7 sandbox checklist), ADR-051,
+      ADR-052. Fixes with tests: bundled payment form and strict pay CSP (H5, checked in a real browser), one explicit
+      admin gate, route-inventory test (68 routes), 72 h temporary passwords, admin 2-hour idle timeout, previous
+      secrets for rotation, production refuses `TRUST_PROXY=0` and Redis without a password, redaction names,
+      `/healthz` no-store and limit, admin employees limit, exact argon2. **Not done here:** T3.7 itself (staging,
+      sandbox cards) and an outside penetration test.
+- [x] T8.2 Backups and a tested restore. Hourly encrypted dumps off-site, restore drill (CI and 300k tickets),
+      payment reconciliation after a restore, deploy/backup lock (ADR-053). Not done: a drill on the real VPS and bucket
+      (needs the provider choice).
+- [x] T8.3 Monitoring and alerts. Job heartbeats, 15 kinds of alert rule checked every minute, Telegram and email,
+      dead-man's switch, a runbook entry per rule in docs/alerts.md (ADR-054). Not done: real bot, mailbox and outside
+      monitor (your accounts).
+- [x] T8.4 PDPL work: privacy notice (including the email provider), retention job, data deletion procedure.
+      **Done 2026-12-09 (ADR-055):** customer export and erase by ticket code + phone (`ramz.sh customer-data`, admin
+      only, audited, refused while anything is open, money records kept), monthly agreements anonymised after 24
+      months, retention checked on a restored backup copy (300,000 tickets: the first run anonymised exactly 10,000 of 117,025 due, open tickets and payment totals unchanged). **No privacy notice on the site:** the owner removed the
+      drafted `/privacy` page and booking notice line (accepted risk, ADR-055).
+      **Still open (owner):** a lawyer's review: whether a notice is required, periods, transfers abroad
+      ([privacy-lawyer-notes.md](privacy-lawyer-notes.md)).
+- [x] T8.5 End-to-end test of the full journey in staging with sandbox payments.
+      **Done locally 2026-12-10 (ADR-056), not on staging:** `npm run e2e` (Playwright, 6/6 against the Moyasar
+      sandbox: book, pay with 3-D Secure, employee completes and notifies, tracking, refused 3-D Secure, automatic
+      refund, admin screens), a local load test (k6, 300,000 tickets, fake Moyasar on a `.test` host) and four
+      resilience drills. At the target rates nothing failed; the latency targets were missed on this computer (disk
+      14 flushes/s, 4 shared CPUs) and are **NOT VERIFIED** until the load test runs on the staging VPS.
+      **Still open:** webhook delivery from Moyasar (T3.7, needs staging), the load test on server hardware (your OK),
+      F21 (Redis down makes requests hang instead of failing fast).
+      **Checks 2026-12-10 (after the T8.8 work):** server 1455/1455 in the normal zone and in `America/Los_Angeles`
+      (F23 not seen again), client 362/362, `npm audit --omit=dev` 0 vulnerabilities. Image built and scanned
+      (`deploy/ci/scan.sh`): passed; 0 npm findings, no secrets, 9 Debian base findings without a published fix
+      (accepted, listed in security.md). Docker cleaned up afterwards.
 - [ ] T8.6 Production deployment: Dockerfile (non-root), TLS, reverse proxy, secrets handling, staging environment, rollback plan.
-- [ ] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
+      **Repository side done 2026-12-09 (ADR-048, ADR-049, ADR-050, plan: [m8-release-plan.md](plans/m8-release-plan.md)):**
+      multi-stage image (non-root, read-only, no npm), `deploy/` compose for one Hostinger VPS with Nginx + certbot,
+      owner/app/backup database roles, explicit migrations, blue/green `deploy.sh` with smoke test and rollback,
+      maintenance switch, CI image build + boot test + Trivy + SBOM, release workflow with staging and an approval gate.
+      **Still open (owner, go-live checklist):** buying and installing the two VPS, DNS, the first certificate, GitHub
+      environments and secrets. Nothing was run on a real VPS yet.
+- [x] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
+      **Done 2026-12-11:** runbook "Office procedures" (add a service, a branch, an employee, someone leaves, money
+      returned by hand, daily/weekly/monthly routine; each step checked against the code) and three stale lines fixed;
+      responding to alerts stays in [alerts.md](alerts.md); [go-live-checklist.md](go-live-checklist.md) with owner
+      and check per line; [handover.md](handover.md); non-functional requirements in requirements.md (F7, availability
+      only proposed). Findings F1-F4, F8, F10-F12 checked against the code and their status written in the plan.
+      Nothing here ran on a server: every server step is a checklist line.
+- [ ] T8.8 Final look. **Part 1 done 2026-12-10 (ADR-057):** admin and employee dashboards redesigned (floating brand
+      sidebar that collapses to icons with tooltips and remembers the choice; one header card with greeting, avatar,
+      date, period and last update; KPI cards with icon tones and a change pill only from real comparison data; money
+      figures as a compact strip; compact alerts with severity word, icon and action; softer charts); drawer focus bug
+      from M7 fixed; homepage "من نحن", "ماذا يقول عملاؤنا؟" (empty state: there are no real reviews) and a closing call
+      to action. Checked in the browser at 1440, 768 and 375 px with a local preview database of fake tickets
+      (`ramz_design`, not committed). **Still open (part 2):** favicon and app icons, meta and Open Graph, 500 and
+      maintenance pages, print styles, stale-chunk recovery (F6), Lighthouse, full keyboard pass, contrast check of
+      every token pair.
+      **Reviews (ADR-058), 2026-12-10:** customer review form (verified by ticket code + phone, completed tickets only),
+      admin approval page, approved reviews on the homepage, dev-only sample cards; erase covers reviews.
+      **Refund close by hand (ADR-059, F24), 2026-12-10:** admin action for a failed refund that can never succeed.
+      **Part 2 (ADR-060), 2026-12-10:** favicon, app icons, web manifest, meta description and Open Graph (og:image and
+      og:url wait for the final domain), per-page descriptions; stale-chunk reload after a deploy (F6); Nginx
+      "unavailable" page for 502/504 and a clear app message; print styles (tracking page printed to PDF and checked);
+      reduced motion now stops endless animations; keyboard pass of the public pages, phone menu and staff drawer
+      (fixed: Tab escaped the open menu and drawer); contrast of 25 token pairs (fixed: review stars); screenshots at
+      320/375/768/1024/1440 of home, category and tracking for the PR (not committed; no sideways scroll at any width).
+      **Lighthouse 13.8.0 mobile, measured on this laptop against the production build served by Express (no
+      compression, busy machine):** accessibility 100, best practices 100, SEO 100 on /, /track, /review, /c/student;
+      performance 33 / 44 / 72 / 69. A direct measurement in the same browser at 4x CPU slowdown showed the longest
+      task at about 180 ms and the page ready in about 0.5 s, so the Lighthouse performance figure mostly reflects the
+      machine and the missing compression (Nginx compresses in production). **Performance NOT VERIFIED:** rerun on
+      staging behind Nginx (needs your OK). Admin and employee pages were not run through Lighthouse (they need a
+      login); their keyboard pass covered the drawer only.

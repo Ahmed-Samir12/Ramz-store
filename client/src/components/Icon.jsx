@@ -157,6 +157,11 @@ const PATHS = {
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
     </>
   ),
+  // Opening quotation mark (testimonials).
+  quote: (
+    <path d="M10 7H6.5A2.5 2.5 0 0 0 4 9.5V13h5v5H4m16-11h-3.5A2.5 2.5 0 0 0 14 9.5V13h5v5h-5" />
+  ),
+  shield: <path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" />,
   // Points to the left: "go forward" in a right-to-left page.
   arrow: <path d="M19 12H5M11 6l-6 6 6 6" />,
 };

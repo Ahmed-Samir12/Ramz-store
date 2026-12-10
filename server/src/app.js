@@ -5,6 +5,11 @@ import session from 'express-session';
 import { config } from './config.js';
 import { redis } from './database/redis.js';
 import { csrfRouter } from './modules/csrf/csrf.routes.js';
+import {
+  requireAdmin,
+  requirePasswordChanged,
+  requireStaff,
+} from './modules/auth/auth.middleware.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { NotFoundError } from './shared/errors.js';
 import { logger } from './shared/logger.js';
@@ -12,6 +17,7 @@ import { clientFiles } from './shared/middleware/client-files.js';
 import { csrfProtection } from './shared/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from './shared/middleware/error-handler.js';
 import { httpLogger } from './shared/middleware/http-logger.js';
+import { signalsMiddleware } from './modules/monitoring/signals.js';
 import { createLimiter, globalLimitKey } from './shared/middleware/rate-limit.js';
 import { requestId } from './shared/middleware/request-id.js';
 import { noStore, securityHeaders } from './shared/middleware/security-headers.js';
@@ -22,6 +28,7 @@ import { catalogAdminRouter } from './modules/catalog-admin/catalog-admin.routes
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { trackingRouter } from './modules/tracking/tracking.routes.js';
+import { reviewsAdminRouter, reviewsRouter } from './modules/reviews/reviews.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
 import {
@@ -51,6 +58,7 @@ export function createApp({
   // 1. Every request gets an id and a log line, and every answer gets the security headers.
   app.use(requestId);
   app.use(httpLogger);
+  app.use(signalsMiddleware); // 5xx count and response times for the alert rules (T8.3), in memory only
   app.use(securityHeaders(config));
 
   // 2. Health checks come early: monitors must always get an answer, with no session or limits.
@@ -95,10 +103,12 @@ export function createApp({
   //      a. csrf + staff login: they set up or end the session.
   //      b. public catalog (anonymous, GET only) at /api/v1. It has no guards, and its three paths
   //         (/catalog, /categories/:slug, /services/:slug) never overlap with /admin.
-  //      c. admin routers at /api/v1/admin. Each one starts with requireStaff -> requirePasswordChanged ->
-  //         requireAdmin, so nothing under /admin is reachable without them. The employees router is
-  //         mounted first and still carries its own copy of the guards (T1.6); the extra lookup on
-  //         catalog paths is accepted for now (ADR-023).
+  //      c. admin routers at /api/v1/admin, behind ONE explicit gate (T8.1): requireStaff -> requirePasswordChanged ->
+  //         requireAdmin for every /api/v1/admin path, including paths no router answers. Before T8.1 this protection
+  //         came from the employees router being mounted first (its guards run for every request that enters it); the
+  //         security review found that this depended on mount order. Each router still carries its own guards as a
+  //         second layer; requireStaff loads the staff member once per request, so the layers cost no extra query.
+  //         test/route-inventory.test.js checks the result for every route.
   //    The modules catalog and catalog-admin never import each other (eslint.config.js and
   //    test/module-boundaries.test.js).
   app.use('/api/v1', csrfRouter);
@@ -111,15 +121,18 @@ export function createApp({
   app.use('/api/v1', catalogRouter);
   app.use('/api/v1', bookingRouter(useRedis));
   app.use('/api/v1', trackingRouter(useRedis));
+  app.use('/api/v1', reviewsRouter(useRedis)); // customer reviews (ADR-058)
   app.use('/api/v1', chatRouter(useRedis)); // rule-based assistant, read-only (ADR-043)
   app.use('/api/v1', paymentsRouter(useRedis));
 
-  app.use('/api/v1/admin', employeesAdminRouter);
+  app.use('/api/v1/admin', requireStaff, requirePasswordChanged, requireAdmin);
+  app.use('/api/v1/admin', employeesAdminRouter(useRedis));
   app.use('/api/v1/admin', catalogAdminRouter);
   app.use('/api/v1/admin', availabilityAdminRouter(useRedis));
   app.use('/api/v1/admin', refundsAdminRouter(useRedis));
   app.use('/api/v1/admin', ticketsAdminRouter(useRedis));
   app.use('/api/v1/admin', adminStatisticsRouter(useRedis)); // M7, read only (ADR-045)
+  app.use('/api/v1/admin', reviewsAdminRouter(useRedis)); // approve or hide customer reviews (ADR-058)
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

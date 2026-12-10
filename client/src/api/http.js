@@ -9,6 +9,9 @@ import { ApiError } from './ApiError.js';
 
 const NETWORK_MESSAGE = 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
 const GENERIC_MESSAGE = 'حدث خطأ غير متوقع. حاول مرة أخرى لاحقاً.';
+// 502/503/504 without our JSON: Nginx answered because the app is restarting, down or in maintenance (T8.8).
+const UNAVAILABLE_MESSAGE = 'الخدمة غير متاحة مؤقتاً. حاول مرة أخرى بعد دقائق.';
+const UNAVAILABLE = new Set([502, 503, 504]);
 
 let csrfToken = null;
 let tokenRequest = null; // so several calls at once ask for the token only once
@@ -36,10 +39,11 @@ async function send(method, path, body, extraHeaders = {}) {
 
 function toApiError(res, data) {
   const error = data?.error ?? {};
+  const unavailable = !error.code && UNAVAILABLE.has(res.status);
   return new ApiError({
     status: res.status,
-    code: error.code ?? 'HTTP_ERROR',
-    message: error.message ?? GENERIC_MESSAGE,
+    code: error.code ?? (unavailable ? 'SERVICE_UNAVAILABLE' : 'HTTP_ERROR'),
+    message: error.message ?? (unavailable ? UNAVAILABLE_MESSAGE : GENERIC_MESSAGE),
     requestId: error.requestId,
     details: error.details,
   });
@@ -79,8 +83,14 @@ async function request(method, path, body, extraHeaders = {}, isRetry = false) {
   throw toApiError(res, data);
 }
 
+// Requests the browser makes on its own (timed refreshes, heartbeats) say so. The server does not count them as the
+// person being active, so an admin tab left open still logs out after 2 idle hours (T8.1).
+const BACKGROUND = { 'X-Ramz-Background': '1' };
+
 export const api = {
-  get: (path) => request('GET', path),
+  get: (path, { background = false } = {}) =>
+    background ? request('GET', path, undefined, BACKGROUND) : request('GET', path),
+  background: { post: (path, body = {}) => request('POST', path, body, BACKGROUND) },
   post: (path, body = {}, headers) => request('POST', path, body, headers),
   put: (path, body = {}) => request('PUT', path, body),
   patch: (path, body = {}) => request('PATCH', path, body),

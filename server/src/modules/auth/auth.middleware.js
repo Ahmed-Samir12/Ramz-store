@@ -2,7 +2,7 @@
 //   router.get('/x', requireStaff, controller)   ->  req.staff = { id, fullName, role, branchId, ... }
 import { ForbiddenError, UnauthorizedError } from '../../shared/errors.js';
 import * as authService from './auth.service.js';
-import { destroySession, isSessionFresh } from './staff-session.js';
+import { destroySession, isIdleExpired, isSessionFresh, recordActivity } from './staff-session.js';
 
 const STAFF_ROLES = new Set(['EMPLOYEE', 'ADMIN']);
 
@@ -29,6 +29,9 @@ export const requireAdmin = requireRole('ADMIN');
 // against the database on every request: the account must still exist and still be active.
 // A deactivated employee is therefore locked out on their very next request.
 export async function requireStaff(req, res, next) {
+  // Already checked earlier in THIS request (the /api/v1/admin gate, then the router's own guard). req.staff is set
+  // only below, after every check passed, so trusting it within the same request is safe and saves a query.
+  if (req.staff) return next();
   const { staffId } = req.session ?? {};
   if (!Number.isInteger(staffId)) return next(new UnauthorizedError());
 
@@ -49,6 +52,14 @@ export async function requireStaff(req, res, next) {
     await destroySession(req).catch(() => {});
     return next(new UnauthorizedError());
   }
+
+  // Admins only: 30 minutes without activity ends the session (T8.1). Checked after the database read, because the
+  // role must come from the database, never from the session.
+  if (isIdleExpired(req.session, staff.role)) {
+    await destroySession(req).catch(() => {});
+    return next(new UnauthorizedError('Session idle', 'SESSION_IDLE'));
+  }
+  recordActivity(req);
 
   req.staff = staff;
   next();

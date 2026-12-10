@@ -386,3 +386,122 @@
   - the admin employee routes have no limiter of their own;
   - `notifications.int.test.js` took 6.1 s (over the 5 s limit) once in a full run and passed alone (load-related,
     file untouched).
+
+- **2026-12-09 (M8 plan and T8.6, branch `feat/m8-release`, ADR-048, ADR-049, ADR-050):** Plan
+  [m8-release-plan.md](plans/m8-release-plan.md) written after reading the docs, ADRs and code, with a baseline
+  (server 1350/1350 tests; one client timing flake; Prettier noise from CRLF on Windows). Your decisions: Hostinger
+  VPS with Nginx, recommendations elsewhere. You then asked whether PM2 would be simpler than Docker; after the
+  trade-offs (PM2: fewer concepts; Docker: the tested image is the deployed one, one-command rollback, isolation) you
+  chose to keep Docker and asked for plain instructions: [vps-guide.md](vps-guide.md) and one helper,
+  `deploy/ramz.sh` (status, deploy vX.Y.Z, rollback, logs, restart, maintenance, create-admin).
+  Built: multi-stage image (non-root, read-only, no npm in the runtime), `deploy/` compose with Nginx + certbot,
+  Postgres and Redis on an internal network, owner/app/backup database roles, explicit migrations, blue/green
+  `deploy.sh`, smoke test, maintenance switch that keeps webhooks flowing, CI image job (boot test, Trivy, SBOM),
+  release workflow (staging, then approval), Dependabot for npm and Docker, `.gitattributes` (LF everywhere).
+  Found and fixed while proving it:
+  - `npm ci --omit=dev` kept TypeScript's native compiler, Prisma Studio and PGlite in the runtime image, because
+    `@prisma/client` lists `prisma` and `typescript` as optional peers ("devOptional" in the lock file). The scan
+    showed 15 HIGH Go CVEs in a compiler the app never runs. Fix: `--omit=optional` as well.
+  - The Prisma engines must be downloaded at build time with `openssl` present, or `migrate deploy` tries to write
+    into a read-only `node_modules`.
+  - The base image had Debian security fixes not yet in it: `apt-get upgrade` in the runtime stage.
+  - Docker Desktop on Windows drops a host-port connection now and then; the switch test now polls from inside the
+    Docker network (Nginx never saw the failed request, which proved where it was lost).
+    Evidence: boot test passed (first deploy, blue -> green and rollback with 226 and 123 requests during the switches,
+    0 failed; app role refused CREATE/DROP/TRUNCATE/ALTER and the migration table; no published database ports; Redis
+    needs its password; maintenance 503 with webhooks still reaching the app; clean shutdown in 3 s). Scan: no fixable
+    HIGH/CRITICAL; 17 unfixed Debian findings listed. **Not done: anything on a real VPS.**
+
+- **2026-12-09 (T8.1, branch `feat/m8-release`, ADR-051, ADR-052):** You asked again why the setup is so complex;
+  answer: most files are the steps any VPS needs (PM2 included), written down; extras are blue/green, staging and
+  scanning. You chose to keep Docker. Then the security review against OWASP ASVS 5.0 Level 2
+  ([security-review.md](security-review.md)). Release blocker H5 fixed: the Moyasar form was loaded from jsDelivr
+  without integrity and the CSP did not even allow that host; it is now the pinned npm package bundled by Vite and
+  served from our origin, and the pay CSP allows only `api.moyasar.com` for API calls and form posts (checked in a
+  real browser: form renders, 0 CSP errors, all files from our origin; a sandbox card payment is still the T3.7 job).
+  The new route-inventory test (68 routes, access class each) plus a mutation check found that admin routes were
+  protected by router mount order (F14): one explicit gate added. Also: temporary passwords expire after 72 hours,
+  admin sessions after 2 idle hours (background polling marked and not counted; the plan said 30 minutes, you chose 2 hours after the trade-off: a dashboard left open to watch would log out every 30 minutes), previous secrets for rotation
+  and a rotation runbook (the first draft used the owner role, which cannot change passwords; corrected after
+  checking `NOCREATEROLE`), production refuses `TRUST_PROXY=0` and Redis without a password, four password names
+  added to log redaction, `/healthz` not cached and limited in memory, a limit on admin employee writes, exact
+  argon2 with its install script deliberately blocked, a clear Arabic message when the pay link is opened in another
+  browser (H6 kept). Not done: T3.7 on staging, an outside penetration test.
+- **2026-12-09 (T8.1, continued):** You found 30 minutes of admin idle time too short; after the trade-off (a
+  dashboard left open to watch would log out every 30 minutes; a forgotten tab stays usable longer) you chose 2 hours.
+  Before committing, the two dashboard tests that kept timing out in full runs were fixed at the cause (compiling the
+  lazy chart chunk during a test, F13). The Los Angeles time-zone run found one unexplained refund-worker failure that
+  eight reruns did not repeat (F17, open), and showed that Git Bash on Windows drops `TZ`.
+- **2026-12-09 (T8.2):** Backups. The plan asked for a 15-minute recovery point with WAL archiving; you chose hourly
+  encrypted dumps (one scheduled script, simple restore, up to one hour of bookings lost). Built: the backup image
+  (pg_dump + age + rclone), hourly cron, off-site upload with retention 48 h / 35 days / 93 days, restore drill,
+  disaster restore that refuses a database with data, and a read-only Moyasar reconciliation for the hour after the
+  backup. The drill on 300,000 fake tickets took 75 s (restore 60 s). Found while measuring: a backup and a migration
+  at the same time could hang the site (table locks), so deploys and backups now take turns (ADR-053).
+- **2026-12-09 (T8.3):** Monitoring. Every background job now writes a heartbeat (job_runs); one alert check a minute
+  runs rules for stopped jobs, failed refunds, unmatched payments, stuck tickets, emails, database connections, 5xx and
+  slow requests, refused webhooks, backup age, disk space and the certificate. Messages go to Telegram and email
+  (decision Q6), once, with reminders and a resolved message; two app instances never send twice (tested on real
+  Postgres). An outside monitor of your choice receives a heartbeat every minute, so a dead server also alerts.
+  Each rule has check and fix steps in docs/alerts.md (ADR-054).
+- **2026-12-09 (T8.4):** Privacy (PDPL; not legal advice). You chose: erase removes personal data but keeps money
+  records; identity by ticket code plus phone. Built: `ramz.sh customer-data export|erase` (admin only, audited,
+  refused while a booking is open or money moves) and monthly agreements anonymised 24 months after they end (Q15);
+  the retention job was run on a restored backup copy of 300,000 fake tickets: exactly the 10,000 allowed per run were anonymised, open tickets and payment totals did not change. A privacy page with a cookie statement and a notice line on
+  the booking form were built, shown to you in the browser, and removed at your request: the site has no privacy
+  notice (accepted risk; questions for your lawyer in docs/privacy-lawyer-notes.md, ADR-055).
+- **2026-12-10 (T8.5):** Testing like a customer. You asked why a browser tool was needed; after the explanation you
+  chose Playwright, a few real sandbox payments per run, and a fake Moyasar only on `.test` hosts. The suite books,
+  pays through Moyasar's real 3-D Secure test page, lets an employee finish the ticket, tracks it, and checks the
+  automatic refund: 6/6 pass. You also asked whether a ticket should exist only after payment; after the analysis
+  (an attacker could fill a "pending checkout" table just the same; limits and expiry are the protection) you kept
+  the flow (F19). The load test showed nothing fails at the target rates, but this computer's disk (14 flushes a
+  second) is far too slow to judge speed: that waits for the staging VPS. Killing the app, Postgres or Redis lost no
+  confirmed booking and the site came back within 2 to 12 s; with Redis down requests hang instead of showing an
+  error (F21, open).
+- **2026-12-10 (T8.8, part 1):** New look. You sent two reference pictures and asked for the same feel with our
+  names and texts. Both dashboards now share one sidebar in the brand colour that folds to icons (your choice is
+  remembered in this browser only), the overview starts with one header card ("مرحباً أحمد، إليك ملخص أداء الشركة."),
+  KPIs are calmer cards with the change against the previous period only when it can be computed, and alerts are
+  short rows with a severity word and a link. The homepage gained "من نحن" in your words and "ماذا يقول عملاؤنا؟":
+  there are no real reviews yet, so it says so instead of inventing any (ADR-057). Found on the way: the mobile menu
+  never moved keyboard focus into itself (an M7 bug), fixed. Judged on a local copy with 3,000 fake tickets; your
+  database was not touched.
+- **2026-12-10 (T8.8, reviews):** You asked for made-up reviews shown to customers as real; I declined that part
+  (it misleads customers) and you chose a dev-only preview with sample cards plus a real review form. You decided: only
+  customers with a completed ticket (code + phone, like tracking), an admin approves before anything is public, and the
+  customer types the name shown. Built: "شاركنا رأيك" form, "آراء العملاء" admin page (publish / hide, audited), the
+  homepage shows approved reviews, and the customer-data erase now deletes reviews too (ADR-058). Tried end to end in
+  the browser on the preview database.
+- **2026-12-10 (T8.8, public header and homepage look):** You asked for the new sections in the navbar, a nicer phone
+  header with a side menu, no "احجز الآن" on the booking page, a floating hero picture, clearer section separation and
+  a background picture. Done: header links to من نحن and آراء العملاء; below 64 rem a one-row header with a ☰ side
+  menu (tablets too, because the full header wrapped there); the booking button hidden while booking or paying; the
+  hero picture floats (still for reduced motion); dividers and title accents between sections; a CSS-drawn background
+  of soft glows and dots. No photo was added: it needs one the company owns or has a licence for.
+- **2026-12-10 (refund problem on the admin page):** You saw "هناك مشكلة في الاسترجاعات" and asked whether it came from our
+  code or Moyasar. Neither: two old sandbox payments made before the 3 Dec payment change (ADR-030) and one fake
+  preview ticket, each stopped on purpose by the "never refund what is not provably ours" rule. The real gap was that
+  such a refund could never be closed. You chose an admin action: "إغلاق يدوي" on the refunds page, with a required
+  note, audited, ticket marked refunded, counted in statistics, Moyasar and the customer not contacted (ADR-059).
+  The preview refund was closed through the page; the two in your dev database are left for you.
+- **2026-12-10 (T8.5 finished):** Full server run in Los Angeles time through PowerShell: 1455/1455, the email race
+  (F23) not seen again. You approved the image build and scan (about 2-3 GB on C:, cleaned afterwards): passed, with 9
+  Debian base findings that have no fix yet (accepted, in security.md). Docker was put back to only Postgres and
+  Redis; Windows keeps about 3.5 GB in Docker's disk file until it is compacted.
+- **2026-12-10 (T8.8 part 2, ADR-060):** Icons, manifest and link previews; one guarded reload for old tabs after a
+  deploy (F6); a calm Arabic page when the app is down (502/504, code kept so monitors and Moyasar still see it); print
+  styles; reduced motion stops endless animations; Tab stays inside the phone menu and staff drawer; review stars got
+  a darker colour after the contrast check. Lighthouse on this laptop: accessibility, best practices and SEO 100,
+  performance 33-72, judged unreliable here (busy machine, no compression locally); left NOT VERIFIED until a staging
+  run. Bundle size noted as F25.
+- **2026-12-11 (T8.7):** Runbook gained "Office procedures" (services, branches, employees, leavers, routine), each
+  step checked against the code; three stale lines fixed. New go-live checklist (owner and check for every line; the
+  staging load test is a required line because the laptop run missed the targets), handover document, and
+  non-functional requirements (only approved targets; availability proposed). The plan's early findings were checked
+  against the code: F1, F2, F3, F8, F10, F12 were already fixed, F11 decided, F4 still open (local set-up only).
+- **2026-12-11 (PR #50, first CI run of the branch):** `check` passed; `image` failed at the boot test's last step
+  because no job had run yet. Jobs first run 60 s after the app starts, and on GitHub's faster machine only 43 s had
+  passed since the rollback step restarted the app. Test-only race, not an app bug: the boot test now waits up to
+  90 s for the first heartbeat. Everything before it passed (blue/green, rollback, maintenance, backup, restore drill,
+  alert rules).

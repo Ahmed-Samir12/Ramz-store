@@ -37,6 +37,7 @@ beforeEach(async () => {
     branchId: 1,
     mustChangePassword: true,
     passwordChangedAt: null,
+    createdAt: new Date(), // the 72-hour temporary-password clock starts here (T8.1)
     passwordHash: await hashPassword(TEMP),
   });
 

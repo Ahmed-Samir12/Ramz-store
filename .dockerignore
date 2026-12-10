@@ -1,0 +1,24 @@
+# Keep secrets, local state and anything not needed for the build out of the Docker context (T8.6, ADR-049).
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+.git
+.github
+.claude
+docs
+deploy
+e2e
+load
+Dockerfile
+.dockerignore
+docker-compose.yml
+server/src/generated
+server/email-preview
+server/test
+client/src/**/*.test.js
+client/src/**/*.test.jsx
+client/src/test
