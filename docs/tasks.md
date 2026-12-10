@@ -150,3 +150,12 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       **Still open (owner, go-live checklist):** buying and installing the two VPS, DNS, the first certificate, GitHub
       environments and secrets. Nothing was run on a real VPS yet.
 - [ ] T8.7 Runbook and handover: manual refund, adding a service or branch, responding to alerts.
+- [ ] T8.8 Final look. **Part 1 done 2026-12-10 (ADR-057):** admin and employee dashboards redesigned (floating brand
+      sidebar that collapses to icons with tooltips and remembers the choice; one header card with greeting, avatar,
+      date, period and last update; KPI cards with icon tones and a change pill only from real comparison data; money
+      figures as a compact strip; compact alerts with severity word, icon and action; softer charts); drawer focus bug
+      from M7 fixed; homepage "من نحن", "ماذا يقول عملاؤنا؟" (empty state: there are no real reviews) and a closing call
+      to action. Checked in the browser at 1440, 768 and 375 px with a local preview database of fake tickets
+      (`ramz_design`, not committed). **Still open (part 2):** favicon and app icons, meta and Open Graph, 500 and
+      maintenance pages, print styles, stale-chunk recovery (F6), Lighthouse, full keyboard pass, contrast check of
+      every token pair.

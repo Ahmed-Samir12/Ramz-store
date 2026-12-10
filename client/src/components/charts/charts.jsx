@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -72,10 +72,20 @@ const AXIS_TICK = { fontSize: 12 };
 // Counts or money over time. `series`: [{ key, label, color }] (color is a token name).
 export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, height = 260 }) {
   const tokens = useTokens();
+  const gradientId = useId().replace(/:/g, '');
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
-        <CartesianGrid vertical={false} stroke={tokens.line} />
+        {/* T8.8: each area fades out towards the axis, so overlapping series stay readable */}
+        <defs>
+          {series.map((s) => (
+            <linearGradient key={s.key} id={`${gradientId}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={colorOf(tokens, s.color)} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={colorOf(tokens, s.color)} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid vertical={false} stroke={tokens.line} strokeDasharray="4 4" />
         <XAxis
           dataKey={xKey}
           reversed
@@ -105,9 +115,9 @@ export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, hei
             dataKey={s.key}
             name={s.label}
             stroke={colorOf(tokens, s.color)}
-            fill={colorOf(tokens, s.color)}
-            fillOpacity={0.12}
-            strokeWidth={2}
+            fill={`url(#${gradientId}-${s.key})`}
+            strokeWidth={2.5}
+            activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
             isAnimationActive={false}
           />
         ))}
@@ -122,7 +132,7 @@ export function GroupedBarChart({ data, xKey, xFormatter, series, valueFormatter
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} barGap={2}>
-        <CartesianGrid vertical={false} stroke={tokens.line} />
+        <CartesianGrid vertical={false} stroke={tokens.line} strokeDasharray="4 4" />
         <XAxis
           dataKey={xKey}
           reversed

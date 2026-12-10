@@ -450,3 +450,11 @@
   the retention job was run on a restored backup copy of 300,000 fake tickets: exactly the 10,000 allowed per run were anonymised, open tickets and payment totals did not change. A privacy page with a cookie statement and a notice line on
   the booking form were built, shown to you in the browser, and removed at your request: the site has no privacy
   notice (accepted risk; questions for your lawyer in docs/privacy-lawyer-notes.md, ADR-055).
+- **2026-12-10 (T8.8, part 1):** New look. You sent two reference pictures and asked for the same feel with our
+  names and texts. Both dashboards now share one sidebar in the brand colour that folds to icons (your choice is
+  remembered in this browser only), the overview starts with one header card ("مرحباً أحمد، إليك ملخص أداء الشركة."),
+  KPIs are calmer cards with the change against the previous period only when it can be computed, and alerts are
+  short rows with a severity word and a link. The homepage gained "من نحن" in your words and "ماذا يقول عملاؤنا؟":
+  there are no real reviews yet, so it says so instead of inventing any (ADR-057). Found on the way: the mobile menu
+  never moved keyboard focus into itself (an M7 bug), fixed. Judged on a local copy with 3,000 fake tickets; your
+  database was not touched.

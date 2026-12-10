@@ -51,10 +51,11 @@ export function StaffHome() {
       <DashboardHeader
         title="لوحة التحكم"
         subtitle={`أهلاً ${staff.fullName}، هذه أرقامك أنت فقط.`}
+        name={staff.fullName}
         meta={[
-          formatToday(),
-          branchName ? `الفرع: ${branchName}` : null,
-          status ? `حالتك الآن: ${status.label}` : null,
+          { icon: 'calendar', text: formatToday() },
+          branchName ? { icon: 'building', text: `الفرع: ${branchName}` } : null,
+          status ? { icon: 'user', text: `حالتك الآن: ${status.label}` } : null,
         ]}
       >
         <PeriodSelect
@@ -78,7 +79,7 @@ export function StaffHome() {
             onRetry={overview.reload}
           />
         )}
-        <div className="kpi-grid">
+        <div className="kpi-grid kpi-grid--six">
           <StatCard
             label="الطلبات المكتملة"
             icon="check"

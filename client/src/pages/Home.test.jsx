@@ -73,3 +73,38 @@ describe('Home page', () => {
     expect(screen.getByRole('heading', { name: 'تابع طلبك' })).toBeInTheDocument();
   });
 });
+
+describe('Home page sections (T8.8)', () => {
+  it('puts "من نحن", the reviews and the closing call to action after the booking steps, in that order', async () => {
+    fakeApi({ 'GET /catalog': CATALOG });
+    renderHome();
+
+    await screen.findByRole('heading', { level: 1 });
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(order).toEqual([
+      'اختر الفئة',
+      'كيف يعمل الحجز؟',
+      'من نحن',
+      'ماذا يقول عملاؤنا؟',
+      'جاهز لإنجاز خدمتك؟',
+    ]);
+    const about = screen.getByRole('region', { name: 'من نحن' });
+    expect(about).toHaveTextContent('شركة الرمز للخدمات الرقمية والتعقيب');
+    const cta = screen.getByRole('region', { name: 'جاهز لإنجاز خدمتك؟' });
+    expect(within(cta).getByRole('link', { name: /اختر خدمتك/ })).toHaveAttribute(
+      'href',
+      '#categories',
+    );
+    expect(within(cta).getByRole('link', { name: 'تتبع طلبك' })).toHaveAttribute('href', '/track');
+  });
+
+  it('shows an honest empty state, never invented reviews, while there are no real ones', async () => {
+    fakeApi({ 'GET /catalog': CATALOG });
+    renderHome();
+
+    const reviews = await screen.findByRole('region', { name: 'ماذا يقول عملاؤنا؟' });
+    expect(reviews).toHaveTextContent('لا توجد آراء منشورة بعد');
+    expect(within(reviews).queryByRole('list')).not.toBeInTheDocument();
+    expect(within(reviews).queryByRole('blockquote')).not.toBeInTheDocument();
+  });
+});

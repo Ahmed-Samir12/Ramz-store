@@ -51,3 +51,39 @@ Toasts, modals and dialogs (build when a screen needs them).
   boot loader with the company name until React mounts. Both stop moving under `prefers-reduced-motion`.
 - `CustomRange` (ADR-047): "فترة مخصصة" toggle (`aria-pressed`, `aria-expanded`) opening a from/to date form with
   Arabic errors. Confirmation styles: `.confirm` (asks before a risky action), `.btn--danger`, `.temp-password`.
+
+## Dashboards, new look (T8.8 part 1, ADR-057, 2026-12-10)
+
+- **Sidebar** (`DashboardShell`): floating panel, 1.5 rem radius, inset 1 rem from the window, brand colour with one
+  light vertical gradient (`#5a4bd3` → `--primary` → `--primary-hover`). Text white (inactive items 85% white,
+  5.6:1); the active item is a white pill with primary text; focus ring white. Width 16.5 rem, collapsed 5.25 rem.
+- **Collapse** (wide screens, ≥ 60 rem): round toggle on the sidebar's inner edge, `aria-expanded`, chevron that turns
+  with the state. Collapsed: icons only, labels shown as a navy tooltip on hover and keyboard focus, badge replaced by
+  a red dot (count still in `aria-label`). Stored in `localStorage` `ramz.sidebar.collapsed`; the mobile drawer's
+  open state is never stored.
+- **Drawer** (narrow screens): unchanged behaviour, plus the page behind does not scroll while it is open; it becomes
+  visible at once on open (so focus can move in) and hides after the slide on close.
+- **`DashboardHeader`**: one white card. `name` adds an avatar initial; `meta` is `[{ icon, text }]`, shown as small
+  pills under a divider; actions (period, custom range, refresh) sit at the far end of the first row.
+- **`StatCard`**: icon square tinted by `tone` (the number stays navy), change pill (▲/▼, green when better, red
+  when worse; "عن الفترة السابقة" kept for screen readers), `variant="strip"` for compact one-row money figures.
+  Admin: 4 cards + a strip of 3 money figures. Employee: 6 cards, three by two (`kpi-grid--six`).
+- **Alerts** (`.ops-alert`): white rows, 3 px start edge in the severity colour, tinted icon square, severity word
+  (عاجل / تنبيه / للعلم: never colour alone), the action as a lavender pill. A count badge beside the title.
+- **Live availability**: white tiles with a coloured status dot; facts as grey pills.
+- **Charts**: dashed grid lines; trend areas fade from 22% to 0 so overlapping series stay readable; active dot with a
+  white ring.
+- Radii: cards and panels 1.25 rem, sidebar and homepage bands 1.5 rem, small controls keep the tokens.
+
+## Homepage sections (T8.8 part 1)
+
+Order: hero, categories, "كيف يعمل الحجز؟", "من نحن", "ماذا يقول عملاؤنا؟", closing call to action, footer.
+
+- **من نحن** (`.about`): lavender band; the owner's paragraph on one side, three white points with a primary icon
+  square on the other (stacked on phones).
+- **Reviews** (`components/home/Testimonials.jsx`, data `lib/testimonials.js`, empty and frozen): empty state with a
+  quote icon in a dashed card. With real entries: cards with a quote mark, optional stars (text "التقييم n من 5" for
+  screen readers), the quote, name and service.
+- **Call to action** (`.home-cta`): primary band (not navy: the footer right below is navy), white button "اختر
+  خدمتك" to the categories and an outlined "تتبع طلبك". New button variants `.btn--light`, `.btn--outline-light`
+  for dark backgrounds.

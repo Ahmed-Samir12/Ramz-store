@@ -29,6 +29,9 @@ const LIVE_POLL_MS = 30_000;
 
 // The admin dashboard (M7, T7.3 + T7.4, ADR-045): the whole operation on one screen. Every number comes from the
 // server; definitions in docs/plans/m7-statistics-plan.md.
+// "أحمد سمير" -> "أحمد": a greeting uses the first name only.
+const firstName = (fullName) => fullName.trim().split(/\s+/)[0];
+
 export function AdminOverviewPage() {
   usePageTitle('نظرة عامة');
   const { staff } = useAuth();
@@ -66,11 +69,12 @@ export function AdminOverviewPage() {
       <DashboardHeader
         title="نظرة عامة"
         titleId="admin-overview-title"
-        subtitle={`مرحباً ${staff.fullName}، هذا ملخص عمل الشركة.`}
+        subtitle={`مرحباً ${firstName(staff.fullName)}، إليك ملخص أداء الشركة.`}
+        name={staff.fullName}
         meta={[
-          formatToday(),
-          `الفترة: ${periodLabel(period, current?.period)}`,
-          lastUpdate ? `آخر تحديث: ${formatTime(lastUpdate)}` : null,
+          { icon: 'calendar', text: formatToday() },
+          { icon: 'layers', text: `الفترة: ${periodLabel(period, current?.period)}` },
+          lastUpdate ? { icon: 'clock', text: `آخر تحديث: ${formatTime(lastUpdate)}` } : null,
         ]}
       >
         <PeriodSelect

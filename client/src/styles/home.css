@@ -211,3 +211,220 @@
 .steps__item p {
   margin: 0;
 }
+
+/* ---- T8.8: about us, testimonials, closing call to action ------------------------------------------------------- */
+
+.home-section {
+  margin-block-start: var(--space-7);
+}
+
+.home-section .section-title {
+  margin-block-start: 0;
+}
+
+.about {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  border-radius: 1.5rem;
+  background: var(--lavender);
+}
+
+.about__lead {
+  margin: 0;
+  max-inline-size: 38rem;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  line-height: 1.9;
+}
+
+.about__points {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about__point {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.about__point h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  color: var(--navy);
+}
+
+.about__point p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.about__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.875rem;
+  background: var(--primary);
+  color: #fff;
+}
+
+@media (min-width: 60rem) {
+  .about {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: var(--space-7);
+    padding: var(--space-7);
+  }
+}
+
+.testimonials {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.testimonial {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.testimonial__mark {
+  color: var(--indigo);
+}
+
+.testimonial__rating {
+  margin: 0;
+  color: var(--warning);
+  letter-spacing: 0.1em;
+}
+
+.testimonial__text {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.9;
+}
+
+.testimonial__by {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.testimonials-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.testimonials-empty__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  margin-block-end: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--lavender);
+  color: var(--primary);
+}
+
+.testimonials-empty__title {
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.testimonials-empty .muted {
+  margin: 0;
+  max-inline-size: 28rem;
+}
+
+.home-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-block: var(--space-7) var(--space-6);
+  padding: var(--space-6) var(--space-5);
+  border-radius: 1.5rem;
+  /* brand purple, not navy: the footer right below is navy and the two would merge */
+  background: var(--primary);
+  color: #fff;
+}
+
+.home-cta h2 {
+  margin: 0 0 var(--space-2);
+  color: #fff;
+  font-size: var(--text-xl);
+}
+
+.home-cta p {
+  margin: 0;
+  color: rgb(255 255 255 / 80%);
+}
+
+.home-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.btn--light {
+  background: #fff;
+  color: var(--primary);
+}
+
+.btn--light:hover {
+  background: var(--lavender);
+  color: var(--primary-hover);
+}
+
+.btn--outline-light {
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: transparent;
+  color: #fff;
+}
+
+.btn--outline-light:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.home-cta .btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (min-width: 60rem) {
+  .home-cta {
+    padding: var(--space-6) var(--space-7);
+  }
+}

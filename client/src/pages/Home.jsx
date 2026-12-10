@@ -1,11 +1,29 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { HeroArt } from '../components/HeroArt.jsx';
+import { Testimonials } from '../components/home/Testimonials.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { categoryStyle } from '../lib/categoryStyle.js';
+import { TESTIMONIALS } from '../lib/testimonials.js';
+
+// 'من نحن' (T8.8): what the company does, in the owner's words. Facts only: no founding year, licence, award or
+// number of customers is stated, because none was given to us.
+const ABOUT_POINTS = [
+  {
+    icon: 'user',
+    title: 'للأفراد والطلاب',
+    text: 'نساعدك في إنجاز خدماتك الإلكترونية بسهولة ووضوح.',
+  },
+  {
+    icon: 'building',
+    title: 'للمؤسسات والشركات',
+    text: 'خدمات احترافية تنظّم معاملاتكم وتوفر وقت فريقكم.',
+  },
+  { icon: 'check', title: 'كل شيء إلكترونياً', text: 'الطلب والمتابعة والدفع في مكان واحد.' },
+];
 
 const countServices = (category) =>
   category.serviceGroups.reduce((total, group) => total + group.services.length, 0);
@@ -103,6 +121,50 @@ export function Home() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="home-section about" aria-labelledby="about-title">
+        <div className="about__text">
+          <h2 id="about-title" className="section-title">
+            من نحن
+          </h2>
+          <p className="about__lead">
+            شركة الرمز للخدمات الرقمية والتعقيب، نسعى إلى تسهيل إنجاز الخدمات الإلكترونية للأفراد
+            والطلاب والمؤسسات والشركات، من خلال تقديم خدمات احترافية وتنظيم عملية الطلب والمتابعة
+            والدفع إلكترونياً، بما يوفر الوقت والجهد ويمنح عملاءنا تجربة أكثر سهولة ووضوحاً.
+          </p>
+        </div>
+        <ul className="about__points" aria-label="ما نقدمه">
+          {ABOUT_POINTS.map((point) => (
+            <li key={point.title} className="about__point">
+              <span className="about__icon" aria-hidden="true">
+                <Icon name={point.icon} size={22} />
+              </span>
+              <div>
+                <h3>{point.title}</h3>
+                <p className="muted">{point.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Testimonials items={TESTIMONIALS} />
+
+      <section className="home-cta" aria-labelledby="cta-title">
+        <div>
+          <h2 id="cta-title">جاهز لإنجاز خدمتك؟</h2>
+          <p>اختر الخدمة واحجزها الآن، وتابع طلبك حتى يكتمل.</p>
+        </div>
+        <div className="home-cta__actions">
+          <a className="btn btn--light" href="#categories">
+            اختر خدمتك
+            <Icon name="calendar" size={20} />
+          </a>
+          <Link className="btn btn--outline-light" to="/track">
+            تتبع طلبك
+          </Link>
+        </div>
       </section>
     </div>
   );
