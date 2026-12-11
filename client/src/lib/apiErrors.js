@@ -17,6 +17,11 @@ const ISSUE_MESSAGES = {
   pricing_fields_together: 'نموذج السعر والسعر يُرسلان معاً',
   invalid_category: 'التصنيف غير موجود',
   invalid_group: 'المجموعة غير موجودة',
+  // Branch hours (ADR-061).
+  invalid_time: 'الوقت غير صحيح.',
+  close_before_open:
+    'وقت الإغلاق يجب أن يكون بعد وقت الفتح في اليوم نفسه. للساعات بعد منتصف الليل أضفها لليوم التالي.',
+  periods_overlap: 'الفترة الثانية يجب أن تبدأ بعد انتهاء الفترة الأولى.',
   duplicate_name: 'اسم الحقل مكرر',
   duplicate_option: 'خيار مكرر',
   min_above_max: 'الحد الأدنى أكبر من الأقصى',

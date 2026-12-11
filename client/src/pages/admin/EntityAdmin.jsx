@@ -5,12 +5,14 @@ import { Field } from '../../components/Field.jsx';
 import { QueryBoundary } from '../../components/QueryBoundary.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useSubmit } from '../../hooks/useSubmit.js';
-import { fieldErrors, formMessage } from '../../lib/apiErrors.js';
+import { fieldErrors, formMessage, issuesOf } from '../../lib/apiErrors.js';
 
 // One screen for the simple tables (categories, service groups, branches): a list, plus a form to add or edit.
 // Everything that differs between the tables is in the `config` the page passes:
 //   title, path ('/admin/categories'), listKey ('categories'), columns, fields, empty (starting values)
-//   field: { name, label, hint?, as?, type?, dir?, createOnly?, number?, options? }
+//   field: { name, label, hint?, as?, type?, dir?, createOnly?, number?, options?, editor? }
+//   `editor`: a component used instead of a text input, for a structured value (branch hours, ADR-061). It gets
+//   { value, onChange(value), row, issues } and a null value is left out of the request (nothing to change).
 // Slugs are `createOnly`: a slug is part of public addresses, so it never changes after creation.
 
 function toBody(config, values, isNew) {
@@ -18,6 +20,7 @@ function toBody(config, values, isNew) {
   for (const field of config.fields) {
     if (field.createOnly && !isNew) continue;
     const raw = values[field.name];
+    if (field.editor && raw === null) continue;
     body[field.name] = field.number ? Number(raw === '' ? 0 : raw) : raw;
   }
   return body;
@@ -32,6 +35,7 @@ function RowForm({ config, row, onSaved, onCancel }) {
       : api.patch(`${config.path}/${row.id}`, toBody(config, values, false)),
   );
   const errors = fieldErrors(save.error);
+  const issues = issuesOf(save.error);
   const setValue = (name, value) => setValues((old) => ({ ...old, [name]: value }));
 
   async function onSubmit(event) {
@@ -43,31 +47,41 @@ function RowForm({ config, row, onSaved, onCancel }) {
     <form className="form" onSubmit={onSubmit} noValidate aria-label={isNew ? 'إضافة' : 'تعديل'}>
       {config.fields
         .filter((field) => isNew || !field.createOnly)
-        .map((field) => (
-          <Field
-            key={field.name}
-            label={field.label}
-            name={field.name}
-            hint={field.hint}
-            as={field.as}
-            type={field.type}
-            dir={field.dir}
-            value={values[field.name] ?? ''}
-            onChange={setValue}
-            error={errors[field.name]}
-          >
-            {field.options && (
-              <>
-                <option value="">اختر…</option>
-                {field.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </>
-            )}
-          </Field>
-        ))}
+        .map((field) =>
+          field.editor ? (
+            <field.editor
+              key={field.name}
+              value={values[field.name]}
+              onChange={(value) => setValue(field.name, value)}
+              legacyText={row?.legacyWorkingHours}
+              issues={issues.filter((issue) => issue.path.split('.')[0] === field.name)}
+            />
+          ) : (
+            <Field
+              key={field.name}
+              label={field.label}
+              name={field.name}
+              hint={field.hint}
+              as={field.as}
+              type={field.type}
+              dir={field.dir}
+              value={values[field.name] ?? ''}
+              onChange={setValue}
+              error={errors[field.name]}
+            >
+              {field.options && (
+                <>
+                  <option value="">اختر…</option>
+                  {field.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </>
+              )}
+            </Field>
+          ),
+        )}
       {save.error && (
         <p className="alert" role="alert">
           {formMessage(save.error)}
