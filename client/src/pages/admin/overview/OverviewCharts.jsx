@@ -2,6 +2,7 @@ import {
   DonutChart,
   GroupedBarChart,
   HorizontalBarChart,
+  preloadCharts,
   TrendChart,
 } from '../../../components/charts/lazy.js';
 import { ChartCard } from '../../../components/dashboard/ChartCard.jsx';
@@ -20,6 +21,9 @@ import {
   STATUS_TONE,
   statusLabel,
 } from '../../../lib/statistics.js';
+
+// The page always shows charts: fetch their chunk now, while the statistics load, instead of after (ADR-063).
+preloadCharts();
 
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 

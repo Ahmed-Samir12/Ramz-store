@@ -532,3 +532,18 @@
   response adds `range`. `/me`: account facts now sit beside the password card. Verified: 390 client tests, the server
   suite incl. the notifications integration tests on real Postgres, lint, typecheck, build, and the three pages in
   the browser against a mock API (desktop and phone).
+- **2026-12-11 (performance audit, ADR-063):** evidence-based audit on a throw-away local database with 300 000
+  synthetic tickets, the built client and the browser pane (`docs/performance/audit.md`, numbers in
+  `docs/performance/results.md`). Root cause of the slow sidebar collapse on `/admin`: the 220 ms column-width
+  transition resized the page every frame and each Recharts `ResponsiveContainer` (default `debounce` 0) re-rendered
+  its chart on every resize: 20–26 chart renders and 2–3 long frames (59–133 ms, script) per toggle. Fixed with one
+  `ChartBox` wrapper that throttles re-measuring to 250 ms (longer than the transition), a clip on the chart plot for
+  that moment, and the `localStorage` write moved out of the state updater: now 5 renders (one per chart), 0–1 long
+  frames, 32–42 of about 42 frames painted; nav, active state, reduced motion and `ramz.sidebar.collapsed` unchanged.
+  The dashboards now start downloading the chart chunk when their page loads (it waited for the API before:
+  ~1 080 ms → ~280–465 ms). `usePolling`: a replaced loop (new period) can no longer clear `fetching` or set an error
+  on the new path. Found and **not** changed: the refunded-money total scans all payments and refunds (75–230 ms, the
+  main cost of the overview; trial rewrite reached 48–60 ms, left for its own task), a ~300 ms gap before dashboard
+  requests (suspected React Suspense reveal throttle), `/me` remounting the employee layout (harmless extra heartbeat,
+  ADR-032 kept), and the synthetic dataset modelling refunds unlike the app. No server code, migration, interval,
+  security or caching change. Checks: lint, Prettier, client 395/395, server 1487/1487, typecheck, build.
