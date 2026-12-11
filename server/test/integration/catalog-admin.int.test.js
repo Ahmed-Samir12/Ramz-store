@@ -3,6 +3,7 @@ import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import * as publicCatalog from '../../src/modules/catalog/catalog.service.js';
 import { resetDb } from '../helpers/db.js';
+import { WEEK_9_TO_5 } from '../helpers/hours.js';
 
 // Runs against the real ramz_test database (needs TEST_DATABASE_URL, like the other integration tests).
 // It proves what the mocked route tests cannot: the unique-slug error, the transaction with its audit row,
@@ -147,7 +148,7 @@ integrationDescribe('admin catalog on a real database', () => {
       slug: 'b1',
       nameAr: 'فرع',
       addressAr: 'عنوان',
-      workingHours: '9-5',
+      weeklyHours: WEEK_9_TO_5,
     });
     const ticket = await prisma.ticket.create({
       data: {
@@ -218,6 +219,63 @@ integrationDescribe('admin catalog on a real database', () => {
     ).toBe(0);
   });
 
+  // ADR-061 (expand step): structured hours, the free text the previous release still reads, and the trigger that
+  // keeps the two honest after a rollback.
+  describe('branch hours', () => {
+    const LINES_9_TO_5 = [
+      { days: 'السبت – الخميس', times: '9:00 ص – 5:00 م' },
+      { days: 'الجمعة', times: 'مغلق' },
+    ];
+
+    it('shows unconverted text as it is, then saves structured hours with an Arabic text copy', async () => {
+      const row = await prisma.branch.create({
+        data: {
+          slug: 'old',
+          nameAr: 'فرع قديم',
+          addressAr: 'عنوان',
+          legacyWorkingHours: 'السبت إلى الخميس 9 ص (Asia/Riyadh)',
+        },
+      });
+      expect((await admin.getBranch(row.id)).hours).toEqual([
+        { days: '', times: 'السبت إلى الخميس 9 ص' },
+      ]);
+
+      const saved = await admin.updateBranch(ACTOR, row.id, { weeklyHours: WEEK_9_TO_5 });
+      expect(saved.weeklyHours).toEqual(WEEK_9_TO_5);
+      expect(saved.hours).toEqual(LINES_9_TO_5);
+      // The previous release reads this column: it gets readable 12-hour Arabic text.
+      expect(saved.legacyWorkingHours).toBe('السبت – الخميس: 9:00 ص – 5:00 م؛ الجمعة: مغلق');
+    });
+
+    it('keeps the structured hours when this release saves them again, even with a new text copy', async () => {
+      const branch = await admin.createBranch(ACTOR, {
+        slug: 'k1',
+        nameAr: 'ف',
+        addressAr: 'ع',
+        weeklyHours: WEEK_9_TO_5,
+      });
+      await prisma.$executeRaw`UPDATE branches SET working_hours = 'نص قديم الصيغة' WHERE id = ${branch.id}`;
+      // ^ an edit by the previous release (text only): the structured hours were dropped, the text wins.
+      expect((await admin.getBranch(branch.id)).hours).toEqual([
+        { days: '', times: 'نص قديم الصيغة' },
+      ]);
+
+      await admin.updateBranch(ACTOR, branch.id, { weeklyHours: WEEK_9_TO_5 });
+      await admin.updateBranch(ACTOR, branch.id, { weeklyHours: WEEK_9_TO_5 }); // same hours again
+      await admin.updateBranch(ACTOR, branch.id, { nameAr: 'اسم آخر' });
+      expect((await admin.getBranch(branch.id)).hours).toEqual(LINES_9_TO_5);
+    });
+
+    it('starts a row with no hours as text-only, and refuses a broken shape', async () => {
+      const row = await prisma.branch.create({ data: { slug: 'd1', nameAr: 'ف', addressAr: 'ع' } });
+      expect(row.weeklyHours).toBeNull();
+      expect(row.legacyWorkingHours).toBe('');
+      await expect(
+        prisma.$executeRaw`UPDATE branches SET weekly_hours = '{"sat":[]}'::jsonb WHERE id = ${row.id}`,
+      ).rejects.toThrow();
+    });
+  });
+
   describe('switching a branch off', () => {
     let branch;
     beforeEach(async () => {
@@ -225,7 +283,7 @@ integrationDescribe('admin catalog on a real database', () => {
         slug: 'b1',
         nameAr: 'فرع',
         addressAr: 'عنوان',
-        workingHours: '9-5',
+        weeklyHours: WEEK_9_TO_5,
       });
     });
 

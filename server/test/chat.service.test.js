@@ -147,6 +147,12 @@ describe('chat: answers', () => {
   it('opening hours are not mistaken for the 24-hour deadline', () => {
     const answer = ask('متى تفتحون؟');
     expect(answer.text).toContain('أوقات الدوام');
+    // ADR-061: Arabic 12-hour times, no 24-hour clock and no timezone label.
+    expect(answer.text).toContain('يوميًا: 8:00 ص – 12:00 م، 4:00 م – 11:30 م');
+    expect(answer.text).not.toMatch(/Asia\/Riyadh|23:30/);
+    expect(ask('What are your opening hours?').text).toContain(
+      'Daily: 8:00 AM – 12:00 PM, 4:00 PM – 11:30 PM',
+    );
     expect(answer.text).not.toContain('24 ساعة');
   });
 

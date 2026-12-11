@@ -2,6 +2,7 @@
 // buildKnowledge() is pure, so tests and the evaluation set can run it on the seed data without a database.
 // getKnowledge() reads the database at most once per KNOWLEDGE_TTL_MS, and again at once after an admin change.
 import { catalogVersion } from '../../shared/catalog-cache.js';
+import { branchHoursText } from '../../shared/branch-hours.js';
 import { cleanText } from '../../shared/text.js';
 import { GENERIC_SLUG_WORDS, KNOWLEDGE_TTL_MS } from './chat.policy.js';
 import * as repo from './chat.repository.js';
@@ -58,7 +59,8 @@ export function buildKnowledge(rows) {
   const branches = rows.branches.map((branch) => ({
     name: cleanText(branch.nameAr),
     address: cleanText(branch.addressAr),
-    hours: cleanText(branch.workingHours),
+    // ADR-061: 12-hour times in both languages, no timezone label (Riyadh time is implied).
+    hours: { ar: branchHoursText(branch, 'ar'), en: branchHoursText(branch, 'en') },
   }));
   // Categories that still show at least one service (the same rule as the public home page).
   const categories = rows.categories

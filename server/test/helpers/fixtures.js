@@ -3,6 +3,7 @@ import { prisma } from '../../src/database/prisma.js';
 import { generateTicketCode } from '../../src/modules/booking/ticket-code.js';
 import * as catalog from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { hashPassword } from '../../src/shared/password.js';
+import { WEEK_9_TO_5 } from './hours.js';
 
 // Shared builders for integration tests that need a branch, staff, tickets and payments. Every builder writes a row
 // that satisfies the CHECK constraints of its status (for example IN_PROGRESS needs started_at). Call resetDb() first.
@@ -39,14 +40,14 @@ export async function createCatalog() {
     slug: 'b1',
     nameAr: 'فرع',
     addressAr: 'عنوان',
-    workingHours: '9-5',
+    weeklyHours: WEEK_9_TO_5,
   });
   return { service, branch };
 }
 
 export function createBranch(slug, over = {}) {
   return prisma.branch.create({
-    data: { slug, nameAr: `فرع ${slug}`, addressAr: 'عنوان', workingHours: '9-5', ...over },
+    data: { slug, nameAr: `فرع ${slug}`, addressAr: 'عنوان', weeklyHours: WEEK_9_TO_5, ...over },
   });
 }
 

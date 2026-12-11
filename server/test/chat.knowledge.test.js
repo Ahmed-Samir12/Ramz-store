@@ -7,8 +7,12 @@ const { bumpCatalogVersion } = await import('../src/shared/catalog-cache.js');
 const { buildKnowledge, clearKnowledgeCache, formatPrices, getKnowledge, riyalsText } =
   await import('../src/modules/chat/chat.knowledge.js');
 const { seedKnowledge } = await import('./helpers/chat-knowledge.js');
+const { WEEK_9_TO_5 } = await import('./helpers/hours.js');
 
-function rows(services, branches = [{ nameAr: 'فرع', addressAr: 'شارع', workingHours: '8-12' }]) {
+function rows(
+  services,
+  branches = [{ nameAr: 'فرع', addressAr: 'شارع', weeklyHours: WEEK_9_TO_5 }],
+) {
   return {
     categories: [
       { slug: 'c', nameAr: 'فئة', serviceGroups: [{ slug: 'g', nameAr: 'مجموعة', services }] },
@@ -100,14 +104,24 @@ describe('chat knowledge: buildKnowledge', () => {
             requiredDocsAr: ['\u200F', 'هوية\u0007'],
           }),
         ],
-        [{ nameAr: 'فرع\u2066', addressAr: 'شارع\r\nx', workingHours: '8' }],
+        [
+          {
+            nameAr: 'فرع\u2066',
+            addressAr: 'شارع\r\nx',
+            legacyWorkingHours: '8\u202E (Asia/Riyadh)',
+          },
+        ],
       ),
     );
     const [s] = knowledge.services;
     expect(s.name).toBe('اسممقلوب');
     expect(s.description).toBe('سطر جديد');
     expect(s.documents).toEqual(['هوية']);
-    expect(knowledge.branches[0]).toEqual({ name: 'فرع', address: 'شارع x', hours: '8' });
+    expect(knowledge.branches[0]).toEqual({
+      name: 'فرع',
+      address: 'شارع x',
+      hours: { ar: '8', en: '8' }, // legacy text: cleaned, timezone label removed
+    });
   });
 
   it('builds the seed catalog: 7 services, 3 branches, every price from the data', () => {

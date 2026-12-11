@@ -35,7 +35,10 @@ const options = {
       id: 1,
       nameAr: 'فرع الرياض',
       addressAr: 'الرياض',
-      workingHours: 'من 9 إلى 5',
+      hours: [
+        { days: 'السبت – الخميس', times: '8:00 ص – 12:00 م، 4:00 م – 11:30 م' },
+        { days: 'الجمعة', times: 'مغلق' },
+      ],
     },
   ],
 };
@@ -335,6 +338,32 @@ describe('Booking page', () => {
 
     await user.click(screen.getByLabelText(/فرع الرياض/));
     expect(within(summary).getByText('الفرع').nextSibling).toHaveTextContent('فرع الرياض');
+  });
+
+  it('shows each branch hours as the server formats them: Arabic 12-hour, no timezone label', async () => {
+    fakeApi({ 'GET /services/copy/booking-options': options });
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+
+    const card = screen.getByLabelText(/فرع الرياض/).closest('label');
+    expect(card).toHaveTextContent(
+      'ساعات العمل: السبت – الخميس: 8:00 ص – 12:00 م، 4:00 م – 11:30 م',
+    );
+    expect(card).toHaveTextContent('الجمعة: مغلق');
+    expect(card).not.toHaveTextContent(/Asia\/Riyadh|23:30/);
+  });
+
+  it('shows a legacy branch text line without a day label', async () => {
+    const legacy = {
+      ...options,
+      branches: [{ ...options.branches[0], hours: [{ days: '', times: 'من 9 إلى 5' }] }],
+    };
+    fakeApi({ 'GET /services/copy/booking-options': legacy });
+    renderBooking();
+    await screen.findByRole('heading', { name: 'حجز تصوير المستندات' });
+    expect(screen.getByLabelText(/فرع الرياض/).closest('label')).toHaveTextContent(
+      'ساعات العمل: من 9 إلى 5',
+    );
   });
 
   it('numbers the steps, skipping the details step for a service without extra fields', async () => {

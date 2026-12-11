@@ -32,7 +32,7 @@ export function seedRows() {
     branches: seed.branches.map((branch) => ({
       nameAr: branch.nameAr,
       addressAr: branch.addressAr,
-      workingHours: branch.workingHours,
+      weeklyHours: branch.weeklyHours,
     })),
   };
 }

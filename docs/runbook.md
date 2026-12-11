@@ -200,7 +200,9 @@ Everything here is done in the admin pages; nothing needs the server. Every chan
 
 **Add a branch:**
 
-1. **الفروع** (`/admin/branches`) -> new branch: name, address, working hours. The `slug` never changes.
+1. **الفروع** (`/admin/branches`) -> new branch: name, address, and hours per weekday (open/closed switch, opening
+   and closing time in Riyadh time; a shift past midnight continues on the next day, ADR-061). The `slug` never
+   changes.
 2. **Give it employees before customers can choose it.** A paid ticket at a branch with nobody available waits, and
    `paid_waiting` fires after 15 minutes ([alerts.md](alerts.md)). Add at least two employees (below) first.
 3. To close a branch: move or deactivate its employees and finish or reassign its open tickets, then switch it off.

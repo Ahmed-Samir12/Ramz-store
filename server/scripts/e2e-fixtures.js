@@ -83,7 +83,13 @@ async function setup() {
       slug: 'e2e-branch',
       nameAr: 'فرع الاختبار',
       addressAr: 'عنوان الاختبار',
-      workingHours: '08:00-23:00',
+      // ADR-061 shape: 8:00 ص – 11:00 م every day, Riyadh time.
+      weeklyHours: Object.fromEntries(
+        ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((day) => [
+          day,
+          [{ open: '08:00', close: '23:00' }],
+        ]),
+      ),
     });
     const employee = await prisma.employee.create({
       data: {

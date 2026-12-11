@@ -4,7 +4,15 @@
 // list (open decision OD-13). Prices are integer halalas (1 SAR = 100 halalas), never floats.
 // Real names, addresses, hours and prices must be replaced here before any demo to the client.
 
-const WORKING_HOURS = '08:00–12:00, 16:00–23:30 (Asia/Riyadh)';
+// Riyadh time, every day: 8:00 ص – 12:00 م and 4:00 م – 11:30 م (ADR-061 shape; checked by test/seed-data.test.js).
+// Same periods as the old text "08:00–12:00, 16:00–23:30", which the ADR-061 migration converts to exactly this.
+const SHIFTS = [
+  { open: '08:00', close: '12:00' },
+  { open: '16:00', close: '23:30' },
+];
+const WEEKLY_HOURS = Object.fromEntries(
+  ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((day) => [day, SHIFTS]),
+);
 
 export const categories = [
   { slug: 'student', nameAr: 'الخدمات الطلابية', sortOrder: 1 },
@@ -17,21 +25,21 @@ export const branches = [
     slug: 'al-ghuroob',
     nameAr: 'حي الغروب',
     addressAr: 'شارع الأمير سعود بن محمد بن مقرن',
-    workingHours: WORKING_HOURS,
+    weeklyHours: WEEKLY_HOURS,
     active: true,
   },
   {
     slug: 'al-musa',
     nameAr: 'حي الموسى',
     addressAr: 'شارع سليمان بن عبدالملك بن مروان',
-    workingHours: WORKING_HOURS,
+    weeklyHours: WEEKLY_HOURS,
     active: true,
   },
   {
     slug: 'taiweq',
     nameAr: 'حي طويق',
     addressAr: 'شارع الإخلاص',
-    workingHours: WORKING_HOURS,
+    weeklyHours: WEEKLY_HOURS,
     active: true,
   },
 ];

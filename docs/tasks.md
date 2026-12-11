@@ -192,3 +192,13 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       machine and the missing compression (Nginx compresses in production). **Performance NOT VERIFIED:** rerun on
       staging behind Nginx (needs your OK). Admin and employee pages were not run through Lighthouse (they need a
       login); their keyboard pass covered the drawer only.
+
+## After M8
+
+- [x] Branch hours per weekday, shown in Arabic 12-hour time (ADR-061), 2026-12-11. Storage, expand-only migration
+      with a safe backfill, zod rules, server-side formatting for the booking page, admin table and chat assistant,
+      admin weekday editor. Server tests 1471/1471 (unit and integration), client 386/386 (and new editor tests), ESLint,
+      Prettier and client build pass; Playwright e2e 6/6. Checked in a browser on the e2e database: booking page,
+      admin table, editor (save, live and server refusal), free-text branch, chat answers in Arabic and English. **Still open:** enter the real hours of each branch (the seed hours are samples);
+      re-enter the hours of any branch still on free text (local: `test-branch`); contract step (drop
+      `working_hours`) in a later release.

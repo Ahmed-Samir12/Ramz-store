@@ -82,8 +82,8 @@
       "id": "hours",
       "question": "متى تفتحون؟",
       "lang": "ar",
-      "mustInclude": ["أوقات الدوام", "08:00"],
-      "mustNotInclude": ["24 ساعة"],
+      "mustInclude": ["أوقات الدوام", "8:00 ص", "11:30 م"],
+      "mustNotInclude": ["24 ساعة", "Asia/Riyadh", "23:30"],
       "services": []
     },
     {

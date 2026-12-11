@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { riyalsToHalalas } from '../../shared/money.js';
 import { multilineText, newSlug, pgId, pgIdParam, plainText } from '../../shared/schemas.js';
 import { formSchema } from '../../shared/form-schema.js';
+import { weeklyHoursSchema } from '../../shared/branch-hours.js';
 
 // Input rules for /api/admin/{categories,service-groups,services,branches}.
 // `.strict()` everywhere: a body with an unexpected field is rejected, not ignored.
@@ -44,7 +45,7 @@ export const createBranchBody = z
     slug: newSlug,
     nameAr: plainText(2, 80),
     addressAr: plainText(2, 200),
-    workingHours: plainText(2, 120),
+    weeklyHours: weeklyHoursSchema,
   })
   .strict();
 
@@ -52,7 +53,7 @@ export const updateBranchBody = z
   .object({
     nameAr: plainText(2, 80).optional(),
     addressAr: plainText(2, 200).optional(),
-    workingHours: plainText(2, 120).optional(),
+    weeklyHours: weeklyHoursSchema.optional(),
     active: z.boolean().optional(),
   })
   .strict()

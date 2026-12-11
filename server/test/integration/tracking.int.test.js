@@ -52,7 +52,6 @@ async function setup() {
     slug: 'b',
     nameAr: 'فرع الرياض',
     addressAr: 'عنوان',
-    workingHours: '9-5',
   });
   const employee = await prisma.employee.create({
     data: {

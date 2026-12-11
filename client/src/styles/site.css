@@ -544,6 +544,28 @@
   font-size: 0.925rem;
 }
 
+/* ADR-061: one line per group of days; a time range never breaks in the middle ("4:00 م – 11:30 م"). */
+.branch-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-block-start: 0.25rem;
+}
+
+.branch-hours__days {
+  font-weight: 600;
+}
+
+.branch-hours__times {
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .branch-hours__times {
+    white-space: normal;
+  }
+}
+
 .booking-honeypot {
   position: absolute;
   inset-inline-start: -10000px;
@@ -664,4 +686,112 @@
 
 .booking-success__actions {
   justify-content: center;
+}
+
+/* Admin branch hours editor (ADR-061): one row per weekday; wraps on narrow screens. */
+.hours-editor {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.hours-editor > legend {
+  padding-inline: 0.25rem;
+  font-weight: 700;
+}
+
+.hours-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.625rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.hours-day__name {
+  min-inline-size: 5.5rem;
+  font-weight: 600;
+}
+
+.hours-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-inline-size: 5.5rem;
+  cursor: pointer;
+}
+
+.hours-switch input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--primary);
+}
+
+.hours-day__periods {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.hours-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.time-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.time-picker__label {
+  color: var(--muted);
+  min-inline-size: 2.5rem;
+}
+
+.time-picker select {
+  min-block-size: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+}
+
+/* Hour and minute read left to right like a clock; ص/م sits on their left, as in "9:30 ص" written in Arabic.
+   Visual order only: the keyboard still goes hour, minute, then ص/م (DOM order). */
+.time-picker__clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  direction: ltr;
+}
+
+.time-picker__half {
+  order: -1;
+}
+
+.hours-day__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.hours-legacy {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
+.hours-legacy p {
+  margin: 0;
 }

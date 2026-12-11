@@ -6,6 +6,7 @@
 // - It never creates employees or admins: the first admin comes from `npm run admin:create` (T1.4),
 //   so no default password ever exists.
 import { prisma, runInTransaction } from '../src/database/prisma.js';
+import { weeklyHoursText } from '../src/shared/branch-hours.js';
 import { branches, categories, serviceGroups, services } from './seed-data.js';
 
 export async function seedDatabase() {
@@ -25,12 +26,12 @@ export async function seedDatabase() {
       categoryIds.set(row.slug, row.id);
     }
 
-    for (const branch of branches) {
-      await tx.branch.upsert({
-        where: { slug: branch.slug },
-        update: branch,
-        create: branch,
-      });
+    // ADR-061: tells the trigger branches_text_hours_wins that these hours come from this release.
+    await tx.$executeRaw`SELECT set_config('ramz.hours_writer', 'adr061', true)`;
+    for (const seeded of branches) {
+      // ADR-061: structured hours plus their Arabic text copy for the previous release, always written together.
+      const branch = { ...seeded, legacyWorkingHours: weeklyHoursText(seeded.weeklyHours) };
+      await tx.branch.upsert({ where: { slug: branch.slug }, update: branch, create: branch });
     }
 
     const groupIds = new Map();

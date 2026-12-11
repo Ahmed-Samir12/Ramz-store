@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loginAs } from './helpers/staff-login.js';
+import { WEEK_9_TO_5 } from './helpers/hours.js';
 
 // The REAL app, the REAL login, the REAL guards and the REAL validation. Only the database layer is replaced,
 // so these tests need no Postgres and no Redis.
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => ({
     createBranch: vi.fn(),
     updateBranch: vi.fn(),
     lockBranch: vi.fn(),
+    markHoursWriter: vi.fn(),
     lockService: vi.fn(),
     countActiveEmployees: vi.fn(),
     countUnfinishedTickets: vi.fn(),
@@ -301,6 +303,39 @@ describe('groups and categories', () => {
   });
 });
 
+// ADR-061: the server is the source of truth for hours; the admin form only helps.
+describe('branch hours are validated by the server', () => {
+  const branch = { slug: 'hours', nameAr: 'فرع', addressAr: 'العنوان' };
+  const send = (weeklyHours) =>
+    asAdmin('post', '/api/v1/admin/branches').send({ ...branch, weeklyHours });
+
+  it('refuses a closing time before the opening time, with the field path', async () => {
+    const res = await send({ ...WEEK_9_TO_5, thu: [{ open: '22:00', close: '02:00' }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toContainEqual(
+      expect.objectContaining({ path: 'weeklyHours.thu.0.close', message: 'close_before_open' }),
+    );
+    expect(mocks.repo.createBranch).not.toHaveBeenCalled();
+  });
+
+  it('refuses the old free text, a missing day and a 12-hour string', async () => {
+    const { fri: _fri, ...noFriday } = WEEK_9_TO_5;
+    for (const weeklyHours of [
+      '9-5',
+      noFriday,
+      { ...WEEK_9_TO_5, sat: [{ open: '9:00 AM', close: '17:00' }] },
+    ]) {
+      expect((await send(weeklyHours)).status).toBe(400);
+    }
+    const legacy = await asAdmin('post', '/api/v1/admin/branches').send({
+      ...branch,
+      workingHours: '9-5',
+    });
+    expect(legacy.status).toBe(400);
+    expect(mocks.repo.createBranch).not.toHaveBeenCalled();
+  });
+});
+
 describe('switching a branch off', () => {
   it('is refused while active employees work there', async () => {
     mocks.repo.countActiveEmployees.mockResolvedValue(2);
@@ -337,7 +372,7 @@ describe('unknown body fields are rejected on every table (.strict())', () => {
     categories: { slug: 'x-cat', nameAr: 'تصنيف' },
     'service-groups': { categoryId: 1, slug: 'x-group', nameAr: 'مجموعة' },
     services: newService,
-    branches: { slug: 'x-branch', nameAr: 'فرع', addressAr: 'العنوان', workingHours: '9-5' },
+    branches: { slug: 'x-branch', nameAr: 'فرع', addressAr: 'العنوان', weeklyHours: WEEK_9_TO_5 },
   };
 
   it.each(Object.keys(create))(
@@ -382,7 +417,7 @@ describe('the audit row', () => {
       slug: 'b7',
       nameAr: 'فرع',
       addressAr: 'العنوان',
-      workingHours: '9-5',
+      weeklyHours: WEEK_9_TO_5,
     });
     expect(res.status).toBe(201);
     const [tx, entry] = mocks.recordAudit.mock.calls[0];
@@ -403,14 +438,14 @@ describe('the audit row', () => {
       slug: 'b8',
       nameAr: 'فرع',
       addressAr: 'العنوان',
-      workingHours: '9-5',
+      weeklyHours: WEEK_9_TO_5,
     });
     expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 });
 
 describe('error bodies do not leak internals', () => {
-  const body = { slug: 'leaky', nameAr: 'فرع', addressAr: 'العنوان', workingHours: '9-5' };
+  const body = { slug: 'leaky', nameAr: 'فرع', addressAr: 'العنوان', weeklyHours: WEEK_9_TO_5 };
 
   it('hides a database error behind a generic 500', async () => {
     const dbError = Object.assign(

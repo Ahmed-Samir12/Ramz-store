@@ -3,6 +3,7 @@ import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { clearKnowledgeCache, getKnowledge } from '../../src/modules/chat/chat.knowledge.js';
 import { resetDb } from '../helpers/db.js';
+import { WEEK_9_TO_5 } from '../helpers/hours.js';
 
 // The chat assistant's knowledge read from the real ramz_test database, with every catalog change made through the
 // real admin service (so the "changed" signal is the one production uses). ADR-043.
@@ -36,7 +37,7 @@ async function tree() {
     slug: 'b1',
     nameAr: 'فرع أول',
     addressAr: 'عنوان',
-    workingHours: '9-5',
+    weeklyHours: WEEK_9_TO_5,
   });
   return { category, group, visible, branch };
 }
@@ -73,7 +74,16 @@ integrationDescribe('chat knowledge on a real database', () => {
       expect(knowledge.bySlug.get(row.slug).price.ar.startsWith(`${amount} ريال`)).toBe(true);
     }
     expect(knowledge.bySlug.get('per-copy').price.ar).toBe('3.05 ريال للنسخة');
-    expect(knowledge.branches).toEqual([{ name: 'فرع أول', address: 'عنوان', hours: '9-5' }]);
+    expect(knowledge.branches).toEqual([
+      {
+        name: 'فرع أول',
+        address: 'عنوان',
+        hours: {
+          ar: 'السبت – الخميس: 9:00 ص – 5:00 م؛ الجمعة: مغلق',
+          en: 'Sat – Thu: 9:00 AM – 5:00 PM; Fri: Closed',
+        },
+      },
+    ]);
   });
 
   it('never holds an inactive service, group, category or branch', async () => {

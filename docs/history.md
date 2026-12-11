@@ -505,3 +505,14 @@
   passed since the rollback step restarted the app. Test-only race, not an app bug: the boot test now waits up to
   90 s for the first heartbeat. Everything before it passed (blue/green, rollback, maintenance, backup, restore drill,
   alert rules).
+- **2026-12-11 (branch hours, ADR-061):** hours become structured per weekday in Riyadh time (`weekly_hours`
+  JSONB, 0-2 periods a day, closing by midnight at the latest; later hours go on the next day) and are shown to
+  customers as Arabic 12-hour time with Latin digits (`9:00 ص – 5:00 م`, like the prices and dates) and no
+  "(Asia/Riyadh)", on the booking page and in the chat assistant (English for English questions). Admins get one row
+  per weekday with an open/closed switch and hour/minute/ص-م pickers (not `<input type="time">`, which follows the
+  OS locale). The server validates with zod and formats the text, so the page and the chat cannot disagree. The
+  first version of the migration renamed the old column; caught before pushing as a breach of the expand/contract
+  rule (ADR-050) and redone as expand-only: the old text column stays and receives an Arabic copy, and a trigger
+  drops stale structured hours if an older release edits the text after a rollback. Text in another format (the
+  local `test-branch`) is kept and shown as-is until an admin re-enters it. Contract step (drop `working_hours`) is
+  a later release.
