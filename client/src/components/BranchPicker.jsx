@@ -1,3 +1,5 @@
+import { BranchHours } from './BranchHours.jsx';
+
 // The branch choice: one radio per branch, shown as a card. `value` is the selected branch id as text.
 export function BranchPicker({ branches, value, onChange, error }) {
   if (branches.length === 0) {
@@ -26,7 +28,7 @@ export function BranchPicker({ branches, value, onChange, error }) {
             <span className="branch-option__content">
               <strong>{branch.nameAr}</strong>
               <span>{branch.addressAr}</span>
-              <span>{branch.workingHours}</span>
+              <BranchHours lines={branch.hours} />
             </span>
           </label>
         ))}

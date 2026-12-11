@@ -54,6 +54,16 @@
     break-inside: avoid;
   }
 
+  /* branch hours (ADR-061): readable on paper, one group of days per line */
+  .branch-hours,
+  .branch-hours span {
+    color: #000 !important;
+  }
+
+  .branch-hours__line {
+    break-inside: avoid;
+  }
+
   /* the tracking page lays out form and result side by side on screen; on paper only the result remains */
   .track-layout {
     display: block !important;

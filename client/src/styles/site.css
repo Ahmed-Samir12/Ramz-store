@@ -544,6 +544,28 @@
   font-size: 0.925rem;
 }
 
+/* ADR-061: one line per group of days; a time range never breaks in the middle ("4:00 م – 11:30 م"). */
+.branch-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-block-start: 0.25rem;
+}
+
+.branch-hours__days {
+  font-weight: 600;
+}
+
+.branch-hours__times {
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .branch-hours__times {
+    white-space: normal;
+  }
+}
+
 .booking-honeypot {
   position: absolute;
   inset-inline-start: -10000px;
