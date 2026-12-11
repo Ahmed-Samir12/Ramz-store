@@ -1378,3 +1378,147 @@
 .refund-close ul {
   margin: 0;
 }
+
+/* ---- filter controls: period select and custom dates (ADR-062) -------------------------------------------------- */
+/* A native <select> with only its closed state restyled: same height (2.625rem), radius and focus ring as the
+   segmented control and the custom-range toggle, so every filter on every dashboard reads as one family. */
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.select-field,
+.date-range__field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.select-field__label,
+.date-range__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.select-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.select-field select,
+.date-range input {
+  min-block-size: 2.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--navy);
+  font: 500 var(--text-sm) var(--font);
+  cursor: pointer;
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
+}
+
+.select-field select {
+  appearance: none;
+  min-inline-size: 11rem;
+  padding: 0.25rem 2.5rem 0 2.25rem; /* room for the calendar icon (start) and the chevron (end) */
+}
+
+.select-field__icon,
+.select-field__chevron {
+  position: absolute;
+  pointer-events: none;
+}
+
+.select-field__icon {
+  inset-inline-start: 0.875rem;
+  color: var(--primary);
+}
+
+.select-field__chevron {
+  inset-inline-end: 0.75rem;
+  color: var(--muted);
+}
+
+.select-field select:hover:not(:disabled),
+.date-range input:hover {
+  border-color: var(--primary);
+}
+
+/* same focus ring as .segmented__option and .sort-button */
+.select-field select:focus-visible,
+.date-range input:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
+}
+
+/* the browser draws the open list; at least make the chosen option the brand colour where it allows it */
+.select-field option:checked {
+  background: var(--lavender);
+  color: var(--primary);
+}
+
+.date-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.date-range input {
+  padding: 0.25rem var(--space-3) 0;
+  inline-size: 10.5rem;
+}
+
+.date-range input[aria-invalid='true'] {
+  border-color: var(--danger-ink);
+}
+
+.date-range__apply {
+  min-block-size: 2.625rem;
+}
+
+.date-range__error {
+  flex-basis: 100%;
+}
+
+.filter-bar__refresh {
+  min-block-size: 2.625rem;
+}
+
+/* phones: every control on its own full-width line */
+@media (max-width: 40rem) {
+  .notify-page .dash-header__actions,
+  .filter-bar,
+  .date-range {
+    flex-direction: column;
+    align-items: stretch;
+    inline-size: 100%;
+  }
+
+  .select-field select,
+  .date-range input {
+    inline-size: 100%;
+  }
+}
+
+.notify-kpis {
+  margin-block-end: var(--space-6);
+}
+
+/* durations ("1 ساعة و35 دقيقة") are longer than counts: a smaller number keeps the four cards one height */
+.notify-kpis .kpi__value {
+  font-size: var(--text-xl);
+}
+
+/* when the long subtitle pushes the filters onto their own line, keep them at the end side (left in RTL) */
+.notify-page .dash-header__actions {
+  margin-inline-start: auto;
+}

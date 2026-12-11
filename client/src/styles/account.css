@@ -6,9 +6,28 @@
   align-items: start;
 }
 
+/* Two columns on wide screens: the profile and the account facts stacked on the start side, the (taller) password
+   form beside both, spanning the two rows, so no empty gap opens under the profile (ADR-062). The DOM order stays
+   profile, password, facts for screen readers and the one-column phone layout. */
 @media (min-width: 64rem) {
   .account-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr; /* any extra height of the password card goes under the facts, not between cards */
+    grid-template-areas:
+      'profile password'
+      'info password';
+  }
+
+  .account-grid > .account-card--profile {
+    grid-area: profile;
+  }
+
+  .account-grid > .account-card--password {
+    grid-area: password;
+  }
+
+  .account-grid > .account-card--info {
+    grid-area: info;
   }
 }
 

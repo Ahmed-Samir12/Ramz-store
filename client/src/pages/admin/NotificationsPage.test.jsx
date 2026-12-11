@@ -106,9 +106,60 @@ describe('admin notifications page (T5.3)', () => {
       'GET /admin/reports/notifications?days=7': report({ notifiedCount: 3, avgMinutes: null }),
     });
     await screen.findByText('43 دقيقة');
-    await user.selectOptions(screen.getByLabelText(/الفترة/), '7');
-    expect(await screen.findByText('—', { selector: 'dd' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('الفترة'), '7');
+    expect(await screen.findByText('—', { selector: '.kpi__value' })).toBeInTheDocument();
     expect(server.calls.map((c) => c.path)).toContain('/admin/reports/notifications?days=7');
+    expect(screen.getByText('الفترة: آخر 7 أيام')).toBeInTheDocument();
+  });
+
+  it('a custom range asks nothing until applied, refuses an end before the start, then sends from and to', async () => {
+    const user = userEvent.setup();
+    const server = renderPage({
+      'GET /admin/reports/notifications?days=30': report(),
+      'GET /admin/reports/notifications?from=2026-11-01&to=2026-11-15': report({
+        notifiedCount: 5,
+        range: { from: '2026-11-01', to: '2026-11-15' },
+      }),
+    });
+    await screen.findByText('43 دقيقة');
+    const reportCalls = () =>
+      server.calls.filter((c) => c.path.startsWith('/admin/reports/notifications'));
+
+    await user.selectOptions(screen.getByLabelText('الفترة'), 'custom');
+    expect(reportCalls()).toHaveLength(1); // choosing 'custom' alone does not reload
+    const from = screen.getByLabelText('من تاريخ');
+    const to = screen.getByLabelText('إلى تاريخ');
+
+    await user.type(from, '2026-11-15');
+    await user.type(to, '2026-11-01');
+    await user.click(screen.getByRole('button', { name: 'تطبيق' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'تاريخ النهاية لا يمكن أن يسبق تاريخ البداية.',
+    );
+    expect(reportCalls()).toHaveLength(1);
+
+    await user.clear(from);
+    await user.type(from, '2026-11-01');
+    await user.clear(to);
+    await user.type(to, '2026-11-15');
+    await user.click(screen.getByRole('button', { name: 'تطبيق' }));
+    expect(await screen.findByText('5', { selector: '.kpi__value' })).toBeInTheDocument();
+    expect(reportCalls().at(-1).path).toBe(
+      '/admin/reports/notifications?from=2026-11-01&to=2026-11-15',
+    );
+    expect(screen.getByText(/^الفترة: من .+ إلى .+/)).toBeInTheDocument();
+  });
+
+  it('refuses a custom range longer than 90 days before asking the server', async () => {
+    const user = userEvent.setup();
+    const server = renderPage({ 'GET /admin/reports/notifications?days=30': report() });
+    await screen.findByText('43 دقيقة');
+    await user.selectOptions(screen.getByLabelText('الفترة'), 'custom');
+    await user.type(screen.getByLabelText('من تاريخ'), '2026-01-01');
+    await user.type(screen.getByLabelText('إلى تاريخ'), '2026-11-01');
+    await user.click(screen.getByRole('button', { name: 'تطبيق' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('أقصى مدة للفترة المخصصة 90 يوماً.');
+    expect(server.calls.filter((c) => c.path.includes('from='))).toEqual([]);
   });
 
   it('never follows a contact link that is not WhatsApp', async () => {

@@ -521,3 +521,14 @@
   development database only), and a section of errors and unexpected behaviour (bad input, payment surprises,
   stopped Postgres/Redis/app, staff conflicts). Every expected result was checked against the code; Redis down is
   listed as the known F21 (requests wait instead of failing), not as a new bug.
+- **2026-12-11 (attendance board, report filters, ADR-062):** `/admin/availability` redesigned as a live board:
+  header with a "مباشر" dot, last-update time and refresh; six summary cards (unavailable/away kept apart from
+  offline); one panel per branch with compact counters, a compact empty state and a table with status pills and a
+  "1 / 3 طلبات" workload bar; rows become cards on phones. Polling unchanged (one request every 15 s, never two at
+  once); `usePolling` additionally returns `updatedAt` and `fetching`. `/admin/notifications` got a styled native
+  period select and, for "فترة مخصصة", inline من/إلى date inputs checked before any request. The API had no date
+  range, so after asking the owner `GET /admin/reports/notifications` gained optional `from`/`to` (Riyadh days, `to`
+  inclusive, at most 90 days, not in the future, checked against the database clock); `?days=` is unchanged and the
+  response adds `range`. `/me`: account facts now sit beside the password card. Verified: 390 client tests, the server
+  suite incl. the notifications integration tests on real Postgres, lint, typecheck, build, and the three pages in
+  the browser against a mock API (desktop and phone).

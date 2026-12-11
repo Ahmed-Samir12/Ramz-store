@@ -136,3 +136,29 @@ Order: hero, categories, "كيف يعمل الحجز؟", "من نحن", "ماذ�
   dots or icons that sit next to text saying the same thing.
 - **Motion:** every animation must stop under `prefers-reduced-motion`; the global rule in `tokens.css` stops endless
   ones (iteration count 1), so new animations need nothing extra unless they are driven by JavaScript.
+
+## Attendance board and report filters (ADR-062, 2026-12-11)
+
+- **Status colours on the admin board** (one colour per status on cards, counters and pills; text always the `-ink`
+  colour): متاح success, مشغول info blue (`--tone-blue-*`), مكتمل السعة warning, غير متاح neutral (`--bg` /
+  `--muted`), غير متصل danger. Source: `BOARD_STATUSES` in `lib/availability.js`.
+- **`.status-pill`**: pill with a 0.5 rem dot before the word, `--text-sm` bold,
+  `status-pill--{success|info|warning|neutral|danger}`. The older `.presence` badge stays for staff pages.
+- **`.live-dot`**: green pill with a dot and a soft ring ("مباشر"); `--stale` turns it amber. No pulsing animation (it
+  would run all day). Not an ARIA live region.
+- **`.branch-board`**: one white panel per branch (1.25 rem radius, `--shadow-sm`); the panels are the divider.
+  `.branch-stat` counters: number in a tinted square plus a muted label; a zero fades to `--bg` / `--muted`.
+  `.branch-board__empty`: one dashed line with an icon instead of an empty block.
+- **`.workload`**: "1 / 3 طلبات" over a 0.375 rem bar (primary, warning when full), at most 9 rem wide; the bar is
+  decoration (`aria-hidden`).
+- **`.attendance-kpis`**: six compact `StatCard`s in 2 / 3 / 6 columns (phones / ≥ 48 rem / ≥ 96 rem).
+- **Phone tables** (`.attendance-table` under 40 rem): each row a card, the column name before each value via
+  `data-label`.
+- **`SelectField`** (`.select-field`): native `<select>` with `appearance: none`, calendar icon at the start, chevron
+  at the end, 2.625 rem high, `--radius-md`, `--line-strong` border, primary border on hover, the shared 3 px primary
+  focus outline, small muted label above. Use it for any dashboard dropdown filter.
+- **`DateRangeFields`** (`.date-range`): من تاريخ / إلى تاريخ native date inputs (same height and border as the
+  select) and a small primary "تطبيق" button; the error spans the full row; invalid inputs get a danger border. The
+  applied range is repeated in Arabic in the header pill, because native inputs show the browser's own date format.
+- **`.filter-bar`**: filters aligned on their bottom edge, `--space-3` gaps; stacked full width on phones.
+- **Account page**: on ≥ 64 rem, profile and account facts stacked on the start side, the password card beside both.

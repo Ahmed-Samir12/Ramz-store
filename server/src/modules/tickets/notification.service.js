@@ -1,9 +1,9 @@
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
-import { AppError, NotFoundError } from '../../shared/errors.js';
+import { AppError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import { buildWhatsAppLink, completedMessage } from '../../shared/whatsapp.js';
 import { setLockTimeout } from './assignment.repository.js';
-import { NOTIFY_LATE_MINUTES, OUTSTANDING_LIMIT } from './notification.policy.js';
+import { NOTIFY_LATE_MINUTES, OUTSTANDING_LIMIT, REPORT_MAX_DAYS } from './notification.policy.js';
 import * as repo from './notification.repository.js';
 import * as tickets from './tickets.repository.js';
 
@@ -98,14 +98,35 @@ export async function contactForAdmin(adminId, ticketId) {
 const round1 = (value) =>
   value === null || value === undefined ? null : Math.round(value * 10) / 10;
 
-// GET /admin/reports/notifications (T5.3): how long customers wait to be told, and who is still waiting.
-export async function notificationReport(days) {
+const rangeError = (path, message) =>
+  new ValidationError([{ location: 'query', path, code: 'custom', message }]);
+
+// { days } -> the last N days (unchanged since T5.3). { from, to } -> Riyadh calendar days, `to` inclusive (ADR-062),
+// refused when `to` is after today or the range is longer than REPORT_MAX_DAYS, both against the database clock.
+async function resolveWindow(query) {
+  if (!query.from) return { window: { days: query.days }, days: query.days, range: null };
+  const custom = await repo.customWindow(query.from, query.to);
+  if (query.to > custom.today) throw rangeError('to', 'in_future');
+  if (custom.days > REPORT_MAX_DAYS) throw rangeError('from', 'range_too_long');
+  return {
+    window: { start: custom.start, end: custom.end },
+    days: custom.days,
+    range: { from: query.from, to: query.to },
+  };
+}
+
+// GET /admin/reports/notifications (T5.3): how long customers wait to be told, and who is still waiting. The window
+// filters the delay statistics only; the outstanding list is every completed, un-notified ticket, whatever its age.
+// `range` (ADR-062) is the custom range echoed back, or null for ?days=.
+export async function notificationReport(query) {
+  const { window, days, range } = await resolveWindow(query);
   const [stats, outstanding] = await Promise.all([
-    repo.notificationDelayStats(days),
+    repo.notificationDelayStats(window),
     repo.outstandingNotifications({ limit: OUTSTANDING_LIMIT, lateMinutes: NOTIFY_LATE_MINUTES }),
   ]);
   return {
     windowDays: days,
+    range,
     lateAfterMinutes: NOTIFY_LATE_MINUTES,
     notifiedCount: stats.notifiedCount,
     avgMinutes: round1(stats.avgMinutes),

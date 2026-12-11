@@ -474,7 +474,56 @@ integrationDescribe('mark as notified (T5.2) on a real database', () => {
       expect(week.body).toMatchObject({ notifiedCount: 1, avgMinutes: 20, p90Minutes: 20 });
     });
 
-    it.each(['days=0', 'days=91', 'days=abc', 'days=1.5', 'other=1'])('refuses ?%s', async (q) => {
+    it('a custom range of Riyadh days (ADR-062) filters the statistics and is echoed back', async () => {
+      const owner = await createStaff(ctx);
+      const admin = await login({ role: 'ADMIN' });
+      await notified(owner, owner, { ago: 5 * 24, delay: 20 });
+      await notified(owner, owner, { ago: 40 * 24, delay: 60 });
+      const riyadhDay = (daysAgo) =>
+        new Date(Date.now() + 3 * HOUR - daysAgo * 24 * HOUR).toISOString().slice(0, 10);
+
+      const res = await admin.get(
+        `/admin/reports/notifications?from=${riyadhDay(10)}&to=${riyadhDay(0)}`,
+      );
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        windowDays: 11,
+        range: { from: riyadhDay(10), to: riyadhDay(0) },
+        notifiedCount: 1,
+        avgMinutes: 20,
+      });
+
+      const older = await admin.get(
+        `/admin/reports/notifications?from=${riyadhDay(45)}&to=${riyadhDay(35)}`,
+      );
+      expect(older.body).toMatchObject({ notifiedCount: 1, avgMinutes: 60 });
+      expect((await admin.get('/admin/reports/notifications?days=7')).body.range).toBeNull();
+    });
+
+    it('refuses a future, too long or reversed custom range', async () => {
+      const admin = await login({ role: 'ADMIN' });
+      const day = (offset) =>
+        new Date(Date.now() + 3 * HOUR + offset * 24 * HOUR).toISOString().slice(0, 10);
+      for (const q of [
+        `from=${day(0)}&to=${day(2)}`, // in the future
+        `from=${day(-100)}&to=${day(0)}`, // 101 days
+        `from=${day(0)}&to=${day(-1)}`, // to before from
+      ]) {
+        expect((await admin.get(`/admin/reports/notifications?${q}`)).status).toBe(400);
+      }
+    });
+
+    it.each([
+      'days=0',
+      'days=91',
+      'days=abc',
+      'days=1.5',
+      'other=1',
+      'from=2026-12-01',
+      'to=2026-12-01',
+      'days=7&from=2026-12-01&to=2026-12-02',
+      'from=2026-02-30&to=2026-03-01',
+    ])('refuses ?%s', async (q) => {
       const admin = await login({ role: 'ADMIN' });
       expect((await admin.get(`/admin/reports/notifications?${q}`)).status).toBe(400);
     });

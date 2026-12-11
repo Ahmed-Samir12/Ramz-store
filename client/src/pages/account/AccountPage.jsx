@@ -86,7 +86,7 @@ function ProfileSection({ account, onSaved }) {
   }
 
   return (
-    <section className="account-card" aria-labelledby="profile-title">
+    <section className="account-card account-card--profile" aria-labelledby="profile-title">
       <div className="account-card__head">
         <h2 id="profile-title">المعلومات الشخصية</h2>
         {!editing && (
@@ -199,7 +199,7 @@ function PasswordSection() {
 
   const type = show ? 'text' : 'password';
   return (
-    <section className="account-card" aria-labelledby="password-title">
+    <section className="account-card account-card--password" aria-labelledby="password-title">
       <div className="account-card__head">
         <h2 id="password-title">تغيير كلمة المرور</h2>
       </div>
@@ -265,7 +265,7 @@ function PasswordSection() {
 
 function AccountInfo({ account }) {
   return (
-    <section className="account-card" aria-labelledby="info-title">
+    <section className="account-card account-card--info" aria-labelledby="info-title">
       <div className="account-card__head">
         <h2 id="info-title">معلومات الحساب</h2>
       </div>

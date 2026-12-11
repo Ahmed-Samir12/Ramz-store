@@ -1,13 +1,36 @@
 import { useState } from 'react';
 import { api } from '../../api/http.js';
+import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
+import { DateRangeFields } from '../../components/dashboard/DateRangeFields.jsx';
+import { SelectField } from '../../components/dashboard/SelectField.jsx';
+import { StatCard } from '../../components/dashboard/StatCard.jsx';
+import { Icon } from '../../components/Icon.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 import { formMessage } from '../../lib/apiErrors.js';
 import { formatDateTime } from '../../lib/format.js';
 import { formatMinutes } from '../../lib/notifications.js';
 import { safeWhatsAppUrl } from '../../lib/staffTicket.js';
+import { formatCount, rangeDayFormat } from '../../lib/statistics.js';
 
-const WINDOWS = [7, 30, 90];
+// The reporting windows. Presets are ?days= (unchanged since T5.3); 'custom' is ?from=&to= (ADR-062), at most
+// REPORT_MAX_DAYS (server notification.policy.js) long.
+const MAX_CUSTOM_DAYS = 90;
+const PERIOD_OPTIONS = [
+  { value: '7', label: 'آخر 7 أيام' },
+  { value: '30', label: 'آخر 30 يوماً' },
+  { value: '90', label: 'آخر 90 يوماً' },
+  { value: 'custom', label: 'فترة مخصصة' },
+];
+
+// 'YYYY-MM-DD' (a Riyadh calendar day) read at noon UTC, so no timezone can move it to another day.
+const dayText = (day) => rangeDayFormat.format(new Date(`${day}T12:00:00Z`));
+const reportQuery = (applied) =>
+  applied.from ? `from=${applied.from}&to=${applied.to}` : `days=${applied.days}`;
+const periodText = (applied) =>
+  applied.from
+    ? `من ${dayText(applied.from)} إلى ${dayText(applied.to)}`
+    : PERIOD_OPTIONS.find((o) => o.value === String(applied.days))?.label;
 
 // The customer's contact for one ticket, loaded only when the admin asks (every load is audited on the server,
 // product decision 2).
@@ -37,8 +60,13 @@ function Contact({ contact }) {
 // numbers and the "late" flag.
 export function NotificationsPage() {
   usePageTitle('إبلاغ العملاء');
-  const [days, setDays] = useState(30);
-  const { data, error, loading, reload } = useApi(`/admin/reports/notifications?days=${days}`);
+  // `choice` is what the select shows; `applied` is what was asked of the server. Choosing 'custom' changes nothing
+  // until a valid range is applied, so the figures on screen always match the period written in the header.
+  const [choice, setChoice] = useState('30');
+  const [applied, setApplied] = useState({ days: 30 });
+  const { data, error, loading, reload } = useApi(
+    `/admin/reports/notifications?${reportQuery(applied)}`,
+  );
   const [contacts, setContacts] = useState({}); // ticketId -> contact
   const [confirming, setConfirming] = useState(null); // ticketId
   const [busy, setBusy] = useState(null);
@@ -77,25 +105,41 @@ export function NotificationsPage() {
   const outstanding = data?.outstanding;
 
   return (
-    <section aria-labelledby="notifications-title">
-      <h2 id="notifications-title" className="section-title">
-        إبلاغ العملاء
-      </h2>
-      <p className="muted">
-        المدة بين إكمال الطلب وإبلاغ العميل عبر واتساب، والطلبات المكتملة التي لم يُبلَّغ أصحابها
-        بعد.
-      </p>
-
-      <label>
-        الفترة{' '}
-        <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
-          {WINDOWS.map((value) => (
-            <option key={value} value={value}>
-              آخر {value} يوماً
-            </option>
-          ))}
-        </select>
-      </label>
+    <section aria-labelledby="notifications-title" className="notify-page">
+      <DashboardHeader
+        title="إبلاغ العملاء"
+        titleId="notifications-title"
+        subtitle="المدة بين إكمال الطلب وإبلاغ العميل عبر واتساب، والطلبات المكتملة التي لم يُبلَّغ أصحابها بعد."
+        meta={[{ icon: 'calendar', text: `الفترة: ${periodText(applied)}` }]}
+      >
+        <div className="filter-bar">
+          <SelectField
+            label="الفترة"
+            value={choice}
+            options={PERIOD_OPTIONS}
+            onChange={(value) => {
+              setChoice(value);
+              if (value !== 'custom') setApplied({ days: Number(value) });
+            }}
+          />
+          {choice === 'custom' && (
+            <DateRangeFields
+              value={applied.from ? applied : null}
+              maxDays={MAX_CUSTOM_DAYS}
+              onApply={(range) => setApplied(range)}
+            />
+          )}
+          <button
+            type="button"
+            className="btn btn--ghost btn--small filter-bar__refresh"
+            onClick={reload}
+            disabled={loading}
+          >
+            <Icon name="refresh" size={18} />
+            تحديث
+          </button>
+        </div>
+      </DashboardHeader>
 
       {loading && !data && (
         <p className="state" role="status">
@@ -120,24 +164,31 @@ export function NotificationsPage() {
 
       {data && (
         <>
-          <dl className="track-facts">
-            <div>
-              <dt>طلبات أُبلغ أصحابها</dt>
-              <dd>{data.notifiedCount}</dd>
-            </div>
-            <div>
-              <dt>متوسط مدة الإبلاغ</dt>
-              <dd>{formatMinutes(data.avgMinutes)}</dd>
-            </div>
-            <div>
-              <dt>90% أُبلغوا خلال</dt>
-              <dd>{formatMinutes(data.p90Minutes)}</dd>
-            </div>
-            <div>
-              <dt>أطول مدة</dt>
-              <dd>{formatMinutes(data.maxMinutes)}</dd>
-            </div>
-          </dl>
+          <div className="kpi-grid kpi-grid--four notify-kpis">
+            <StatCard
+              label="طلبات أُبلغ أصحابها"
+              icon="check"
+              tone="success"
+              value={formatCount(data.notifiedCount)}
+            />
+            <StatCard
+              label="متوسط مدة الإبلاغ"
+              icon="clock"
+              tone="info"
+              value={formatMinutes(data.avgMinutes)}
+            />
+            <StatCard
+              label="90% أُبلغوا خلال"
+              icon="layers"
+              value={formatMinutes(data.p90Minutes)}
+            />
+            <StatCard
+              label="أطول مدة"
+              icon="alert"
+              tone="warning"
+              value={formatMinutes(data.maxMinutes)}
+            />
+          </div>
 
           <h3 className="section-title">
             بانتظار الإبلاغ ({outstanding.count}، منها {outstanding.late} متأخرة)

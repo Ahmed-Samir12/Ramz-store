@@ -8,6 +8,56 @@ export const PRESENCE_STATUS = {
   offline: { label: 'غير متصل', tone: 'muted' },
 };
 
+// The admin attendance board (ADR-062) in server status order. `label` there distinguishes "away" (logged in, on a
+// break: غير متاح) from "offline" (no heartbeat: غير متصل); `accent` names a kpi/pill tone; `icon` is an Icon name.
+// Staff pages keep PRESENCE_STATUS wording ("في استراحة" is what the employee chose).
+export const BOARD_STATUSES = [
+  { status: 'idle', label: 'متاح', hint: 'جاهز لاستلام طلب', accent: 'success', icon: 'check' },
+  {
+    status: 'busy',
+    label: 'مشغول',
+    hint: 'لديه طلبات ويستلم المزيد',
+    accent: 'info',
+    icon: 'briefcase',
+  },
+  {
+    status: 'at_capacity',
+    label: 'مكتمل السعة',
+    hint: 'لا يستلم طلبات جديدة',
+    accent: 'warning',
+    icon: 'layers',
+  },
+  {
+    status: 'away',
+    label: 'غير متاح',
+    hint: 'متصل لكنه في استراحة',
+    accent: 'neutral',
+    icon: 'clock',
+  },
+  {
+    status: 'offline',
+    label: 'غير متصل',
+    hint: 'لا اتصال بالنظام',
+    accent: 'danger',
+    icon: 'close',
+  },
+];
+
+export const boardStatus = (status) =>
+  BOARD_STATUSES.find((entry) => entry.status === status) ?? {
+    status,
+    label: 'غير معروف',
+    accent: 'neutral',
+    icon: 'alert',
+  };
+
+// Open tickets against capacity, 0..100, for a workload bar. Capacity can be lowered below the open count (ADR-022):
+// the bar is then full, the text still says the real numbers.
+export function loadPercent(open, capacity) {
+  if (!capacity || capacity <= 0) return open > 0 ? 100 : 0;
+  return Math.min(100, Math.round((open / capacity) * 100));
+}
+
 export const presenceInfo = (status) =>
   PRESENCE_STATUS[status] ?? { label: 'غير معروف', tone: 'muted' };
 
