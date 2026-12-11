@@ -516,3 +516,8 @@
   drops stale structured hours if an older release edits the text after a rollback. Text in another format (the
   local `test-branch`) is kept and shown as-is until an admin re-enters it. Contract step (drop `working_hours`) is
   a later release.
+- **2026-12-11 (manual test checklist):** `docs/manual-test-checklist.md` added for the owner's own click-through before
+  showing the system: setup, every customer, staff and admin flow, the deadline refund (moved into the past in the
+  development database only), and a section of errors and unexpected behaviour (bad input, payment surprises,
+  stopped Postgres/Redis/app, staff conflicts). Every expected result was checked against the code; Redis down is
+  listed as the known F21 (requests wait instead of failing), not as a new bug.
