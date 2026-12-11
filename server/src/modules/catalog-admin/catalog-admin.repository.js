@@ -1,4 +1,5 @@
 import { prisma } from '../../database/prisma.js';
+import { weeklyHoursText } from '../../shared/branch-hours.js';
 import { UNFINISHED_PAID_STATUSES } from '../../shared/ticket-status.js';
 
 // Admin reads and writes for the catalog (T2.2). Unlike the public repository, these queries return
@@ -193,9 +194,17 @@ export function createBranch(data, db = prisma) {
       nameAr: data.nameAr,
       addressAr: data.addressAr,
       weeklyHours: data.weeklyHours,
+      legacyWorkingHours: weeklyHoursText(data.weeklyHours),
     },
     select: branchSelect,
   });
+}
+
+// ADR-061: marks the current transaction as written by this release, so the database trigger
+// branches_text_hours_wins does not take the new text copy for an edit by the previous release. Transaction-local:
+// call it inside the transaction that writes the branch.
+export function markHoursWriter(db) {
+  return db.$executeRaw`SELECT set_config('ramz.hours_writer', 'adr061', true)`;
 }
 
 export function updateBranch(id, data, db = prisma) {
@@ -204,10 +213,11 @@ export function updateBranch(id, data, db = prisma) {
     data: {
       nameAr: data.nameAr,
       addressAr: data.addressAr,
-      // Hours entered with the form replace any legacy text for good (CHECK branches_hours_one_source).
+      // ADR-061: the structured hours and their text copy are always written together (the database trigger
+      // branches_text_hours_wins drops weekly_hours when only the text changes, which is what the previous release does).
       ...(data.weeklyHours === undefined
         ? {}
-        : { weeklyHours: data.weeklyHours, legacyWorkingHours: null }),
+        : { weeklyHours: data.weeklyHours, legacyWorkingHours: weeklyHoursText(data.weeklyHours) }),
       active: data.active,
     },
     select: branchSelect,

@@ -178,6 +178,7 @@ export async function createBranch(actorId, data) {
 export function updateBranch(actorId, id, data) {
   return writeCatalog(async (tx) => {
     const current = orNotFound(await repo.findBranch(id, tx));
+    if (data.weeklyHours !== undefined) await repo.markHoursWriter(tx);
     if (data.active === false && current.active) await assertBranchIsEmpty(tx, id);
     const row = await repo.updateBranch(id, data, tx);
     await auditUpdate(tx, actorId, 'branch', current, data);

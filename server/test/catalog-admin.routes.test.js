@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
     createBranch: vi.fn(),
     updateBranch: vi.fn(),
     lockBranch: vi.fn(),
+    markHoursWriter: vi.fn(),
     lockService: vi.fn(),
     countActiveEmployees: vi.fn(),
     countUnfinishedTickets: vi.fn(),

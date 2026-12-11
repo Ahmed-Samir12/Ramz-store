@@ -6,8 +6,11 @@
 \set tickets 300000
 BEGIN;
 
-INSERT INTO branches (name_ar, slug, address_ar, working_hours)
-VALUES ('فرع التجربة', 'drill-branch', 'عنوان تجريبي', '9:00 - 17:00');
+-- weekly_hours (ADR-061): 9:00 ص – 5:00 م every day, Riyadh time.
+INSERT INTO branches (name_ar, slug, address_ar, weekly_hours)
+SELECT 'فرع التجربة', 'drill-branch', 'عنوان تجريبي',
+       jsonb_object_agg(day, '[{"open": "09:00", "close": "17:00"}]'::jsonb)
+FROM unnest(ARRAY['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']) AS day;
 INSERT INTO categories (slug, name_ar) VALUES ('drill-category', 'فئة تجريبية');
 INSERT INTO service_groups (category_id, slug, name_ar)
 SELECT id, 'drill-group', 'مجموعة تجريبية' FROM categories WHERE slug = 'drill-category';

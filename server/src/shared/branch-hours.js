@@ -115,7 +115,13 @@ export function summarizeWeeklyHours(value, lang = 'ar') {
   }));
 }
 
-// Old free text kept by the ADR-061 migration (a row it could not convert), cleaned for display: control and bidi
+// The text copy written to branches.working_hours for the previous release (ADR-050 expand/contract): Arabic, one
+// line, a few hundred characters at most.
+export function weeklyHoursText(value) {
+  return branchHoursText({ weeklyHours: value }, 'ar');
+}
+
+// Free text of a row the ADR-061 migration could not convert (weeklyHours still null), cleaned for display: control and bidi
 // characters removed, and the "(Asia/Riyadh)" label dropped (customers only ever see Riyadh time).
 export function legacyHoursText(text) {
   return cleanText(String(text ?? '').replace(/\(\s*Asia\/Riyadh\s*\)/giu, ''));

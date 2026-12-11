@@ -157,6 +157,7 @@ describe('admin repository writes only the listed fields', () => {
     );
     expect(present(dataOf(db.branch.create)).sort()).toEqual([
       'addressAr',
+      'legacyWorkingHours',
       'nameAr',
       'slug',
       'weeklyHours',

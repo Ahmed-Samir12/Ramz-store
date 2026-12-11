@@ -219,41 +219,57 @@ integrationDescribe('admin catalog on a real database', () => {
     ).toBe(0);
   });
 
-  // ADR-061: structured hours, the legacy text left by the migration, and the database backstops.
+  // ADR-061 (expand step): structured hours, the free text the previous release still reads, and the trigger that
+  // keeps the two honest after a rollback.
   describe('branch hours', () => {
-    it('returns display lines and replaces legacy text when an admin saves hours', async () => {
-      const legacy = await prisma.$queryRaw`
-        INSERT INTO branches (name_ar, slug, address_ar, weekly_hours, legacy_working_hours)
-        VALUES ('فرع قديم', 'old', 'عنوان', NULL, 'السبت إلى الخميس 9 ص (Asia/Riyadh)')
-        RETURNING id`;
-      const id = legacy[0].id;
-      expect((await admin.getBranch(id)).hours).toEqual([
+    const LINES_9_TO_5 = [
+      { days: 'السبت – الخميس', times: '9:00 ص – 5:00 م' },
+      { days: 'الجمعة', times: 'مغلق' },
+    ];
+
+    it('shows unconverted text as it is, then saves structured hours with an Arabic text copy', async () => {
+      const row = await prisma.branch.create({
+        data: {
+          slug: 'old',
+          nameAr: 'فرع قديم',
+          addressAr: 'عنوان',
+          legacyWorkingHours: 'السبت إلى الخميس 9 ص (Asia/Riyadh)',
+        },
+      });
+      expect((await admin.getBranch(row.id)).hours).toEqual([
         { days: '', times: 'السبت إلى الخميس 9 ص' },
       ]);
 
-      const saved = await admin.updateBranch(ACTOR, id, { weeklyHours: WEEK_9_TO_5 });
-      expect(saved.legacyWorkingHours).toBeNull();
+      const saved = await admin.updateBranch(ACTOR, row.id, { weeklyHours: WEEK_9_TO_5 });
       expect(saved.weeklyHours).toEqual(WEEK_9_TO_5);
-      expect(saved.hours).toEqual([
-        { days: 'السبت – الخميس', times: '9:00 ص – 5:00 م' },
-        { days: 'الجمعة', times: 'مغلق' },
-      ]);
+      expect(saved.hours).toEqual(LINES_9_TO_5);
+      // The previous release reads this column: it gets readable 12-hour Arabic text.
+      expect(saved.legacyWorkingHours).toBe('السبت – الخميس: 9:00 ص – 5:00 م؛ الجمعة: مغلق');
     });
 
-    it('defaults a new row to closed every day, and refuses both sources or a broken shape', async () => {
-      const row = await prisma.branch.create({ data: { slug: 'd1', nameAr: 'ف', addressAr: 'ع' } });
-      expect(row.weeklyHours).toEqual({
-        sat: [],
-        sun: [],
-        mon: [],
-        tue: [],
-        wed: [],
-        thu: [],
-        fri: [],
+    it('keeps the structured hours when this release saves them again, even with a new text copy', async () => {
+      const branch = await admin.createBranch(ACTOR, {
+        slug: 'k1',
+        nameAr: 'ف',
+        addressAr: 'ع',
+        weeklyHours: WEEK_9_TO_5,
       });
-      await expect(
-        prisma.$executeRaw`UPDATE branches SET legacy_working_hours = 'x' WHERE id = ${row.id}`,
-      ).rejects.toThrow();
+      await prisma.$executeRaw`UPDATE branches SET working_hours = 'نص قديم الصيغة' WHERE id = ${branch.id}`;
+      // ^ an edit by the previous release (text only): the structured hours were dropped, the text wins.
+      expect((await admin.getBranch(branch.id)).hours).toEqual([
+        { days: '', times: 'نص قديم الصيغة' },
+      ]);
+
+      await admin.updateBranch(ACTOR, branch.id, { weeklyHours: WEEK_9_TO_5 });
+      await admin.updateBranch(ACTOR, branch.id, { weeklyHours: WEEK_9_TO_5 }); // same hours again
+      await admin.updateBranch(ACTOR, branch.id, { nameAr: 'اسم آخر' });
+      expect((await admin.getBranch(branch.id)).hours).toEqual(LINES_9_TO_5);
+    });
+
+    it('starts a row with no hours as text-only, and refuses a broken shape', async () => {
+      const row = await prisma.branch.create({ data: { slug: 'd1', nameAr: 'ف', addressAr: 'ع' } });
+      expect(row.weeklyHours).toBeNull();
+      expect(row.legacyWorkingHours).toBe('');
       await expect(
         prisma.$executeRaw`UPDATE branches SET weekly_hours = '{"sat":[]}'::jsonb WHERE id = ${row.id}`,
       ).rejects.toThrow();
