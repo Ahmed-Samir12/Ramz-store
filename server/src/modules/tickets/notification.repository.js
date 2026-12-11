@@ -1,4 +1,6 @@
+import { sqltag as sql } from '@prisma/client/runtime/client';
 import { prisma } from '../../database/prisma.js';
+import { REPORT_TIMEZONE } from './notification.policy.js';
 
 // Reads for "the customer was notified" (T5.2, ADR-039). This file never writes a ticket: tickets.repository.js does.
 
@@ -45,9 +47,26 @@ export async function readContactForAdmin(ticketId, db = prisma) {
 // ---- the admin report (T5.3) ---------------------------------------------------------------------------------------
 // Ids, codes, times and staff names only: no customer data.
 
-// Delay between completion and notification for tickets completed in the last `days` days and already notified.
+// A custom report window (ADR-062): Riyadh calendar days `fromDate`..`toDate` (inclusive) as [start, end), plus
+// today's Riyadh date and the length in days, all from the database clock (this server's clock never decides).
+export async function customWindow(fromDate, toDate, db = prisma) {
+  const rows = await db.$queryRaw`
+    SELECT (${fromDate}::date::timestamp AT TIME ZONE ${REPORT_TIMEZONE}) AS "start",
+           ((${toDate}::date + 1)::timestamp AT TIME ZONE ${REPORT_TIMEZONE}) AS "end",
+           to_char(now() AT TIME ZONE ${REPORT_TIMEZONE}, 'YYYY-MM-DD') AS today,
+           (${toDate}::date - ${fromDate}::date + 1)::int AS days
+  `;
+  return rows[0];
+}
+
+// Delay between completion and notification for tickets already notified and completed either in the last `days` days
+// ({ days }) or in [start, end) ({ start, end }, ADR-062). Both are bound parameters; the fragment text is fixed.
 // float8 casts: Postgres returns numeric for avg(), which the driver would hand over as a Decimal object.
-export async function notificationDelayStats(days, db = prisma) {
+export async function notificationDelayStats(window, db = prisma) {
+  const inWindow =
+    window.start && window.end
+      ? sql`t.completed_at >= ${window.start} AND t.completed_at < ${window.end}`
+      : sql`t.completed_at >= now() - (${window.days}::int * interval '1 day')`;
   const rows = await db.$queryRaw`
     SELECT count(*)::int AS "notifiedCount",
            (avg(extract(epoch FROM t.notified_at - t.completed_at)) / 60)::float8 AS "avgMinutes",
@@ -57,7 +76,7 @@ export async function notificationDelayStats(days, db = prisma) {
     FROM tickets t
     WHERE t.status = 'COMPLETED'::"TicketStatus"
       AND t.notified_at IS NOT NULL
-      AND t.completed_at >= now() - (${days}::int * interval '1 day')
+      AND ${inWindow}
   `;
   return rows[0];
 }

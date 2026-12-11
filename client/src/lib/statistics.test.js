@@ -60,6 +60,8 @@ describe('custom periods (ADR-047)', () => {
     expect(validateRange('2026-11-01', '2026-12-09', today)).toBe('in_future');
     expect(validateRange('2025-12-08', '2026-12-08', today)).toBeNull(); // 366 days: allowed
     expect(validateRange('2025-12-07', '2026-12-08', today)).toBe('too_long'); // 367 days
+    expect(validateRange('2026-09-10', '2026-12-08', today, 90)).toBeNull(); // 90 days with a 90-day cap
+    expect(validateRange('2026-09-09', '2026-12-08', today, 90)).toBe('too_long'); // 91 days
   });
 
   it('builds the query of a selection', () => {

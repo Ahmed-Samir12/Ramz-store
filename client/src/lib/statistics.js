@@ -73,7 +73,7 @@ export const PERIODS = [
   { key: '30d', label: '30 يوماً' },
   { key: '90d', label: '90 يوماً' },
 ];
-const rangeDayFormat = new Intl.DateTimeFormat(LOCALE, {
+export const rangeDayFormat = new Intl.DateTimeFormat(LOCALE, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -101,13 +101,14 @@ export const riyadhToday = (date = new Date()) => isoDayFormat.format(date);
 
 // Checks a custom range the way the server will, so the admin gets an answer before any request. Returns null when
 // valid, otherwise a code: 'missing', 'order', 'in_future', 'too_long'. The server still checks (it is the authority).
-export function validateRange(from, to, today = riyadhToday()) {
+// `maxDays`: the endpoint's cap (366 for statistics, 90 for the notifications report, ADR-062).
+export function validateRange(from, to, today = riyadhToday(), maxDays = MAX_CUSTOM_DAYS) {
   const pattern = /^\d{4}-\d{2}-\d{2}$/;
   if (!pattern.test(from ?? '') || !pattern.test(to ?? '')) return 'missing';
   if (from > to) return 'order';
   if (to > today) return 'in_future';
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-  if (days > MAX_CUSTOM_DAYS) return 'too_long';
+  if (days > maxDays) return 'too_long';
   return null;
 }
 

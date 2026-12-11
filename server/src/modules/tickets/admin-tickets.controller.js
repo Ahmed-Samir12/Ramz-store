@@ -30,7 +30,7 @@ export async function contact(req, res) {
   res.json(await notification.contactForAdmin(req.staff.id, req.validated.params.ticketId));
 }
 
-// GET /api/v1/admin/reports/notifications?days=30   (T5.3)
+// GET /api/v1/admin/reports/notifications?days=30 | ?from=YYYY-MM-DD&to=YYYY-MM-DD   (T5.3, ADR-062)
 export async function notificationReport(req, res) {
-  res.json(await notification.notificationReport(req.validated.query.days));
+  res.json(await notification.notificationReport(req.validated.query));
 }

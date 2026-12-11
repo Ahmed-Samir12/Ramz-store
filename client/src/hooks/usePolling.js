@@ -6,8 +6,11 @@ import { api } from '../api/http.js';
 // - Never two requests at once. Waits while the tab is hidden and refreshes the moment it is visible again.
 // - A failed refresh keeps the old data and sets `error` (the page can say "could not update").
 // - 401 and 403 stop the polling: the session is gone, hammering the server will not bring it back.
+// - `updatedAt`: when the data shown was received (a Date; a failed refresh leaves it alone, so it never claims a fresh
+//   answer it did not get). `fetching`: a request is in flight (for a quiet "updating" hint; data stays visible).
 export function usePolling(path, intervalMs) {
-  const [state, setState] = useState({ data: undefined, error: undefined });
+  const [state, setState] = useState({ data: undefined, error: undefined, updatedAt: undefined });
+  const [fetching, setFetching] = useState(false);
   const [reloads, setReloads] = useState(0); // bumping it restarts the loop, which fetches at once
 
   useEffect(() => {
@@ -24,18 +27,20 @@ export function usePolling(path, intervalMs) {
         return;
       }
       inFlight = true;
+      setFetching(true);
       try {
         const background = !first;
         first = false;
         const data = await api.get(path, { background });
-        if (!stopped) setState({ data, error: undefined });
+        if (!stopped) setState({ data, error: undefined, updatedAt: new Date() });
       } catch (error) {
         if (error.status === 401 || error.status === 403) stopped = true;
         if (!stopped || error.status === 401 || error.status === 403) {
-          setState((old) => ({ data: old.data, error }));
+          setState((old) => ({ ...old, error }));
         }
       } finally {
         inFlight = false;
+        setFetching(false);
       }
       if (!stopped) timer = setTimeout(tick, intervalMs);
     }
@@ -53,5 +58,5 @@ export function usePolling(path, intervalMs) {
     };
   }, [path, intervalMs, reloads]);
 
-  return { ...state, reload: () => setReloads((count) => count + 1) };
+  return { ...state, fetching, reload: () => setReloads((count) => count + 1) };
 }
