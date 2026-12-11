@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { resetDb } from '../helpers/db.js';
+import { WEEK_9_TO_5 } from '../helpers/hours.js';
 
 // The quantity / price / form rules (ADR-024) against the real ramz_test database: what only Postgres can prove
 // is the row lock (two admins at once), the stored state the rules read, and that old tickets do not change.
@@ -52,7 +53,7 @@ integrationDescribe('quantity, price and form rules on a real database', () => {
       slug: 'b1',
       nameAr: 'فرع',
       addressAr: 'عنوان',
-      workingHours: '9-5',
+      weeklyHours: WEEK_9_TO_5,
     });
     const ticket = await prisma.ticket.create({
       data: {

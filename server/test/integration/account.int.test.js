@@ -252,7 +252,7 @@ integrationDescribe('personal account /me (T7.5) on a real database', () => {
 
   it('refuses role, branch, status, capacity, password and id fields (no mass assignment)', async () => {
     const otherBranch = await prisma.branch.create({
-      data: { slug: 'b9', nameAr: 'فرع ٩', addressAr: 'ع', workingHours: '9-5' },
+      data: { slug: 'b9', nameAr: 'فرع ٩', addressAr: 'ع' },
     });
     const me = await login();
     const attempts = [

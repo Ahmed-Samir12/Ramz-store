@@ -25,13 +25,13 @@ async function createFixture() {
     },
   });
   const branch = await prisma.branch.create({
-    data: { nameAr: 'فرع 1', slug: 'b1', addressAr: 'عنوان', workingHours: '09:00 - 17:00' },
+    data: { nameAr: 'فرع 1', slug: 'b1', addressAr: 'عنوان' },
   });
   const otherBranch = await prisma.branch.create({
-    data: { nameAr: 'فرع 2', slug: 'b2', addressAr: 'عنوان', workingHours: '09:00 - 17:00' },
+    data: { nameAr: 'فرع 2', slug: 'b2', addressAr: 'عنوان' },
   });
   const inactiveBranch = await prisma.branch.create({
-    data: { nameAr: 'فرع 3', slug: 'b3', addressAr: 'عنوان', workingHours: '-', active: false },
+    data: { nameAr: 'فرع 3', slug: 'b3', addressAr: 'عنوان', active: false },
   });
   const admin = await prisma.employee.create({
     data: { email: 'admin@ramz.test', fullName: 'Admin', passwordHash: 'x', role: 'ADMIN' },

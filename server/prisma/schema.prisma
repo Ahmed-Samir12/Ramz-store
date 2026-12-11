@@ -135,7 +135,11 @@ model Branch {
   nameAr                   String             @map("name_ar")
   slug                     String             @unique
   addressAr                String             @map("address_ar")
-  workingHours             String             @map("working_hours")
+  // ADR-061: per-weekday hours in Riyadh time (shape and rules: server/src/shared/branch-hours.js). Exactly one of
+  // weeklyHours / legacyWorkingHours is set (CHECK branches_hours_one_source); legacy text is shown as-is until an
+  // admin re-enters it with the hours form, which clears it.
+  weeklyHours              Json?              @default("{\"sat\":[],\"sun\":[],\"mon\":[],\"tue\":[],\"wed\":[],\"thu\":[],\"fri\":[]}") @map("weekly_hours")
+  legacyWorkingHours       String?            @map("legacy_working_hours")
   active                   Boolean            @default(true)
   employees                Employee[]
   tickets                  Ticket[]

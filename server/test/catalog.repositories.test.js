@@ -131,7 +131,7 @@ describe('admin repository writes only the listed fields', () => {
       db,
     );
     await adminRepo.createBranch(
-      { slug: 'b', nameAr: 'ن', addressAr: 'ع', workingHours: 'h', active: false, ...extras },
+      { slug: 'b', nameAr: 'ن', addressAr: 'ع', weeklyHours: 'h', active: false, ...extras },
       db,
     );
     expect(present(dataOf(db.category.create)).sort()).toEqual(['nameAr', 'slug', 'sortOrder']);
@@ -159,7 +159,7 @@ describe('admin repository writes only the listed fields', () => {
       'addressAr',
       'nameAr',
       'slug',
-      'workingHours',
+      'weeklyHours',
     ]);
   });
 
@@ -168,7 +168,7 @@ describe('admin repository writes only the listed fields', () => {
     const body = { nameAr: 'ن', sortOrder: 2, active: true, slug: 'new', categoryId: 5, ...extras };
     await adminRepo.updateCategory(1, body, db);
     await adminRepo.updateGroup(1, body, db);
-    await adminRepo.updateBranch(1, { ...body, addressAr: 'ع', workingHours: 'h' }, db);
+    await adminRepo.updateBranch(1, { ...body, addressAr: 'ع', weeklyHours: 'h' }, db);
     await adminRepo.updateService(1, { ...body, serviceGroupId: 2, priceHalalas: 5 }, db);
     for (const model of [db.category, db.serviceGroup, db.branch, db.service]) {
       const data = dataOf(model.update);

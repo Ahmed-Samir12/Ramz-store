@@ -34,7 +34,6 @@ async function setup() {
     slug: 'b',
     nameAr: 'فرع',
     addressAr: 'عنوان',
-    workingHours: '9-5',
   });
   const mk = (email) =>
     prisma.employee.create({

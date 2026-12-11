@@ -173,7 +173,8 @@ const branchSelect = {
   slug: true,
   nameAr: true,
   addressAr: true,
-  workingHours: true,
+  weeklyHours: true,
+  legacyWorkingHours: true,
   active: true,
 };
 
@@ -191,7 +192,7 @@ export function createBranch(data, db = prisma) {
       slug: data.slug,
       nameAr: data.nameAr,
       addressAr: data.addressAr,
-      workingHours: data.workingHours,
+      weeklyHours: data.weeklyHours,
     },
     select: branchSelect,
   });
@@ -203,7 +204,10 @@ export function updateBranch(id, data, db = prisma) {
     data: {
       nameAr: data.nameAr,
       addressAr: data.addressAr,
-      workingHours: data.workingHours,
+      // Hours entered with the form replace any legacy text for good (CHECK branches_hours_one_source).
+      ...(data.weeklyHours === undefined
+        ? {}
+        : { weeklyHours: data.weeklyHours, legacyWorkingHours: null }),
       active: data.active,
     },
     select: branchSelect,

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loginAs } from './helpers/staff-login.js';
+import { WEEK_9_TO_5 } from './helpers/hours.js';
 
 // Proof that EVERY catalog-admin route is protected: a table of all routes x visitor / employee /
 // temporary-password staff / admin, plus a check that the table covers every route the router really has.
@@ -82,7 +83,7 @@ const resources = [
   },
   {
     path: 'branches',
-    create: { slug: 'new-branch', nameAr: 'فرع', addressAr: 'العنوان', workingHours: '9-5' },
+    create: { slug: 'new-branch', nameAr: 'فرع', addressAr: 'العنوان', weeklyHours: WEEK_9_TO_5 },
     update: { nameAr: 'اسم جديد' },
   },
 ];

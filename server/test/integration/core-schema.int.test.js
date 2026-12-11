@@ -47,7 +47,6 @@ integrationDescribe('core database constraints', () => {
         nameAr: 'فرع الاختبار',
         slug: 'capacity-test-branch',
         addressAr: 'عنوان الاختبار',
-        workingHours: 'يحدد لاحقًا',
       },
     });
 

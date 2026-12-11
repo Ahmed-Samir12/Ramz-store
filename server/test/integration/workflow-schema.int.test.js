@@ -38,7 +38,6 @@ async function createFixture() {
       nameAr: 'فرع الاختبار',
       slug: 'test-branch',
       addressAr: 'عنوان الاختبار',
-      workingHours: '09:00 - 17:00',
     },
   });
 

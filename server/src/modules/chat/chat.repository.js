@@ -37,7 +37,7 @@ export async function loadCatalog(db = prisma) {
     db.branch.findMany({
       where: { active: true },
       orderBy: [{ id: 'asc' }],
-      select: { nameAr: true, addressAr: true, workingHours: true },
+      select: { nameAr: true, addressAr: true, weeklyHours: true, legacyWorkingHours: true },
     }),
   ]);
   return { categories, branches };

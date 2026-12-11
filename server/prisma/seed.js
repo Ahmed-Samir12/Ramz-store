@@ -28,7 +28,7 @@ export async function seedDatabase() {
     for (const branch of branches) {
       await tx.branch.upsert({
         where: { slug: branch.slug },
-        update: branch,
+        update: { ...branch, legacyWorkingHours: null }, // ADR-061: structured hours replace any legacy text
         create: branch,
       });
     }

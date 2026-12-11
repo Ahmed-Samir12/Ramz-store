@@ -16,7 +16,8 @@ const branchSelect = {
   id: true,
   nameAr: true,
   addressAr: true,
-  workingHours: true,
+  weeklyHours: true,
+  legacyWorkingHours: true,
 };
 
 export function findBookableServiceBySlug(slug, db = prisma) {

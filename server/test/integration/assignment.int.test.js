@@ -7,6 +7,7 @@ import {
   assignPendingForBranch,
 } from '../../src/modules/tickets/assignment.service.js';
 import { resetDb } from '../helpers/db.js';
+import { WEEK_9_TO_5 } from '../helpers/hours.js';
 
 const integrationDescribe = process.env.TEST_DATABASE_URL ? describe : describe.skip;
 const MIN = 60 * 1000;
@@ -35,7 +36,7 @@ async function setup() {
     sortOrder: 0,
   });
   const mkBranch = (slug) =>
-    admin.createBranch(1, { slug, nameAr: slug, addressAr: 'عنوان', workingHours: '9-5' });
+    admin.createBranch(1, { slug, nameAr: slug, addressAr: 'عنوان', weeklyHours: WEEK_9_TO_5 });
   return { service, branch: await mkBranch('b1'), otherBranch: await mkBranch('b2') };
 }
 

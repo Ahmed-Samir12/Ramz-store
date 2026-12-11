@@ -49,7 +49,6 @@ async function setup() {
     slug: 'b',
     nameAr: 'فرع',
     addressAr: 'عنوان',
-    workingHours: '9-5',
   });
   return { service, branch };
 }

@@ -5,6 +5,7 @@
 // (and later changed) on its own.
 import { runInTransaction } from '../../database/prisma.js';
 import { recordAudit } from '../../shared/audit.js';
+import { branchHoursLines } from '../../shared/branch-hours.js';
 import { bumpCatalogVersion } from '../../shared/catalog-cache.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import * as repo from './catalog-admin.repository.js';
@@ -153,10 +154,13 @@ export function updateService(actorId, id, data) {
 
 // ---- branches ------------------------------------------------------------------------------------
 
-export const listBranches = () => repo.listBranches();
+// Every branch the admin API returns also carries `hours`: the same display lines the public site shows (ADR-061).
+const withHours = (row) => ({ ...row, hours: branchHoursLines(row) });
+
+export const listBranches = async () => (await repo.listBranches()).map(withHours);
 
 export async function getBranch(id) {
-  return orNotFound(await repo.findBranch(id));
+  return withHours(orNotFound(await repo.findBranch(id)));
 }
 
 export async function createBranch(actorId, data) {
@@ -164,7 +168,7 @@ export async function createBranch(actorId, data) {
     return await writeCatalog(async (tx) => {
       const row = await repo.createBranch(data, tx);
       await auditCreate(tx, actorId, 'branch', row);
-      return row;
+      return withHours(row);
     });
   } catch (err) {
     throw slugTaken(err);
@@ -177,7 +181,7 @@ export function updateBranch(actorId, id, data) {
     if (data.active === false && current.active) await assertBranchIsEmpty(tx, id);
     const row = await repo.updateBranch(id, data, tx);
     await auditUpdate(tx, actorId, 'branch', current, data);
-    return row;
+    return withHours(row);
   });
 }
 

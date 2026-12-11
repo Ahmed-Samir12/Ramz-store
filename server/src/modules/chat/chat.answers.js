@@ -111,8 +111,8 @@ function branchLines(lang, branches, withAddress) {
   if (branches.length === 0) return [t.noBranches];
   return branches.map((b) =>
     withAddress
-      ? `- ${b.name}: ${b.address}${t.list}${t.hoursLabel}: ${b.hours}`
-      : `- ${b.name}: ${b.hours}`,
+      ? `- ${b.name}: ${b.address}${t.list}${t.hoursLabel}: ${b.hours[lang]}`
+      : `- ${b.name}: ${b.hours[lang]}`,
   );
 }
 

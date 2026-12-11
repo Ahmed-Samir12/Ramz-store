@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { runInTransaction } from '../../database/prisma.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
+import { branchHoursLines } from '../../shared/branch-hours.js';
 import { logger } from '../../shared/logger.js';
 import { totalHalalas } from '../../shared/money.js';
 import { normalizeSaudiMobile } from '../../shared/phone.js';
@@ -107,7 +108,13 @@ export async function getBookingOptions(slug) {
 
   if (!form) throw notBookable();
 
-  const branches = await repo.listActiveBranches();
+  // Customers get display lines in 12-hour Arabic time (ADR-061), never the stored shape.
+  const branches = (await repo.listActiveBranches()).map(
+    ({ weeklyHours, legacyWorkingHours, ...branch }) => ({
+      ...branch,
+      hours: branchHoursLines({ weeklyHours, legacyWorkingHours }),
+    }),
+  );
   const { serviceGroup, ...publicService } = service;
 
   return {
