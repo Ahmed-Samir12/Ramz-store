@@ -202,3 +202,12 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       admin table, editor (save, live and server refusal), free-text branch, chat answers in Arabic and English. **Still open:** enter the real hours of each branch (the seed hours are samples);
       re-enter the hours of any branch still on free text (local: `test-branch`); contract step (drop
       `working_hours`) in a later release.
+- [x] Performance audit and sidebar collapse fix (ADR-063), 2026-12-11. `docs/performance/audit.md` and `results.md`;
+      chart resize throttle, chart chunk preload, `usePolling` replaced-loop fix, tests. **Follow-ups (open):**
+- [ ] PERF-1 Rewrite `succeededRefundsIn` (statistics) to reach payments by primary key and add a partial index on
+      `refunds (created_at)` for SUCCEEDED/MANUAL, proven with `EXPLAIN (ANALYZE, BUFFERS)` on `ramz_perf` and the
+      statistics integration tests (audit M1). Then measure pool wait on the first dashboard load (M3).
+- [ ] PERF-2 Make `deploy/ci/realistic-dataset.sql` model refunds like the app (payment stays PAID, event carries
+      `refundId`) so future measurements of M1 are honest (audit L6); re-run the restore drill afterwards.
+- [ ] PERF-3 Measure on the VPS: server start time (audit L5), p95 of the six overview endpoints, and decide on
+      `random_page_cost` for SSD with before/after plans.

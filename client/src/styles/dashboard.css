@@ -1101,8 +1101,12 @@
   font-size: var(--text-sm);
 }
 
+/* overflow: a chart re-measures at most every 250ms (charts.jsx RESIZE_THROTTLE_MS, ADR-063). While the sidebar opens,
+   the card narrows first and the chart follows a moment later: clip it meanwhile instead of letting it spill over the
+   neighbouring card. Recharts keeps its tooltip inside the chart box, so nothing that should show is cut. */
 .chart-card__plot {
   min-inline-size: 0;
+  overflow: hidden;
 }
 
 /* Recharts places SVG labels with text-anchor start/end computed for a left-to-right page. Under the inherited

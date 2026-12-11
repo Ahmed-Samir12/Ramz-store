@@ -45,6 +45,23 @@ function useTokens() {
 
 const colorOf = (tokens, name) => tokens[name] || tokens.primary || 'currentColor';
 
+// How often a chart may re-measure its box while it is being resized (performance audit, ADR-063). Recharts' default
+// (0) re-renders the whole chart on EVERY ResizeObserver callback. Collapsing the dashboard sidebar animates the column
+// width for 220ms, so each of the five overview charts re-rendered 4 to 5 times per toggle, in 60 to 130ms main-thread
+// frames (docs/performance/audit.md). Recharts turns `debounce` into a trailing-only throttle and still measures
+// synchronously on mount, so the first paint is unchanged; a resize is answered once, at most this long after it
+// starts. Keep it longer than the sidebar transition (dashboard.css, 220ms): one toggle then costs one chart render.
+export const RESIZE_THROTTLE_MS = 250;
+
+// Every chart sits in this box: the full width of its card, a fixed height, a throttled re-measure.
+export function ChartBox({ height, children }) {
+  return (
+    <ResponsiveContainer width="100%" height={height} debounce={RESIZE_THROTTLE_MS}>
+      {children}
+    </ResponsiveContainer>
+  );
+}
+
 function ChartTooltip({ active, payload, label, labelFormatter, valueFormatter }) {
   if (!active || !payload?.length) return null;
   return (
@@ -74,7 +91,7 @@ export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, hei
   const tokens = useTokens();
   const gradientId = useId().replace(/:/g, '');
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
         {/* T8.8: each area fades out towards the axis, so overlapping series stay readable */}
         <defs>
@@ -122,7 +139,7 @@ export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, hei
           />
         ))}
       </AreaChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }
 
@@ -130,7 +147,7 @@ export function TrendChart({ data, xKey, xFormatter, series, valueFormatter, hei
 export function GroupedBarChart({ data, xKey, xFormatter, series, valueFormatter, height = 260 }) {
   const tokens = useTokens();
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} barGap={2}>
         <CartesianGrid vertical={false} stroke={tokens.line} strokeDasharray="4 4" />
         <XAxis
@@ -167,7 +184,7 @@ export function GroupedBarChart({ data, xKey, xFormatter, series, valueFormatter
           />
         ))}
       </BarChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }
 
@@ -176,7 +193,7 @@ export function HorizontalBarChart({ data, color = 'primary', valueFormatter, la
   const tokens = useTokens();
   const height = Math.max(120, data.length * 40 + 24);
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <BarChart data={data} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 16 }}>
         <CartesianGrid horizontal={false} stroke={tokens.line} />
         <XAxis
@@ -211,7 +228,7 @@ export function HorizontalBarChart({ data, color = 'primary', valueFormatter, la
           isAnimationActive={false}
         />
       </BarChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }
 
@@ -221,7 +238,7 @@ export function DonutChart({ data, valueFormatter, centerLabel, height = 240 }) 
   const tokens = useTokens();
   const slices = data.filter((d) => d.value > 0);
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <PieChart>
         <Tooltip content={<ChartTooltip valueFormatter={valueFormatter} />} />
         <Pie
@@ -250,6 +267,6 @@ export function DonutChart({ data, valueFormatter, centerLabel, height = 240 }) 
           </text>
         )}
       </PieChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

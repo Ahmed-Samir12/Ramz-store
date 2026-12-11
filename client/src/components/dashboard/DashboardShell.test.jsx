@@ -1,6 +1,7 @@
+import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DashboardShell } from './DashboardShell.jsx';
 
 const ITEMS = [
@@ -61,5 +62,43 @@ describe('DashboardShell collapse (T8.8)', () => {
     expect(shell(container)).not.toHaveClass('dash--drawer-open');
     expect(document.body.style.overflow).toBe('');
     expect(Object.keys(window.localStorage)).not.toContain('ramz.sidebar.open');
+  });
+});
+
+describe('DashboardShell collapse cost (performance audit, ADR-063)', () => {
+  it('writes the choice once per click and never re-renders the page inside', () => {
+    let pageRenders = 0;
+    function Page() {
+      pageRenders += 1;
+      return <p>المحتوى</p>;
+    }
+    const page = <Page />; // the layouts pass the page as one element, like <Outlet /> here
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/admin']}>
+          <DashboardShell
+            navLabel="قائمة الإدارة"
+            items={ITEMS}
+            identity="أحمد"
+            onLogout={() => {}}
+          >
+            {page}
+          </DashboardShell>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    const rendersBefore = pageRenders;
+
+    fireEvent.click(screen.getByRole('button', { name: 'طي القائمة الجانبية' }));
+    fireEvent.click(screen.getByRole('button', { name: 'توسيع القائمة الجانبية' }));
+
+    const writes = setItem.mock.calls.filter(([key]) => key === 'ramz.sidebar.collapsed');
+    expect(writes).toEqual([
+      ['ramz.sidebar.collapsed', '1'],
+      ['ramz.sidebar.collapsed', '0'],
+    ]);
+    expect(pageRenders).toBe(rendersBefore);
+    setItem.mockRestore();
   });
 });

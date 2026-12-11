@@ -60,7 +60,8 @@ Toasts, modals and dialogs (build when a screen needs them).
 - **Collapse** (wide screens, ≥ 60 rem): round toggle on the sidebar's inner edge, `aria-expanded`, chevron that turns
   with the state. Collapsed: icons only, labels shown as a navy tooltip on hover and keyboard focus, badge replaced by
   a red dot (count still in `aria-label`). Stored in `localStorage` `ramz.sidebar.collapsed`; the mobile drawer's
-  open state is never stored.
+  open state is never stored. The column width animates (220 ms); charts re-measure at most every 250 ms
+  (`RESIZE_THROTTLE_MS`, ADR-063), so a toggle costs one render per chart. Use `ChartBox` for any new chart.
 - **Drawer** (narrow screens): unchanged behaviour, plus the page behind does not scroll while it is open; it becomes
   visible at once on open (so focus can move in) and hides after the slide on close.
 - **`DashboardHeader`**: one white card. `name` adds an avatar initial; `meta` is `[{ icon, text }]`, shown as small
