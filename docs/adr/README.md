@@ -66,3 +66,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [060](0060-site-polish-and-release-safety.md)            | Icons, link previews, stale-chunk reload, unavailable page, print, keyboard     | Accepted              |
 | [061](0061-structured-branch-hours.md)                   | Branch hours per weekday (Riyadh time), Arabic 12-hour display, expand-only     | Accepted              |
 | [062](0062-attendance-board-and-notification-filters.md) | Attendance board redesign, styled report filters, notifications from/to range   | Accepted              |
+| [064](0064-payment-methods-apple-pay-stc-pay.md)         | Apple Pay, STC Pay, mada via Moyasar: server-chosen methods, no CSP widening    | Accepted (see status) |

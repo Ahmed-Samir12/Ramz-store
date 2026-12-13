@@ -532,3 +532,13 @@
   response adds `range`. `/me`: account facts now sit beside the password card. Verified: 390 client tests, the server
   suite incl. the notifications integration tests on real Postgres, lint, typecheck, build, and the three pages in
   the browser against a mock API (desktop and phone).
+- **2026-12-13 (payment methods, ADR-064, branch `feat/payment-methods`):** Apple Pay and STC Pay added through the
+  same Moyasar form, the same server-made intents and the same `settle()`; mada stays a card network. The server picks
+  the methods (`MOYASAR_METHODS`, default cards only, validated at start-up), so nothing appears before Moyasar
+  activates it. STC Pay with intents was proven against the sandbox API (initiated → OTP → paid, description and our
+  payment id kept) before writing code, and on the page up to the OTP step. Apple Pay is coded but NOT verified (needs a
+  registered domain and a real device); Apple's unpinnable `1.latest` script stays blocked by the CSP, so Apple Pay
+  relies on Safari's built-in support. New public route for the Apple Pay domain file (before session, CSRF and the
+  React fallback). The phone check found the floating chat button covering the STC Pay sheet's pay button: hidden on
+  the checkout. No migration; no change to settlement, webhooks, refunds, attempts or expiry. Bank transfer was left
+  out (not a Moyasar method; it needs its own manual-review design).

@@ -130,10 +130,54 @@ describe('serving the built React app', () => {
     expect(home).not.toContain('moyasar');
   });
 
+  // ADR-064: Apple Pay and STC Pay use the same Moyasar API host (merchant validation, intent fulfil, OTP). Apple's
+  // script (applepay.cdn-apple.com, "1.latest", cannot be pinned) is deliberately NOT allowed: Safari's built-in
+  // ApplePaySession is enough, and no unpinned outside code may run on the page that takes payments.
+  it('the pay page policy has no Apple, Google or Samsung script host and no wildcard', async () => {
+    const app = createApp({ clientDistDir: dist });
+    const pay = (await request(app).get('/pay/RZ-ABCD2345').set('Accept', 'text/html')).headers[
+      'content-security-policy'
+    ];
+    for (const host of ['apple.com', 'google.com', 'samsung.com', '*']) {
+      expect(pay).not.toContain(host);
+    }
+  });
+
   it('the return page does not get the Moyasar policy', async () => {
     const app = createApp({ clientDistDir: dist });
     const csp = (await request(app).get('/pay/RZ-ABCD2345/return').set('Accept', 'text/html'))
       .headers['content-security-policy'];
     expect(csp).not.toContain('moyasar');
+  });
+});
+
+// ADR-064: Apple fetches this exact URL from the exact hostname; without a file it is a normal 404 (never index.html).
+describe('Apple Pay domain association file', () => {
+  const PATH = '/.well-known/apple-developer-merchantid-domain-association';
+  let folder;
+  beforeAll(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ramz-applepay-'));
+    fs.writeFileSync(path.join(folder, 'association'), 'abc123-moyasar-domain-file');
+  });
+  afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+  it('serves the configured file as plain text with no session cookie', async () => {
+    const app = createApp({ applePayDomainFile: path.join(folder, 'association') });
+    const res = await request(app).get(PATH);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.text).toBe('abc123-moyasar-domain-file');
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('is a 404 when not configured', async () => {
+    const res = await request(createApp({ applePayDomainFile: null })).get(PATH);
+    expect(res.status).toBe(404);
+  });
+
+  it('refuses to start with a path that cannot be read', () => {
+    expect(() => createApp({ applePayDomainFile: path.join(folder, 'missing') })).toThrow(
+      /APPLE_PAY_DOMAIN_ASSOCIATION_FILE/,
+    );
   });
 });

@@ -12,11 +12,16 @@ const ChatWidget = lazyNamed(() => import('./ChatWidget.jsx'), 'ChatWidget');
 
 // Pages in the middle of a booking or a payment: the header's "احجز الآن" would only pull the customer away (T8.8).
 const BOOKING_FLOW = ['/s/:slug/book', '/pay/:code', '/pay/:code/return'];
+// ADR-064: no floating chat button on the checkout itself. Moyasar's STC Pay (and Apple Pay) steps open as sheets pinned
+// to the bottom of a phone screen, exactly where the button sits; it covered the sheet's pay button. The return page
+// keeps it (help is useful there, and no sheet opens).
+const CHECKOUT = '/pay/:code';
 
 // The frame shared by every page: skip link, header, main area, footer, and the chat assistant (hidden on staff pages).
 export function Layout() {
   const { pathname } = useLocation();
   const showBooking = !BOOKING_FLOW.some((pattern) => matchPath(pattern, pathname));
+  const showChat = !matchPath(CHECKOUT, pathname);
   return (
     <>
       <ScrollToTop />
@@ -75,9 +80,11 @@ export function Layout() {
           <p className="foot__note">احجز خدماتك الإلكترونية واستلمها من أقرب فرع.</p>
         </div>
       </footer>
-      <Suspense fallback={null}>
-        <ChatWidget />
-      </Suspense>
+      {showChat && (
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
+      )}
     </>
   );
 }

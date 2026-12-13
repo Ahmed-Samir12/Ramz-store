@@ -49,6 +49,9 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T3.5 Reconciliation job for payments stuck in pending.
 - [x] T3.6 Failed or expired payment handling: ticket cancelled, client can start a new booking.
 - [ ] T3.7 Launch gate: real browser test of the pay page with the Moyasar sandbox (CSP console clean), then T4.9 and T4.10, then `MOYASAR_ALLOW_LIVE=true`.
+- [x] T3.8 More payment methods (ADR-064, 2026-12-13): Apple Pay and STC Pay through the same intents and `settle()`, chosen by the server (`MOYASAR_METHODS`), Apple Pay domain file route, chat button hidden on the checkout. STC Pay proven in the sandbox (API flow).
+- [ ] T3.9 Before enabling them live: Moyasar activates STC Pay on the live account; Apple Pay domain registered per hostname and a real-device payment on staging (runbook "Payment methods"). Apple Pay is **not** verified yet.
+- [ ] T3.10 Bank transfer (not a Moyasar method): needs its own design (receipt upload, staff check, partial/late transfers) before any code.
 
 ## M4: Ticket workflow and availability
 

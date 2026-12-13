@@ -50,6 +50,12 @@ export function buildConfig(values) {
       secretKey: values.MOYASAR_SECRET_KEY ?? null,
       webhookSecret: values.MOYASAR_WEBHOOK_SECRET ?? null,
       apiBase: values.MOYASAR_API_BASE ?? MOYASAR_REAL_API, // a .test fake only in load tests (ADR-056)
+      // ADR-064: what the pay page offers. Public values only (they go to the browser with the publishable key).
+      methods: values.MOYASAR_METHODS ?? ['creditcard'],
+      applePayLabel: values.MOYASAR_APPLE_PAY_LABEL ?? null,
+      applePayDomainFile: values.APPLE_PAY_DOMAIN_ASSOCIATION_FILE
+        ? path.resolve(values.APPLE_PAY_DOMAIN_ASSOCIATION_FILE)
+        : null,
     },
 
     // Customer emails (M5, ADR-040, ADR-044). Resend in production, SMTP (Mailtrap) in development and tests. Off

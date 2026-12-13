@@ -10,6 +10,10 @@ import { z } from 'zod';
 
 export const MOYASAR_REAL_API = 'https://api.moyasar.com/v1';
 
+// The Moyasar form methods this system supports (ADR-064). mada is NOT a method: it is a card network inside
+// `creditcard` (supported_networks). samsungpay is left out on purpose (not requested, not reviewed).
+export const PAYMENT_METHODS = Object.freeze(['creditcard', 'applepay', 'stcpay']);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -47,6 +51,35 @@ const schema = z
     // Load tests only (T8.5, ADR-056): a fake Moyasar API. Accepted values are the real API or a host ending in
     // `.test` (a reserved name that can never exist on the internet), and never together with a live key.
     MOYASAR_API_BASE: z.url().optional(),
+    // Payment methods shown on the pay page (ADR-064), comma separated: creditcard (mada, Visa, Mastercard),
+    // applepay, stcpay. Default creditcard. Enable applepay or stcpay ONLY after Moyasar activated it on the account
+    // (and, for Apple Pay, the exact hostname is registered): the page must never offer what cannot be paid.
+    MOYASAR_METHODS: z
+      .string()
+      .default('creditcard')
+      .transform((value, ctx) => {
+        const list = value
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean);
+        const unknown = list.filter((item) => !PAYMENT_METHODS.includes(item));
+        if (list.length === 0 || unknown.length > 0 || new Set(list).size !== list.length) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `must be a comma-separated list of ${PAYMENT_METHODS.join(', ')} without repeats`,
+          });
+          return z.NEVER;
+        }
+        return list;
+      }),
+    // The merchant name in the Apple Pay sheet. Moyasar's form accepts English (printable ASCII) only.
+    MOYASAR_APPLE_PAY_LABEL: z
+      .string()
+      .regex(/^[\x20-\x7E]{2,64}$/, 'must be 2-64 English characters (printable ASCII)')
+      .optional(),
+    // The domain association file downloaded from Moyasar's dashboard (Settings, Apple Pay Domains), served at
+    // /.well-known/apple-developer-merchantid-domain-association. Required in production with applepay.
+    APPLE_PAY_DOMAIN_ASSOCIATION_FILE: z.string().min(1).optional(),
     // Resend (M5, ADR-040): PRODUCTION only (ADR-044). Optional: without both, the email worker does not start and
     // emails wait in the outbox. Ignored outside production.
     RESEND_API_KEY: z
@@ -239,6 +272,25 @@ const schema = z
           code: 'custom',
           path: ['MOYASAR_API_BASE'],
           message: 'a fake Moyasar API is never used with a live key',
+        });
+      }
+    }
+
+    // Apple Pay (ADR-064): the sheet needs a merchant label, and production must serve the domain association file
+    // Moyasar gave for this hostname (without it Apple refuses the domain and the button never works).
+    if (env.MOYASAR_METHODS?.includes('applepay')) {
+      if (!env.MOYASAR_APPLE_PAY_LABEL) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MOYASAR_APPLE_PAY_LABEL'],
+          message: 'is required when MOYASAR_METHODS includes applepay',
+        });
+      }
+      if (env.NODE_ENV === 'production' && !env.APPLE_PAY_DOMAIN_ASSOCIATION_FILE) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APPLE_PAY_DOMAIN_ASSOCIATION_FILE'],
+          message: 'is required in production when MOYASAR_METHODS includes applepay',
         });
       }
     }
