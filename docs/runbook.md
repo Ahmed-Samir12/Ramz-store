@@ -105,6 +105,20 @@ extra script is blocked on purpose by our CSP (ADR-064 §4); one console message
 - [ ] `MOYASAR_METHODS` lists only the methods that passed the above.
 - [ ] Manual test plan rows 1, 2 and 6 done on production with a small amount, then refunded.
 
+## Service catalog import (ADR-065)
+
+The client's services live in `server/prisma/catalog-data.js`. To load or update them in an environment:
+
+1. Dry run (writes nothing): `node --env-file=.env scripts/import-catalog.js --actor <admin email>` from `server/`
+   (on the VPS: inside the app container). Read every line: CREATE/UPDATE and the "Not in the file" list.
+2. Apply: the same command with `--apply`. Each row is saved with an audit entry under that admin.
+3. Run the dry run again: it must say `services +0 ~0`.
+4. Rows "not in the file" are left alone. Hide the ones that should not be sold from the admin screen.
+
+After the first import the admin screen is the source of truth. Only re-run a file that was updated to match it,
+otherwise the file's names, descriptions, prices and order win over later screen edits. The chat assistant picks up the
+change within its cache lifetime.
+
 ## Unpaid ticket expiry (ADR-038)
 
 The expiry job cancels unpaid tickets after 30 minutes. A ticket whose customer already submitted a card (a payment with a gateway id) gets 15 more minutes, then the job **asks Moyasar** about that payment before deciding; it never fails such a payment itself.
