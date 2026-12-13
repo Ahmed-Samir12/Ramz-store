@@ -34,8 +34,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "concurrently": "10.0.7",
-    "prettier": "3.9.10"
+    "concurrently": "10.1.0",
+    "prettier": "3.10.2"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
