@@ -52,7 +52,7 @@ Order: M0, M1, M2, M3, M4 in sequence. M5 and M6 can start once M4 has begun. M7
 - [x] T3.8 More payment methods (ADR-064, 2026-12-13): Apple Pay and STC Pay through the same intents and `settle()`, chosen by the server (`MOYASAR_METHODS`), Apple Pay domain file route, chat button hidden on the checkout. STC Pay proven in the sandbox (API flow).
 - [ ] T3.9 Before enabling them live: Moyasar activates STC Pay on the live account; Apple Pay domain registered per hostname and a real-device payment on staging (runbook "Payment methods"). Apple Pay is **not** verified yet.
 - [ ] T3.10 Bank transfer (not a Moyasar method): needs its own design (receipt upload, staff check, partial/late transfers) before any code.
-- [x] Real service catalog (ADR-065, 2026-12-13): 91 services in `prisma/catalog-data.js`, import script with dry run; applied to development.
+- [x] Real service catalog (ADR-065, 2026-12-13): 91 services in `scripts/catalog-data.js`, import script with dry run; applied to development.
 - [ ] Client review of the written descriptions, VAT/government-fee wording, and similar-looking monthly items (ADR-065). Then run the import on staging and production.
 
 ## M4: Ticket workflow and availability

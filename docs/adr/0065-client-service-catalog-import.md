@@ -12,9 +12,11 @@ Date: 2026-12-13. Status: Accepted. Answers open decision OD-13 (real services a
 
 ## Decision
 
-1. **Data file** `server/prisma/catalog-data.js` (pure data, reviewed in pull requests): 4 categories, 17 groups,
+1. **Data file** `server/scripts/catalog-data.js` (pure data, reviewed in pull requests; in `scripts/`, not `prisma/`,
+   because the production image copies only `src/` and `scripts/`, found before the first server run): 4 categories, 17 groups,
    91 services. Display order = order in the file. Prices are riyal text, converted by the admin schema.
-2. **Import script** `server/scripts/import-catalog.js --actor <admin email> [--apply]`:
+2. **Import script** `server/scripts/import-catalog.js --actor <admin email> [--apply]`; on the VPS
+   `sudo ./ramz.sh import-catalog <admin email> [--apply]` (runs it inside the active app container):
    - Dry run by default; prints every create/update and a summary.
    - Every entry is checked with the **same zod schemas and booking-form rules** as the admin API before anything
      is written (`scripts/catalog-import.plan.js`, a pure planner with unit tests).

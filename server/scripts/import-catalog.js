@@ -1,8 +1,9 @@
-// Loads the client's service catalog (prisma/catalog-data.js) into this database (ADR-065).
+// Loads the client's service catalog (scripts/catalog-data.js) into this database (ADR-065).
+// The data file sits in scripts/ because the production image copies src/ and scripts/ only, not prisma/.
 //
 //   node --env-file=.env scripts/import-catalog.js --actor admin@example.com            (dry run: prints the plan)
 //   node --env-file=.env scripts/import-catalog.js --actor admin@example.com --apply    (writes)
-//   On the VPS: the same command inside the app container (runbook "Service catalog").
+//   On the VPS: sudo ./ramz.sh import-catalog <admin email> [--apply]   (runs it inside the app container)
 //
 // - Dry run by default. Nothing is written without --apply.
 // - Every write goes through the admin catalog service: the same validation, one transaction per row WITH its audit
@@ -19,7 +20,7 @@ import {
   catalogCategories,
   catalogGroups,
   catalogServices,
-} from '../prisma/catalog-data.js';
+} from './catalog-data.js';
 import { planCatalog } from './catalog-import.plan.js';
 
 function argValue(name) {

@@ -5,7 +5,7 @@ import {
   catalogCategories,
   catalogGroups,
   catalogServices,
-} from '../prisma/catalog-data.js';
+} from '../scripts/catalog-data.js';
 import { planCatalog } from '../scripts/catalog-import.plan.js';
 
 // ADR-065: the client's catalog file and the import plan. No database: the plan is a pure function.

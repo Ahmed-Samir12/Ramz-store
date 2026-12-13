@@ -1,7 +1,8 @@
 // Development catalog. Pure data: no database import, so unit tests can check it without Postgres.
 //
 // IMPORTANT: services, prices and required documents here are SAMPLES. The client's real list (OD-13) is in
-// catalog-data.js and is loaded with scripts/import-catalog.js (ADR-065). Prices are integer halalas (1 SAR = 100 halalas), never floats.
+// scripts/catalog-data.js and is loaded with scripts/import-catalog.js (ADR-065).
+// Prices are integer halalas (1 SAR = 100 halalas), never floats.
 // Real names, addresses, hours and prices must be replaced here before any demo to the client.
 
 // Riyadh time, every day: 8:00 ص – 12:00 م and 4:00 م – 11:30 م (ADR-061 shape; checked by test/seed-data.test.js).

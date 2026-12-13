@@ -82,20 +82,20 @@ extra script is blocked on purpose by our CSP (ADR-064 §4); one console message
 
 ### Manual test plan (every release that touches payments)
 
-| # | Case | Expected |
-| --- | --- | --- |
-| 1 | Cards only (default) on a phone | Pills مدى, Visa, Mastercard; no wallet hints; card payment with a Moyasar test card → PAID |
-| 2 | `stcpay` on, phone | STC Pay button; mobile → OTP sheet; `123456` → return page → PAID |
-| 3 | STC Pay, wrong OTP | Error in the sheet; ticket stays UNPAID; a new attempt works |
-| 4 | STC Pay, abandoned at OTP | Ticket stays UNPAID; reconciliation leaves it; expiry cancels it on time |
-| 5 | `applepay` on, Chrome on Android/Windows | No Apple Pay button, the rest works |
-| 6 | `applepay` on, Safari on iPhone, 250.00 SAR | Apple Pay sheet with the label; paid → PAID |
-| 7 | Apple Pay declined amount | Sheet error; UNPAID; retry possible |
-| 8 | Double tap on pay | One `/payments/intent` request (Network tab); attempts counter +1 |
-| 9 | 6th attempt | Arabic "تجاوزت عدد محاولات الدفع…"; no form start |
-| 10 | Edit the return URL to `?status=paid` for an unpaid payment | Page waits/says not paid; ticket stays UNPAID |
-| 11 | Webhook replay (same event twice) | One PAID, one assignment |
-| 12 | Refund an STC Pay and an Apple Pay payment | Refund succeeds at Moyasar; ticket REFUNDED |
+| #   | Case                                                        | Expected                                                                                   |
+| --- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 1   | Cards only (default) on a phone                             | Pills مدى, Visa, Mastercard; no wallet hints; card payment with a Moyasar test card → PAID |
+| 2   | `stcpay` on, phone                                          | STC Pay button; mobile → OTP sheet; `123456` → return page → PAID                          |
+| 3   | STC Pay, wrong OTP                                          | Error in the sheet; ticket stays UNPAID; a new attempt works                               |
+| 4   | STC Pay, abandoned at OTP                                   | Ticket stays UNPAID; reconciliation leaves it; expiry cancels it on time                   |
+| 5   | `applepay` on, Chrome on Android/Windows                    | No Apple Pay button, the rest works                                                        |
+| 6   | `applepay` on, Safari on iPhone, 250.00 SAR                 | Apple Pay sheet with the label; paid → PAID                                                |
+| 7   | Apple Pay declined amount                                   | Sheet error; UNPAID; retry possible                                                        |
+| 8   | Double tap on pay                                           | One `/payments/intent` request (Network tab); attempts counter +1                          |
+| 9   | 6th attempt                                                 | Arabic "تجاوزت عدد محاولات الدفع…"; no form start                                          |
+| 10  | Edit the return URL to `?status=paid` for an unpaid payment | Page waits/says not paid; ticket stays UNPAID                                              |
+| 11  | Webhook replay (same event twice)                           | One PAID, one assignment                                                                   |
+| 12  | Refund an STC Pay and an Apple Pay payment                  | Refund succeeds at Moyasar; ticket REFUNDED                                                |
 
 ### Production checklist (payment methods)
 
@@ -107,11 +107,13 @@ extra script is blocked on purpose by our CSP (ADR-064 §4); one console message
 
 ## Service catalog import (ADR-065)
 
-The client's services live in `server/prisma/catalog-data.js`. To load or update them in an environment:
+The client's services live in `server/scripts/catalog-data.js`. To load or update them in an environment:
 
-1. Dry run (writes nothing): `node --env-file=.env scripts/import-catalog.js --actor <admin email>` from `server/`
-   (on the VPS: inside the app container). Read every line: CREATE/UPDATE and the "Not in the file" list.
-2. Apply: the same command with `--apply`. Each row is saved with an audit entry under that admin.
+1. Dry run (writes nothing). Read every line: CREATE/UPDATE and the "Not in the file" list.
+   - Your computer (development database), from `server/`: `node --env-file=.env scripts/import-catalog.js --actor <admin email>`
+   - The VPS (staging or production), from the deploy folder: `sudo ./ramz.sh import-catalog <admin email>`
+2. Apply: the same command with `--apply` at the end. Each row is saved with an audit entry under that admin. The
+   admin must exist and be active (on a new server: `sudo ./ramz.sh create-admin` first).
 3. Run the dry run again: it must say `services +0 ~0`.
 4. Rows "not in the file" are left alone. Hide the ones that should not be sold from the admin screen.
 

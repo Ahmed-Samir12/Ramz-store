@@ -1,4 +1,4 @@
-// Plans what `import-catalog.js` must do to bring a database's catalog in line with prisma/catalog-data.js (ADR-065).
+// Plans what `import-catalog.js` must do to bring a database's catalog in line with scripts/catalog-data.js (ADR-065).
 // Pure: it receives the current rows and returns steps; nothing here touches the database, so it is unit-tested.
 //
 // Every entry is parsed with the SAME zod schemas the admin screen uses, so the file cannot hold anything the
