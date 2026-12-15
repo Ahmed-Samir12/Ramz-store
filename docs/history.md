@@ -542,6 +542,13 @@
   React fallback). The phone check found the floating chat button covering the STC Pay sheet's pay button: hidden on
   the checkout. No migration; no change to settlement, webhooks, refunds, attempts or expiry. Bank transfer was left
   out (not a Moyasar method; it needs its own manual-review design).
+- **2026-12-13 (real service catalog, ADR-065):** the client's list (91 services: 28 individuals, 29 establishments,
+  30 companies, 4 monthly packages) is now `server/prisma/catalog-data.js`, loaded by
+  `scripts/import-catalog.js` (dry run by default, same validation as the admin API, writes through the admin service
+  with audit, matches by slug, a second run plans nothing). New categories `companies` and `packages`; 14 new groups;
+  three development samples reused (same service, new prices). Descriptions written by the developer, to be reviewed by
+  the client. Applied to the development database (112 changes) and checked in the browser (category pages, home
+  cards, the per-contract booking form). Samples not in the list were left visible for the owner to decide.
 - **2026-12-11 (performance audit, ADR-063):** evidence-based audit on a throw-away local database with 300 000
   synthetic tickets, the built client and the browser pane (`docs/performance/audit.md`, numbers in
   `docs/performance/results.md`). Root cause of the slow sidebar collapse on `/admin`: the 220 ms column-width

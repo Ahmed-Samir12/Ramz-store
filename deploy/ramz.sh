@@ -9,6 +9,7 @@
 #   sudo ./ramz.sh maintenance on|off     Arabic maintenance page for customers (payments webhooks keep working)
 #   sudo ./ramz.sh smoke                  read-only health check of the public site
 #   sudo ./ramz.sh create-admin           create a staff account (asks the questions; password never shown)
+#   sudo ./ramz.sh import-catalog ADMIN_EMAIL [--apply]   load the service list (dry run without --apply, ADR-065)
 #   sudo ./ramz.sh start | stop           start or stop everything (stop = downtime; data is kept)
 #   sudo ./ramz.sh backup                 encrypted backup now, copied off-site (cron runs it every hour)
 #   sudo ./ramz.sh backups                list the backups in the bucket, newest first
@@ -87,6 +88,12 @@ case "$cmd" in
   create-admin)
     need_active
     "${COMPOSE[@]}" exec "app-$ACTIVE" node scripts/create-staff.js
+    ;;
+  import-catalog)
+    need_active
+    admin=${1:?usage: ramz.sh import-catalog ADMIN_EMAIL [--apply]   (without --apply nothing is written)}
+    case "${2:-}" in ""|--apply) ;; *) echo "only --apply is accepted after the email" >&2; exit 1 ;; esac
+    "${COMPOSE[@]}" exec -T "app-$ACTIVE" node scripts/import-catalog.js --actor "$admin" ${2:+"$2"}
     ;;
   start)
     "${COMPOSE[@]}" up -d --wait postgres redis
