@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import { TrendChart } from '../../components/charts/lazy.js';
+import { preloadCharts, TrendChart } from '../../components/charts/lazy.js';
 import { ChartCard } from '../../components/dashboard/ChartCard.jsx';
 import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { DashboardErrorState } from '../../components/dashboard/DashboardStates.jsx';
@@ -20,6 +20,9 @@ import {
   periodLabel,
 } from '../../lib/statistics.js';
 import { StaffTicketLists } from './StaffTicketLists.jsx';
+
+// The page always shows a chart: fetch its chunk now, while the statistics load, instead of after (ADR-063).
+preloadCharts();
 
 // Personal numbers change slowly; the ticket lists below keep their own 30-second refresh.
 const STATS_POLL_MS = 5 * 60_000;

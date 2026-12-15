@@ -18,6 +18,8 @@
 | [vps-guide.md](vps-guide.md)                                     | Running it on the VPS: everyday commands, updates, rollback               |
 | [environment.md](environment.md)                                 | Every setting: where it is needed, who rotates it                         |
 | [chat-eval.md](chat-eval.md)                                     | Chat assistant evaluation set and its recorded results                    |
+| [performance/audit.md](performance/audit.md)                     | Performance audit: method, measurements, findings by severity             |
+| [performance/results.md](performance/results.md)                 | Before/after table of measured performance metrics                        |
 | [history.md](history.md)                                         | Dated log of what changed and why                                         |
 
 Rule: any pull request that changes a decision updates the matching ADR and `history.md`.

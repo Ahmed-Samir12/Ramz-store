@@ -67,11 +67,12 @@ export function DashboardShell({ navLabel, items, identity, onLogout, children }
     };
   }, [open, sidebarId]);
 
+  // The write happens in the click handler, not inside the state updater: updaters must be pure (React may call them
+  // twice, StrictMode does in development), and a write per call is a side effect (performance audit, ADR-063).
   function toggleCollapsed() {
-    setCollapsed((value) => {
-      saveCollapsed(!value);
-      return !value;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    saveCollapsed(next);
   }
 
   const classes = ['dash'];

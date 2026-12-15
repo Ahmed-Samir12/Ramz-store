@@ -14,7 +14,8 @@ export function usePolling(path, intervalMs) {
   const [reloads, setReloads] = useState(0); // bumping it restarts the loop, which fetches at once
 
   useEffect(() => {
-    let stopped = false;
+    let stopped = false; // no more ticks: unmounted, path changed, or the session is gone (401/403)
+    let cancelled = false; // this loop was replaced or unmounted: it must not touch the state any more
     let inFlight = false;
     let timer;
     let first = true; // the first load is the person opening the page; later ticks are background refreshes
@@ -35,12 +36,15 @@ export function usePolling(path, intervalMs) {
         if (!stopped) setState({ data, error: undefined, updatedAt: new Date() });
       } catch (error) {
         if (error.status === 401 || error.status === 403) stopped = true;
-        if (!stopped || error.status === 401 || error.status === 403) {
+        if (!cancelled && (!stopped || error.status === 401 || error.status === 403)) {
           setState((old) => ({ ...old, error }));
         }
       } finally {
         inFlight = false;
-        setFetching(false);
+        // Only the live loop may clear the flag. When the path changes (a new period on the overview), the old loop's
+        // request can finish after the new loop started its own: clearing here would hide the new request's
+        // "updating" hint while it is still in flight (performance audit, ADR-063).
+        if (!cancelled) setFetching(false);
       }
       if (!stopped) timer = setTimeout(tick, intervalMs);
     }
@@ -53,6 +57,7 @@ export function usePolling(path, intervalMs) {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stopped = true;
+      cancelled = true;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
