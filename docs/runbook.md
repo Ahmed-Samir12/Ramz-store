@@ -41,6 +41,70 @@ Check it: `curl localhost:5173/livez` and `curl localhost:5173/healthz` (the sec
 4. Check: `curl -i -X POST <url> -H 'Content-Type: application/json' -d '{"id":"evt-test","type":"webhook_verification","secret_token":"<secret>"}'` answers 200; a wrong token answers 401 and logs `webhook_bad_token`.
 5. In production the reverse proxy must forward `/webhooks/` to the app.
 
+## Payment methods: Apple Pay, STC Pay, mada (ADR-064)
+
+mada, Visa and Mastercard are the `creditcard` method and need nothing new. Apple Pay and STC Pay are **off** until
+`MOYASAR_METHODS` names them. Enable a method only after every step of its list is done, per environment (staging and
+production are separate Moyasar test/live modes and separate hostnames).
+
+### STC Pay
+
+1. Ask Moyasar to activate STC Pay on the account (your account manager, or Moyasar support). Test mode works in the
+   sandbox without it; live mode does not.
+2. Add `stcpay` to `MOYASAR_METHODS` and restart.
+3. Staging, test keys: pay a ticket with any mobile except `0515555555`–`0515555559`, OTP `123456` → paid. OTP
+   `111111` → insufficient balance (failed); any other OTP → invalid OTP. Check the ticket becomes PAID only after the
+   server re-fetch (the return page, not the redirect, decides).
+4. Production, live keys: one real small payment, then refund it from the admin page; check the refund lands.
+
+Ramz never sees or stores the mobile number or OTP (Moyasar's form sends them to `api.moyasar.com`). Never ask a
+customer for their OTP by phone or chat.
+
+### Apple Pay
+
+1. Moyasar dashboard → Settings → Apple Pay Domains → add the **exact** hostname customers use (for example
+   `booking.example.sa`, not the bare domain unless that is the site). No Apple Developer account is needed.
+2. Download Association. Copy the file to the server (for example `/etc/ramz/apple-developer-merchantid-domain-association`,
+   readable by the app user; in Docker mount it read-only) and set `APPLE_PAY_DOMAIN_ASSOCIATION_FILE` to it.
+3. Set `MOYASAR_APPLE_PAY_LABEL` (English, for example `Ramz`), add `applepay` to `MOYASAR_METHODS`, restart.
+4. Check `curl -i https://HOST/.well-known/apple-developer-merchantid-domain-association` answers 200 `text/plain` with
+   the file (not the React page). The shipped nginx already sends it to the app (HTTPS `location /`); certbot's
+   `acme-challenge` path lives only on port 80, so the two never meet.
+5. Dashboard: Validate, then Register.
+6. Device test (test keys, staging): Safari on an iPhone/iPad/Mac with a real card in Wallet (no test cards exist).
+   In test mode the **amount** decides the result: 200.00–300.00 SAR → paid; 1301.00–1400.00 SAR → declined. Use a test
+   service priced in that range on staging only. Check: button appears, sheet shows the label and amount, paid ticket
+   becomes PAID through the server check, a declined one stays UNPAID with an Arabic message and can retry.
+7. Production: register the production hostname separately (steps 1–5), one real small payment, refund it.
+
+Known limits: the Apple Pay button appears only where Safari's built-in Apple Pay exists (iPhone, iPad, Mac). Apple's
+extra script is blocked on purpose by our CSP (ADR-064 §4); one console message about it is expected.
+
+### Manual test plan (every release that touches payments)
+
+| # | Case | Expected |
+| --- | --- | --- |
+| 1 | Cards only (default) on a phone | Pills مدى, Visa, Mastercard; no wallet hints; card payment with a Moyasar test card → PAID |
+| 2 | `stcpay` on, phone | STC Pay button; mobile → OTP sheet; `123456` → return page → PAID |
+| 3 | STC Pay, wrong OTP | Error in the sheet; ticket stays UNPAID; a new attempt works |
+| 4 | STC Pay, abandoned at OTP | Ticket stays UNPAID; reconciliation leaves it; expiry cancels it on time |
+| 5 | `applepay` on, Chrome on Android/Windows | No Apple Pay button, the rest works |
+| 6 | `applepay` on, Safari on iPhone, 250.00 SAR | Apple Pay sheet with the label; paid → PAID |
+| 7 | Apple Pay declined amount | Sheet error; UNPAID; retry possible |
+| 8 | Double tap on pay | One `/payments/intent` request (Network tab); attempts counter +1 |
+| 9 | 6th attempt | Arabic "تجاوزت عدد محاولات الدفع…"; no form start |
+| 10 | Edit the return URL to `?status=paid` for an unpaid payment | Page waits/says not paid; ticket stays UNPAID |
+| 11 | Webhook replay (same event twice) | One PAID, one assignment |
+| 12 | Refund an STC Pay and an Apple Pay payment | Refund succeeds at Moyasar; ticket REFUNDED |
+
+### Production checklist (payment methods)
+
+- [ ] Live keys, `MOYASAR_ALLOW_LIVE=true`, live webhook with its own secret (section above).
+- [ ] STC Pay activated by Moyasar for the live account before `stcpay` is enabled.
+- [ ] Apple Pay: production hostname registered and validated, file served, label set, real-device payment done.
+- [ ] `MOYASAR_METHODS` lists only the methods that passed the above.
+- [ ] Manual test plan rows 1, 2 and 6 done on production with a small amount, then refunded.
+
 ## Unpaid ticket expiry (ADR-038)
 
 The expiry job cancels unpaid tickets after 30 minutes. A ticket whose customer already submitted a card (a payment with a gateway id) gets 15 more minutes, then the job **asks Moyasar** about that payment before deciding; it never fails such a payment itself.

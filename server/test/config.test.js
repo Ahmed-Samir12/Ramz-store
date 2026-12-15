@@ -351,3 +351,44 @@ describe('fake Moyasar API for load tests (T8.5)', () => {
     ).toThrow(/never used with a live key/);
   });
 });
+
+// ADR-064: the pay page offers only methods named here; Apple Pay needs a label and, in production, its domain file.
+describe('payment methods', () => {
+  it('defaults to card payments only (mada, Visa, Mastercard)', () => {
+    expect(parseEnv(goodEnv).MOYASAR_METHODS).toEqual(['creditcard']);
+    expect(buildConfig(parseEnv(goodEnv)).moyasar.methods).toEqual(['creditcard']);
+  });
+
+  it('accepts the supported methods, trimmed', () => {
+    const env = parseEnv({
+      ...goodEnv,
+      MOYASAR_METHODS: 'creditcard, stcpay ,applepay',
+      MOYASAR_APPLE_PAY_LABEL: 'Ramz',
+    });
+    expect(env.MOYASAR_METHODS).toEqual(['creditcard', 'stcpay', 'applepay']);
+  });
+
+  it.each(['mada', 'samsungpay', 'creditcard,creditcard', '', ' , ', 'CREDITCARD'])(
+    'refuses MOYASAR_METHODS=%j (mada is a card network, not a method)',
+    (value) => {
+      expect(() => parseEnv({ ...goodEnv, MOYASAR_METHODS: value })).toThrow(/MOYASAR_METHODS/);
+    },
+  );
+
+  it('Apple Pay needs an English label', () => {
+    const apple = { ...goodEnv, MOYASAR_METHODS: 'creditcard,applepay' };
+    expect(() => parseEnv(apple)).toThrow(/MOYASAR_APPLE_PAY_LABEL/);
+    expect(() => parseEnv({ ...apple, MOYASAR_APPLE_PAY_LABEL: 'الرمز' })).toThrow(
+      /MOYASAR_APPLE_PAY_LABEL/,
+    );
+    expect(() => parseEnv({ ...apple, MOYASAR_APPLE_PAY_LABEL: 'Ramz' })).not.toThrow();
+  });
+
+  it('production with Apple Pay needs the domain association file', () => {
+    const apple = { ...production, MOYASAR_METHODS: 'applepay', MOYASAR_APPLE_PAY_LABEL: 'Ramz' };
+    expect(() => parseEnv(apple)).toThrow(/APPLE_PAY_DOMAIN_ASSOCIATION_FILE/);
+    expect(() =>
+      parseEnv({ ...apple, APPLE_PAY_DOMAIN_ASSOCIATION_FILE: '/etc/ramz/apple-pay' }),
+    ).not.toThrow();
+  });
+});

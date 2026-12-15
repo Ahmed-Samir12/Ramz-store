@@ -31,6 +31,7 @@ import { trackingRouter } from './modules/tracking/tracking.routes.js';
 import { reviewsAdminRouter, reviewsRouter } from './modules/reviews/reviews.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { paymentsRouter, webhookRouter } from './modules/payments/payments.routes.js';
+import { applePayDomainRouter } from './modules/payments/apple-pay-domain.js';
 import {
   availabilityAdminRouter,
   presenceRouter,
@@ -49,6 +50,7 @@ import {
 export function createApp({
   clientDistDir = config.clientDistDir,
   useRedis = !config.isTest,
+  applePayDomainFile = config.moyasar.applePayDomainFile,
 } = {}) {
   const app = express();
 
@@ -63,6 +65,8 @@ export function createApp({
 
   // 2. Health checks come early: monitors must always get an answer, with no session or limits.
   app.use(healthRouter);
+  // 2b. Apple Pay domain verification file (ADR-064): public, static, no session; 404 unless configured.
+  app.use(applePayDomainRouter(applePayDomainFile));
 
   // 3. The React app's files (only if it was built).
   const client = clientFiles(clientDistDir);

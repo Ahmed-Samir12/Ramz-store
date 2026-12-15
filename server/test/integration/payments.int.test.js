@@ -99,6 +99,12 @@ integrationDescribe('payments (M3) on a real database', () => {
     const t = await ticket();
     const a = await payments.startPayment(t.publicCode);
     expect(a.form).toMatchObject({ amountHalalas: 500, currency: 'SAR' });
+    // ADR-064: the methods come from the server's settings (default: cards only), mada as a card network.
+    expect(a.form).toMatchObject({
+      methods: ['creditcard'],
+      supportedNetworks: ['mada', 'visa', 'mastercard'],
+      applePay: null,
+    });
     expect(JSON.stringify(a)).not.toContain('sk_');
     expect(await prisma.payment.count()).toBe(0);
     expect(gw.createIntent).not.toHaveBeenCalled();

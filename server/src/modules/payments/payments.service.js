@@ -13,6 +13,7 @@ import {
   PAYMENT_START_CUTOFF_MINUTES,
   RECONCILE_AFTER_MINUTES,
   RECONCILE_BATCH,
+  SUPPORTED_CARD_NETWORKS,
   describePayment,
 } from './payments.policy.js';
 import * as tickets from '../tickets/tickets.repository.js';
@@ -50,6 +51,14 @@ export async function startPayment(publicCode) {
         amountHalalas: ticket.priceHalalas, // display only: the intent locks the real amount
         currency: 'SAR',
         callbackUrl: `${config.baseUrl}/pay/${ticket.publicCode}/return`,
+        // ADR-064: what the form may offer, decided by the server's configuration (never by the browser). Every
+        // method still fulfils the SAME server-made intent, so the method cannot change amount, currency or
+        // description, and every outcome goes through settle().
+        methods: config.moyasar.methods,
+        supportedNetworks: SUPPORTED_CARD_NETWORKS,
+        applePay: config.moyasar.methods.includes('applepay')
+          ? { label: config.moyasar.applePayLabel, country: 'SA' }
+          : null,
       },
       ticket: {
         publicCode: ticket.publicCode,

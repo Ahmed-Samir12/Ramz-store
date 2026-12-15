@@ -106,3 +106,66 @@ describe('gateway', () => {
     expect(JSON.parse(options.body)).toEqual({ amount: 500 });
   });
 });
+
+// ADR-064: Apple Pay, STC Pay and mada payments are read exactly like card payments. The method never decides
+// anything: settle() sees the same fields (status, amount, currency, our payment id) whatever the source, and no
+// source detail (card digits, Apple Pay token, STC Pay mobile) leaves gateway.js.
+describe('every enabled method maps to the same internal payment', () => {
+  const base = { id: 'pay-x', status: 'paid', amount: 500, currency: 'SAR', refunded: 0 };
+  const description = `طلب RZ-ABCD2345 | ${ID}`;
+  const sources = {
+    mada: {
+      type: 'creditcard',
+      company: 'mada',
+      name: 'Test Card',
+      number: '4201-32XX-XXXX-1010',
+      gateway_id: 'moyasar_cc_x',
+      token: 'token_card_secret_like',
+    },
+    applepay: {
+      type: 'applepay',
+      company: 'visa',
+      name: null,
+      number: '4111-11XX-XXXX-1111',
+      gateway_id: 'moyasar_ap_x',
+      token: 'apple-pay-device-token-like',
+    },
+    stcpay: {
+      type: 'stcpay',
+      mobile: '0512345678',
+      reference_number: 'ref-1',
+      branch: '1',
+      cashier: '1',
+      transaction_url: 'https://api.moyasar.com/v1/stc_pays/x/proceed?otp_token=abc',
+      message: 'Paid',
+    },
+  };
+
+  it.each(Object.keys(sources))(
+    '%s: same fields, our payment id, no source detail',
+    async (name) => {
+      reply({ ...base, description, source: sources[name] });
+      const payment = await getPayment('pay-x');
+      expect(payment).toEqual({
+        id: 'pay-x',
+        status: 'paid',
+        amount: 500,
+        currency: 'SAR',
+        refundedHalalas: 0,
+        paymentId: ID,
+      });
+      const text = JSON.stringify(payment);
+      for (const secret of ['0512345678', 'token', '4201', 'otp_token', 'transaction_url']) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
+
+  it.each(['initiated', 'failed'])(
+    'an STC Pay payment that is %s keeps that status',
+    async (status) => {
+      reply({ ...base, status, description, source: { ...sources.stcpay, message: null } });
+      expect((await getPayment('pay-x')).status).toBe(status);
+    },
+  );
+});
