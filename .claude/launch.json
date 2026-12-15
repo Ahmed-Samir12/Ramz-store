@@ -1,0 +1,46 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server-with-built-client",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "start", "-w", "server"],
+      "port": 3000
+    },
+    {
+      "name": "perf-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=server/.env", "server/src/server.js"],
+      "env": {
+        "PORT": "3100",
+        "BASE_URL": "http://localhost:3100",
+        "LOG_LEVEL": "info",
+        "DATABASE_URL": "postgres://ramz:super_dev_test1234@127.0.0.1:5432/ramz_perf?schema=public",
+        "REDIS_URL": "redis://127.0.0.1:6379/2",
+        "MOYASAR_SECRET_KEY": "",
+        "MOYASAR_PUBLISHABLE_KEY": "",
+        "MOYASAR_WEBHOOK_SECRET": "",
+        "RESEND_API_KEY": "",
+        "SMTP_HOST": ""
+      },
+      "port": 3100
+    },
+    {
+      "name": "design-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "client"],
+      "port": 5173
+    },
+    {
+      "name": "payments-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=server/.env", "server/src/server.js"],
+      "env": {
+        "MOYASAR_METHODS": "applepay,stcpay,creditcard",
+        "MOYASAR_APPLE_PAY_LABEL": "Ramz",
+        "BASE_URL": "http://localhost:3000"
+      },
+      "port": 3000
+    }
+  ]
+}

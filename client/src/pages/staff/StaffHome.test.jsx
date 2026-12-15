@@ -1,10 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App.jsx';
 import { fakeApi } from '../../test/fakeApi.js';
 
+// The page is a lazy chunk (ADR-047). Load it once here, with its own time limit, so the first test's 5 s wait is not
+// spent on Vite transforming the page while the whole suite runs in parallel (seen as a spinner-only failure).
+beforeAll(() => import('./StaffHome.jsx'), 30_000);
 afterEach(() => vi.unstubAllGlobals());
 
 const ME = (over) => ({

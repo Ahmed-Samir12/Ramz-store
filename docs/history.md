@@ -532,6 +532,21 @@
   response adds `range`. `/me`: account facts now sit beside the password card. Verified: 390 client tests, the server
   suite incl. the notifications integration tests on real Postgres, lint, typecheck, build, and the three pages in
   the browser against a mock API (desktop and phone).
+- **2026-12-11 (performance audit, ADR-063):** evidence-based audit on a throw-away local database with 300 000
+  synthetic tickets, the built client and the browser pane (`docs/performance/audit.md`, numbers in
+  `docs/performance/results.md`). Root cause of the slow sidebar collapse on `/admin`: the 220 ms column-width
+  transition resized the page every frame and each Recharts `ResponsiveContainer` (default `debounce` 0) re-rendered
+  its chart on every resize: 20–26 chart renders and 2–3 long frames (59–133 ms, script) per toggle. Fixed with one
+  `ChartBox` wrapper that throttles re-measuring to 250 ms (longer than the transition), a clip on the chart plot for
+  that moment, and the `localStorage` write moved out of the state updater: now 5 renders (one per chart), 0–1 long
+  frames, 32–42 of about 42 frames painted; nav, active state, reduced motion and `ramz.sidebar.collapsed` unchanged.
+  The dashboards now start downloading the chart chunk when their page loads (it waited for the API before:
+  ~1 080 ms → ~280–465 ms). `usePolling`: a replaced loop (new period) can no longer clear `fetching` or set an error
+  on the new path. Found and **not** changed: the refunded-money total scans all payments and refunds (75–230 ms, the
+  main cost of the overview; trial rewrite reached 48–60 ms, left for its own task), a ~300 ms gap before dashboard
+  requests (suspected React Suspense reveal throttle), `/me` remounting the employee layout (harmless extra heartbeat,
+  ADR-032 kept), and the synthetic dataset modelling refunds unlike the app. No server code, migration, interval,
+  security or caching change. Checks: lint, Prettier, client 395/395, server 1487/1487, typecheck, build.
 - **2026-12-13 (payment methods, ADR-064, branch `feat/payment-methods`):** Apple Pay and STC Pay added through the
   same Moyasar form, the same server-made intents and the same `settle()`; mada stays a card network. The server picks
   the methods (`MOYASAR_METHODS`, default cards only, validated at start-up), so nothing appears before Moyasar
@@ -549,18 +564,11 @@
   three development samples reused (same service, new prices). Descriptions written by the developer, to be reviewed by
   the client. Applied to the development database (112 changes) and checked in the browser (category pages, home
   cards, the per-contract booking form). Samples not in the list were left visible for the owner to decide.
-- **2026-12-11 (performance audit, ADR-063):** evidence-based audit on a throw-away local database with 300 000
-  synthetic tickets, the built client and the browser pane (`docs/performance/audit.md`, numbers in
-  `docs/performance/results.md`). Root cause of the slow sidebar collapse on `/admin`: the 220 ms column-width
-  transition resized the page every frame and each Recharts `ResponsiveContainer` (default `debounce` 0) re-rendered
-  its chart on every resize: 20–26 chart renders and 2–3 long frames (59–133 ms, script) per toggle. Fixed with one
-  `ChartBox` wrapper that throttles re-measuring to 250 ms (longer than the transition), a clip on the chart plot for
-  that moment, and the `localStorage` write moved out of the state updater: now 5 renders (one per chart), 0–1 long
-  frames, 32–42 of about 42 frames painted; nav, active state, reduced motion and `ramz.sidebar.collapsed` unchanged.
-  The dashboards now start downloading the chart chunk when their page loads (it waited for the API before:
-  ~1 080 ms → ~280–465 ms). `usePolling`: a replaced loop (new period) can no longer clear `fetching` or set an error
-  on the new path. Found and **not** changed: the refunded-money total scans all payments and refunds (75–230 ms, the
-  main cost of the overview; trial rewrite reached 48–60 ms, left for its own task), a ~300 ms gap before dashboard
-  requests (suspected React Suspense reveal throttle), `/me` remounting the employee layout (harmless extra heartbeat,
-  ADR-032 kept), and the synthetic dataset modelling refunds unlike the app. No server code, migration, interval,
-  security or caching change. Checks: lint, Prettier, client 395/395, server 1487/1487, typecheck, build.
+- **2026-12-15 (main test run, two fragile tests fixed):** on the merged `main` (payments ADR-064 and catalog ADR-065)
+  lint, typecheck and 408 client tests passed; 2 of 1 517 server tests failed, both test problems, not app bugs.
+  (1) The pay-page integration test assumed the default cards-only methods, so a developer's `MOYASAR_METHODS` in
+  `server/.env` broke it; it now compares with the configured settings (the default stays covered by
+  `config.test.js`). (2) "two claimers at once never get the same row" failed at random with 4 of 5 rows claimed:
+  `next_attempt_at` is `timestamptz(3)`, and rounding to the millisecond put the value up to 0.5 ms after the true time
+  in about half of 2 000 measured samples, so a claimer starting at once saw the newest row as not yet due. Harmless in
+  the worker (the next poll takes it); the test now enqueues rows due one second ago. 90 more rounds passed.

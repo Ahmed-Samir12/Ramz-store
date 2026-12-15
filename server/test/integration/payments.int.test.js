@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { config } from '../../src/config.js';
 import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { expireUnpaidTickets } from '../../src/modules/booking/booking.service.js';
@@ -99,11 +100,14 @@ integrationDescribe('payments (M3) on a real database', () => {
     const t = await ticket();
     const a = await payments.startPayment(t.publicCode);
     expect(a.form).toMatchObject({ amountHalalas: 500, currency: 'SAR' });
-    // ADR-064: the methods come from the server's settings (default: cards only), mada as a card network.
+    // ADR-064: the methods are the server's settings (config.test.js checks the default is cards only). Compared with
+    // the configured values, so a developer's MOYASAR_METHODS in server/.env cannot break this test.
     expect(a.form).toMatchObject({
-      methods: ['creditcard'],
+      methods: config.moyasar.methods,
       supportedNetworks: ['mada', 'visa', 'mastercard'],
-      applePay: null,
+      applePay: config.moyasar.methods.includes('applepay')
+        ? { label: config.moyasar.applePayLabel, country: 'SA' }
+        : null,
     });
     expect(JSON.stringify(a)).not.toContain('sk_');
     expect(await prisma.payment.count()).toBe(0);

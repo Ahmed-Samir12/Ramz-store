@@ -444,7 +444,10 @@ integrationDescribe('email outbox worker (T5.4) on a real database, provider moc
   it('two claimers at once never get the same row (30 rounds)', async () => {
     for (let round = 0; round < 30; round += 1) {
       await prisma.emailOutbox.deleteMany();
-      for (let i = 0; i < 5; i += 1) await enqueue();
+      // Due one second ago: next_attempt_at is stored rounded to the millisecond, so a row inserted just now can be up
+      // to 0.5 ms "in the future" for a claimer that starts at once (seen as a 4-of-5 flake; harmless in the worker,
+      // whose next poll takes it). This test is about double claims, not about that half millisecond.
+      for (let i = 0; i < 5; i += 1) await enqueue({ nextAttemptAt: new Date(Date.now() - 1000) });
       const claims = await Promise.all(Array.from({ length: 12 }, () => repo.claimNext()));
       const ids = claims.filter(Boolean).map((c) => c.id);
       expect(ids).toHaveLength(5);
