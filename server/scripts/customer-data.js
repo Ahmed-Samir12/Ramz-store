@@ -25,7 +25,9 @@ function askPhone() {
 }
 
 if (!['export', 'erase'].includes(action) || !code || !staffEmail) {
-  say('usage: node scripts/customer-data.js export|erase <ticket code> <your admin email> [--yes]');
+  say(
+    'usage: node scripts/customer-data.js export|erase <ticket code or SR- request reference> <your admin email> [--yes]',
+  );
   process.exit(1);
 }
 
@@ -35,16 +37,17 @@ try {
     const data = await exportCustomerData({ code, phone, staffEmail });
     process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
     say(
-      `exported ${data.tickets.length} ticket(s), ${data.monthlyAgreements.length} agreement(s); audit row written`,
+      `exported ${data.tickets.length} ticket(s), ${data.monthlyAgreements.length} agreement(s), ${data.serviceRequests.length} service request(s); audit row written`,
     );
   } else {
     const confirm = flags.includes('--yes');
     const result = await eraseCustomerData({ code, phone, staffEmail, confirm });
     say(`tickets: ${result.tickets.join(', ') || 'none'}`);
     say(`monthly agreements: ${result.monthlyAgreements.join(', ') || 'none'}`);
+    say(`service requests: ${result.serviceRequests.join(', ') || 'none'}`);
     say(
       result.erased
-        ? 'ERASED: names, phones, emails and form answers removed; audit row written.'
+        ? 'ERASED: names, phones, emails, form answers and request descriptions removed; audit row written.'
         : 'Nothing changed. Run again with --yes to erase the personal data above.',
     );
   }

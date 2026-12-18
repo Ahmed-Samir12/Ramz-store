@@ -146,7 +146,6 @@ export function planCatalog(data, current) {
         ...rest,
         serviceGroupId: PLACEHOLDER_ID,
         formSchema: formSchema ?? data.notesForm,
-        requiredDocsAr: [],
         sortOrder,
       },
       what,

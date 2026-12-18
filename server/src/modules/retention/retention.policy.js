@@ -12,6 +12,12 @@ export const WEBHOOK_EVENT_DAYS = 90;
 // The same period applies to monthly package agreements that ended (EXPIRED, CANCELLED; plan decision Q15, T8.4).
 export const TICKET_DATA_MONTHS = 24;
 
+// ADR-066: customer service requests (name, phone, description) are anonymized this long after they were SENT,
+// whatever their status. Reuses the 24-month period of tickets; the owner and the lawyer may choose a shorter one (a
+// request needs the phone only until the customer is told). Kept: reference, group, requested service name, status,
+// the created service and the audit trail.
+export const SERVICE_REQUEST_DATA_MONTHS = 24;
+
 // Kept on purpose: audit_log (who did what, needed for disputes).
 
 // Work is done in short statements of BATCH_SIZE rows, so no statement holds locks for long, and at most

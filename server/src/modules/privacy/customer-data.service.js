@@ -10,11 +10,19 @@
 // service, price, dates, status, payments, refunds and events (accounting and disputes; the period is for the lawyer
 // and accountant). Refused while any of the customer's tickets is open or has money moving, or an agreement runs.
 // Every export and erase writes an audit row (who, what, which ticket code). Nothing is ever logged with customer data.
+//
+// Service requests (ADR-066) hold a name, a phone and a description but no email. They are covered by PHONE: a request
+// by ticket code + phone also covers every service request with that phone, and a customer who never booked can be
+// verified with a request reference (SR-XXXXXXXX) + the phone used for it, which covers their service requests only.
+// Service requests never block an erase (no money moves through them). OWNER DECISION PENDING (ADR-066): phone alone
+// identifies the requester, so two people sharing one phone are one requester.
 import { prisma, runInTransaction } from '../../database/prisma.js';
 import { AppError } from '../../shared/errors.js';
 import { recordAudit } from '../../shared/audit.js';
 import { normalizeSaudiMobile } from '../../shared/phone.js';
 import { anonymizeOnRequest } from '../tickets/tickets.repository.js';
+import * as serviceRequests from '../service-requests/service-requests.repository.js';
+import { REFERENCE_PATTERN } from '../service-requests/service-requests.reference.js';
 
 export const CLOSED = Object.freeze(['COMPLETED', 'REFUNDED', 'CANCELLED']);
 const AGREEMENT_ENDED = Object.freeze(['EXPIRED', 'CANCELLED']);
@@ -27,6 +35,15 @@ export function normalizeCode(input) {
       .toUpperCase(),
   );
   return match ? `RZ-${match[1]}` : null;
+}
+
+// SR-XXXXXXXX (ADR-066), case and an optional hyphen forgiven like ticket codes.
+export function normalizeRequestRef(input) {
+  const text = String(input ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/^SR-?/, 'SR-');
+  return REFERENCE_PATTERN.test(text) ? text : null;
 }
 
 async function requireAdmin(db, staffEmail) {
@@ -44,10 +61,24 @@ async function requireAdmin(db, staffEmail) {
   return staff.id;
 }
 
-// The verified customer: the ticket whose code AND phone match. One answer for every mismatch (like tracking).
+// The verified customer: the ticket (or service request) whose code AND phone match. One answer for every mismatch
+// (like tracking). A service request proves only the phone: such a customer has no email, so no ticket is covered.
 async function verifiedCustomer(db, code, phone) {
-  const publicCode = normalizeCode(code);
   const customerPhone = normalizeSaudiMobile(phone);
+  const requestRef = normalizeRequestRef(code);
+  if (requestRef) {
+    const request = customerPhone
+      ? await serviceRequests.findByRefAndPhone(requestRef, customerPhone, db)
+      : null;
+    if (!request) {
+      throw new AppError('Code and phone do not match a booking', {
+        status: 404,
+        code: 'NO_MATCH',
+      });
+    }
+    return { publicCode: requestRef, phone: request.customerPhone, email: null };
+  }
+  const publicCode = normalizeCode(code);
   const ticket =
     publicCode && customerPhone
       ? await db.ticket.findFirst({
@@ -113,6 +144,9 @@ function answers(details) {
 }
 
 async function customerRecords(db, customer) {
+  const requests = await serviceRequests.findByPhone(customer.phone, db);
+  // Verified by a service request: phone only, no email, so no ticket or agreement is this customer's for sure.
+  if (customer.email === null) return { tickets: [], agreements: [], requests };
   const where = {
     customerPhone: customer.phone,
     customerEmail: customer.email,
@@ -122,13 +156,13 @@ async function customerRecords(db, customer) {
     db.ticket.findMany({ where, select: ticketSelect, orderBy: { createdAt: 'asc' } }),
     db.monthlyAgreement.findMany({ where, select: agreementSelect, orderBy: { createdAt: 'asc' } }),
   ]);
-  return { tickets, agreements };
+  return { tickets, agreements, requests };
 }
 
 export async function exportCustomerData({ code, phone, staffEmail }, db = prisma) {
   const actorId = await requireAdmin(db, staffEmail);
   const customer = await verifiedCustomer(db, code, phone);
-  const { tickets, agreements } = await customerRecords(db, customer);
+  const { tickets, agreements, requests } = await customerRecords(db, customer);
   await recordAudit(db, {
     actorId,
     action: 'customer.data_exported',
@@ -185,6 +219,16 @@ export async function exportCustomerData({ code, phone, staffEmail }, db = prism
       periodEnd: a.currentPeriodEndAt,
       createdAt: a.createdAt,
     })),
+    serviceRequests: requests.map((r) => ({
+      reference: r.publicRef,
+      status: r.status,
+      group: r.serviceGroup.nameAr,
+      name: r.customerName,
+      phone: r.customerPhone,
+      requestedService: r.requestedName,
+      description: r.description,
+      createdAt: r.createdAt,
+    })),
   };
 }
 
@@ -215,6 +259,7 @@ export async function eraseCustomerData({ code, phone, staffEmail, confirm = fal
     const plan = {
       tickets: locked.tickets.map((t) => t.publicCode),
       monthlyAgreements: locked.agreements.map((a) => a.publicCode),
+      serviceRequests: locked.requests.map((r) => r.publicRef),
       blocking,
     };
     if (blocking.length) {
@@ -246,6 +291,10 @@ export async function eraseCustomerData({ code, phone, staffEmail, confirm = fal
         SET customer_name = '', customer_phone = '', customer_email = '', anonymized_at = now()
         WHERE id = ANY(${agreementIdsLocked}::uuid[])`;
     }
+    // ADR-066: the customer's service requests (name, phone, description). The requests and the services published
+    // from them stay; only the personal data goes.
+    const requestIds = locked.requests.map((r) => r.id);
+    if (requestIds.length) await serviceRequests.anonymizeByIds(requestIds, tx);
     await recordAudit(tx, {
       actorId,
       action: 'customer.data_erased',

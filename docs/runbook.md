@@ -234,7 +234,13 @@ response time and wording are for the lawyer to confirm (docs/privacy-lawyer-not
 4. "refused: still open": a booking is not finished, money is moving, or a monthly agreement runs. Finish or cancel
    it first, then erase.
 5. Every export and erase is in the audit log (`customer.data_exported`, `customer.data_erased` with the code).
-6. **After any restore from a backup**, repeat the erases done since that backup was taken (list them:
+6. **Service requests (ADR-066).** The export and erase also cover every custom service request sent with the same
+   phone. A customer who only sent a request (no booking) gives the request reference instead of a ticket code:
+   `sudo ./ramz.sh customer-data export SR-XXXXXXXX you@company`. That file has **no email address** in it: hand it
+   over in a branch, or ask the owner how to send it (open decision, ADR-066). Erase blanks name, phone,
+   description and the internal reject reason; the reference, requested service name, status and the service
+   created from it stay. A service request never blocks an erase.
+7. **After any restore from a backup**, repeat the erases done since that backup was taken (list them:
    `sudo ./ramz.sh sql "SELECT created_at, target_id FROM audit_log WHERE action = 'customer.data_erased' ORDER BY 1"`),
    because the backup still had the data. Backups are kept 93 days at most.
 

@@ -15,7 +15,6 @@ const SERVICE = {
   pricingModel: 'PER_UNIT',
   priceHalalas: 150,
   priceUnitLabel: 'للنسخة',
-  requiredDocsAr: ['الهوية'],
 };
 
 function renderAt(path) {
@@ -27,12 +26,11 @@ function renderAt(path) {
 }
 
 describe('Service page', () => {
-  it('shows price, documents and the booking link, and renders the description as plain text', async () => {
+  it('shows the price and the booking link, and renders the description as plain text', async () => {
     fakeApi({ 'GET /services/printing': { service: SERVICE } });
     const { container } = renderAt('/s/printing');
     expect(await screen.findByRole('heading', { level: 1, name: 'طباعة' })).toBeInTheDocument();
     expect(screen.getByText(/1\.50/)).toBeInTheDocument();
-    expect(screen.getByText('الهوية')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'احجز الخدمة' })).toHaveAttribute(
       'href',
       '/s/printing/book',
@@ -42,7 +40,7 @@ describe('Service page', () => {
     expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
   });
 
-  it('shows the category, a price card with the unit, and a checklist of documents', async () => {
+  it('shows the category and a price card with the unit', async () => {
     fakeApi({ 'GET /services/printing': { service: SERVICE } });
     renderAt('/s/printing');
     await screen.findByRole('heading', { level: 1, name: 'طباعة' });
@@ -52,14 +50,15 @@ describe('Service page', () => {
     const price = screen.getByRole('complementary', { name: 'السعر' });
     expect(price).toHaveTextContent(/1\.50/);
     expect(price).toHaveTextContent('للنسخة');
-    expect(screen.getByRole('heading', { name: 'المستندات المطلوبة' })).toBeInTheDocument();
   });
 
-  it('hides the documents section when the service needs none', async () => {
-    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, requiredDocsAr: [] } } });
+  // ADR-066: the platform does not collect documents. Even an old API answer that still carried a list shows nothing.
+  it('never shows a required-documents section', async () => {
+    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, requiredDocsAr: ['الهوية'] } } });
     renderAt('/s/printing');
     await screen.findByRole('heading', { level: 1, name: 'طباعة' });
     expect(screen.queryByRole('heading', { name: 'المستندات المطلوبة' })).not.toBeInTheDocument();
+    expect(screen.queryByText('الهوية')).not.toBeInTheDocument();
   });
 
   it('offers no booking button for a service without a price', async () => {

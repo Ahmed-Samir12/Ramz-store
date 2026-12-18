@@ -22,8 +22,10 @@ Out of scope for v1: performing government services online, collecting governmen
 ## Functional requirements
 
 - FR-01 The home page shows the 4 categories; each lists its sub-services.
-- FR-02 Each service page shows description, price, required documents and the AI chat widget.
-- FR-03 The AI answers questions about services, prices, requirements and branches. It cannot create, change or pay for anything.
+- FR-02 Each service page shows description, price and the AI chat widget. (Required documents removed 2026-12-18,
+  ADR-066: the platform does not collect documents.)
+- FR-03 The AI answers questions about services, prices and branches; asked about documents, it says the site does not
+  collect any (ADR-066). It cannot create, change or pay for anything.
 - FR-04 Choosing a service opens a booking form generated from that service's form definition.
 - FR-05 The client picks one of the 3 branches.
 - FR-06 Submitting the form creates an unpaid ticket with a public code and the service name, then redirects to payment.
@@ -36,6 +38,13 @@ Out of scope for v1: performing government services online, collecting governmen
 - FR-13 The admin dashboard shows overall stats, employee performance and live availability.
 - FR-14 Admins manage categories, services, branches and employees, and can reassign tickets.
 - FR-15 Clients can track a ticket with its code and phone number.
+- FR-16 (ADR-066) Under every service group of a category page, a client who did not find a service can request one:
+  full name, Saudi mobile, requested service name and a description; the group comes from the page. No email, branch,
+  documents or files. The client gets an opaque reference (SR-XXXXXXXX). It is not a booking and nothing is paid.
+- FR-17 (ADR-066) Admins see the requests (طلبات الخدمات الجديدة), mark one under review, reject it with an optional
+  reason, or create the service from it with the normal service editor (price, pricing model, booking form). The new
+  service is published in the public catalog at once and linked to the request. The admin then opens a prepared
+  WhatsApp message (name, service, price, link) and confirms separately that it was sent.
 
 ## Non-functional requirements (T8.7, finding F7)
 
@@ -52,5 +61,5 @@ column.
 | Accessibility    | Keyboard use everywhere, visible focus, WCAG AA contrast, reduced motion respected                                      | M8 brief, ADR-060 | jsx-a11y lint, keyboard pass, contrast script              |
 | Sessions         | Admin logged out after 2 idle hours; employee after 8 h; temporary password valid 72 h                                  | Q10               | integration tests                                          |
 | Money            | A payment is never refunded twice; no refund without fetching the payment first                                         | ADR-034           | integration tests, refund worker                           |
-| Data retention   | Closed tickets anonymized after 24 months; emails 30 days; webhook rows 90 days                                         | ADR-042, Q15      | `data-retention` job                                       |
+| Data retention   | Closed tickets anonymized after 24 months; emails 30 days; webhook rows 90 days; service requests 24 months (ADR-066)   | ADR-042, Q15      | `data-retention` job                                       |
 | Availability     | **Proposal, not approved:** 99.5 % a month (about 3.6 hours down), planned maintenance excluded                         | needs the owner   | outside `/healthz` monitor                                 |

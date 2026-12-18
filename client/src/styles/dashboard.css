@@ -1526,3 +1526,41 @@
 .notify-page .dash-header__actions {
   margin-inline-start: auto;
 }
+
+/* ADR-066: customer service requests (admin). */
+.dash-filter {
+  max-inline-size: 22rem;
+  margin-block-end: var(--space-4);
+}
+
+.request-detail {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.request-detail__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: var(--space-3);
+}
+
+.request-detail__row dt {
+  color: var(--muted);
+}
+
+.request-detail__row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-detail__text {
+  white-space: pre-line;
+}
+
+@media (max-width: 40rem) {
+  .request-detail__row {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

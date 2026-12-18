@@ -85,6 +85,14 @@ const CODE_MESSAGES = {
   EMAIL_CONFIRMATION_INVALID: 'رابط التأكيد غير صالح أو انتهت صلاحيته. اطلب تغيير البريد من جديد.',
   REVIEW_NOT_ALLOWED: 'يمكنك تقييم الطلب بعد اكتماله فقط.',
   REVIEW_EXISTS: 'تم إرسال رأي لهذا الطلب من قبل. شكراً لك.',
+  // Customer service requests (ADR-066).
+  DUPLICATE_SERVICE_REQUEST: 'لديك طلب مماثل قيد المراجعة لهذه الخدمة. سيتواصل معك المكتب قريباً.',
+  TOO_MANY_SERVICE_REQUESTS:
+    'لديك عدة طلبات قيد المراجعة بهذا الرقم. انتظر رد المكتب قبل إرسال طلب جديد.',
+  REFERENCE_UNAVAILABLE: 'تعذّر إنشاء رقم الطلب الآن. حاول مرة أخرى بعد قليل.',
+  SERVICE_REQUEST_CLOSED: 'هذا الطلب مغلق: أُنشئت منه خدمة أو رُفض. حدّث الصفحة.',
+  SERVICE_NOT_CREATED: 'لم تُنشأ خدمة لهذا الطلب بعد، فلا يمكن تسجيل إبلاغ العميل.',
+  CUSTOMER_DATA_REMOVED: 'حُذفت بيانات التواصل لهذا الطلب.',
   TOO_MANY_PAYMENT_ATTEMPTS: 'تجاوزت عدد محاولات الدفع المسموحة لهذا الطلب. تواصل مع الفرع.',
 };
 

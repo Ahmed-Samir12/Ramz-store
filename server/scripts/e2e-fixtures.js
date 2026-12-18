@@ -120,7 +120,6 @@ async function setup() {
       pricingModel: 'FIXED',
       priceHalalas: 1000, // 10 SAR: above Moyasar's minimum
       priceUnitLabel: null,
-      requiredDocsAr: [],
       formSchema: { fields: [] },
       sortOrder: 0,
     });

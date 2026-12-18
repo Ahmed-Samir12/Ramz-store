@@ -83,7 +83,6 @@ describe('chat knowledge: buildKnowledge', () => {
     const first = knowledge.bySlug.get('business-commercial-registration');
     expect(first).toMatchObject({
       name: 'إصدار السجل التجاري',
-      documents: ['صورة الهوية'],
       price: { ar: '150.00 ريال', en: 'SAR 150.00' },
       categoryName: 'فئة',
     });
@@ -92,6 +91,8 @@ describe('chat knowledge: buildKnowledge', () => {
       expect.arrayContaining(['اصدار', 'سجل', 'تجاري', 'commercial', 'registration']),
     );
     expect(first.words).not.toContain('business');
+    // ADR-066: an old row's document list never reaches the assistant's knowledge.
+    expect(first).not.toHaveProperty('documents');
   });
 
   it('removes control and bidi characters from admin text', () => {
@@ -116,7 +117,6 @@ describe('chat knowledge: buildKnowledge', () => {
     const [s] = knowledge.services;
     expect(s.name).toBe('اسممقلوب');
     expect(s.description).toBe('سطر جديد');
-    expect(s.documents).toEqual(['هوية']);
     expect(knowledge.branches[0]).toEqual({
       name: 'فرع',
       address: 'شارع x',

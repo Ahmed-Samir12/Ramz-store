@@ -41,6 +41,10 @@ import { staffTicketsRouter } from './modules/staff-tickets/staff-tickets.routes
 import { ticketsAdminRouter } from './modules/tickets/admin-tickets.routes.js';
 import { accountRouter } from './modules/account/account.routes.js';
 import {
+  serviceRequestsAdminRouter,
+  serviceRequestsRouter,
+} from './modules/service-requests/service-requests.routes.js';
+import {
   adminStatisticsRouter,
   staffStatisticsRouter,
 } from './modules/statistics/statistics.routes.js';
@@ -128,6 +132,7 @@ export function createApp({
   app.use('/api/v1', reviewsRouter(useRedis)); // customer reviews (ADR-058)
   app.use('/api/v1', chatRouter(useRedis)); // rule-based assistant, read-only (ADR-043)
   app.use('/api/v1', paymentsRouter(useRedis));
+  app.use('/api/v1', serviceRequestsRouter(useRedis)); // a customer asks for a missing service (ADR-066)
 
   app.use('/api/v1/admin', requireStaff, requirePasswordChanged, requireAdmin);
   app.use('/api/v1/admin', employeesAdminRouter(useRedis));
@@ -137,6 +142,7 @@ export function createApp({
   app.use('/api/v1/admin', ticketsAdminRouter(useRedis));
   app.use('/api/v1/admin', adminStatisticsRouter(useRedis)); // M7, read only (ADR-045)
   app.use('/api/v1/admin', reviewsAdminRouter(useRedis)); // approve or hide customer reviews (ADR-058)
+  app.use('/api/v1/admin', serviceRequestsAdminRouter(useRedis)); // review and publish customer requests (ADR-066)
 
   // 7. Unknown /api URLs are a JSON 404. Other pages belong to React (index.html).
   app.use('/api', (req, res, next) => next(new NotFoundError()));

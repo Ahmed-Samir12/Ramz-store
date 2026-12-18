@@ -60,6 +60,7 @@ const INVENTORY = {
   'POST /api/v1/chat': 'public',
   'GET /api/v1/reviews': 'public', // approved reviews only, no customer data (ADR-058)
   'POST /api/v1/reviews': 'public', // needs the code AND the phone of a completed ticket; throttled with /track
+  'POST /api/v1/service-requests': 'public', // ADR-066: per-IP limit, Idempotency-Key, answers a reference only
   'POST /api/v1/payments/start': 'booked',
   'POST /api/v1/payments/intent': 'booked',
   'POST /api/v1/payments/gateway-id': 'booked',
@@ -104,6 +105,13 @@ const INVENTORY = {
   'GET /api/v1/admin/reviews': 'admin',
   'POST /api/v1/admin/reviews/:reviewId/approve': 'admin',
   'POST /api/v1/admin/reviews/:reviewId/hide': 'admin',
+  // ADR-066: customer service requests. The detail shows the customer's phone (audited on every view).
+  'GET /api/v1/admin/service-requests': 'admin',
+  'GET /api/v1/admin/service-requests/:requestId': 'admin',
+  'POST /api/v1/admin/service-requests/:requestId/review': 'admin',
+  'POST /api/v1/admin/service-requests/:requestId/reject': 'admin',
+  'POST /api/v1/admin/service-requests/:requestId/create-service': 'admin',
+  'POST /api/v1/admin/service-requests/:requestId/notified': 'admin',
 };
 
 // Every METHOD + full path the app registers. Express 5 keeps each mounted router's path in `rawPath`.
@@ -135,6 +143,7 @@ const SAMPLE = {
   ':id': '1',
   ':ticketId': '1',
   ':refundId': '1',
+  ':requestId': '1',
 };
 const concrete = (path) => path.replace(/:[a-zA-Z]+/g, (param) => SAMPLE[param]);
 

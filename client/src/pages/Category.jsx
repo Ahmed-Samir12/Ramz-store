@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { ServiceRequestForm } from '../components/ServiceRequestForm.jsx';
 import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
@@ -30,6 +31,53 @@ function ServiceCard({ service, tone }) {
   );
 }
 
+// One service group: its services (filtered by the search) and, ALWAYS, the custom-request button after them (ADR-066).
+// The group stays on the page when the search matches none of its services, so the customer who did not find what
+// they need can ask for it right there.
+function ServiceGroup({ group, tone, searching }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `request-${group.slug}`;
+  return (
+    <section aria-labelledby={`group-${group.slug}`} className="svc-group">
+      <h2 id={`group-${group.slug}`} className="section-title">
+        {group.nameAr}
+      </h2>
+      {group.services.length > 0 ? (
+        <ul className="grid svcs">
+          {group.services.map((service) => (
+            <ServiceCard key={service.slug} service={service} tone={tone} />
+          ))}
+        </ul>
+      ) : (
+        searching && (
+          <p className="muted svc-group__empty">لا توجد خدمات تطابق بحثك في هذه المجموعة.</p>
+        )
+      )}
+      <div className="svc-group__request">
+        <button
+          type="button"
+          className="btn btn--ghost svc-request-cta"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Icon name="plus" size={18} />
+          <span>خدمة أخرى / لم تجد الخدمة المطلوبة؟</span>
+        </button>
+        <div id={panelId} hidden={!open}>
+          {open && (
+            <ServiceRequestForm
+              groupSlug={group.slug}
+              groupName={group.nameAr}
+              onClose={() => setOpen(false)}
+            />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Banner({ category, count }) {
   const { icon, tagline } = categoryStyle(category.slug);
   return (
@@ -50,12 +98,12 @@ function CategoryServices({ category }) {
   const { tone } = categoryStyle(category.slug);
   const total = category.serviceGroups.reduce((sum, group) => sum + group.services.length, 0);
 
-  const groups = category.serviceGroups
-    .map((group) => ({
-      ...group,
-      services: group.services.filter((service) => matchesSearch(service.nameAr, search)),
-    }))
-    .filter((group) => group.services.length > 0);
+  // Every group stays, even when the search hides all its services: its request button must remain (ADR-066).
+  const groups = category.serviceGroups.map((group) => ({
+    ...group,
+    services: group.services.filter((service) => matchesSearch(service.nameAr, search)),
+  }));
+  const anyMatch = groups.some((group) => group.services.length > 0);
 
   return (
     <>
@@ -77,23 +125,14 @@ function CategoryServices({ category }) {
         </div>
       )}
 
-      {total > 0 && groups.length === 0 && (
+      {total > 0 && !anyMatch && (
         <p className="state" role="status">
           لا توجد خدمات تطابق بحثك.
         </p>
       )}
 
       {groups.map((group) => (
-        <section key={group.slug} aria-labelledby={`group-${group.slug}`}>
-          <h2 id={`group-${group.slug}`} className="section-title">
-            {group.nameAr}
-          </h2>
-          <ul className="grid svcs">
-            {group.services.map((service) => (
-              <ServiceCard key={service.slug} service={service} tone={tone} />
-            ))}
-          </ul>
-        </section>
+        <ServiceGroup key={group.slug} group={group} tone={tone} searching={search.trim() !== ''} />
       ))}
     </>
   );

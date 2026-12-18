@@ -119,18 +119,35 @@ export async function getService(id) {
   return orNotFound(await repo.findService(id));
 }
 
+// The rules of "create a service", inside a transaction the CALLER owns: group check, booking-form rules, insert,
+// audit row. ADR-066: the service-requests module creates a service and links its request in ONE transaction, so it
+// calls this with its own `tx` and bumps the catalog version itself after the commit (catalogWriteCommitted).
+// `requireActiveGroup`: the new service must be publicly visible at once (group and category active).
+// A taken slug is a P2002 from the unique index; translate it with slugConflict() after the transaction.
+export async function createServiceInTransaction(
+  tx,
+  actorId,
+  data,
+  { requireActiveGroup = false } = {},
+) {
+  const group = await repo.findGroup(data.serviceGroupId, tx);
+  if (!group || (requireActiveGroup && !(group.active && group.category.active))) {
+    throw invalid('serviceGroupId', 'invalid_group');
+  }
+  const issues = quantityIssues(data);
+  if (issues.length > 0) throw new ValidationError(issues);
+  const row = await repo.createService(data, tx);
+  await auditCreate(tx, actorId, 'service', row);
+  return row;
+}
+
+// For callers that ran createServiceInTransaction in their own transaction.
+export const slugConflict = slugTaken;
+export const catalogWriteCommitted = bumpCatalogVersion;
+
 export async function createService(actorId, data) {
   try {
-    return await writeCatalog(async (tx) => {
-      if (!(await repo.findGroup(data.serviceGroupId, tx))) {
-        throw invalid('serviceGroupId', 'invalid_group');
-      }
-      const issues = quantityIssues(data);
-      if (issues.length > 0) throw new ValidationError(issues);
-      const row = await repo.createService(data, tx);
-      await auditCreate(tx, actorId, 'service', row);
-      return row;
-    });
+    return await writeCatalog((tx) => createServiceInTransaction(tx, actorId, data));
   } catch (err) {
     throw slugTaken(err);
   }

@@ -68,6 +68,7 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [062](0062-attendance-board-and-notification-filters.md)      | Attendance board redesign, styled report filters, notifications from/to range   | Accepted              |
 | [064](0064-payment-methods-apple-pay-stc-pay.md)              | Apple Pay, STC Pay, mada via Moyasar: server-chosen methods, no CSP widening    | Accepted (see status) |
 | [065](0065-client-service-catalog-import.md)                  | The client's 91 services: data file + idempotent import script (dry run, audit) | Accepted              |
+| [066](0066-customer-service-requests.md)                      | Customer service requests published as catalog services; no required documents  | Accepted              |
 | ADR                                                           | Decision                                                                        | Status                |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------- |
 | [001](0001-modular-monolith-on-express.md)                    | Modular monolith on Express 5                                                   | Accepted              |

@@ -77,7 +77,8 @@ export function compose({ message, serviceSlug }, knowledge) {
   const intents = detectIntents(words);
   const { matched, candidates } = matchServices(words, knowledge);
 
-  const asksAboutAService = intents.has('price') || intents.has('documents');
+  // ADR-066: a documents question is a general topic now (the 'documents' policy sentence), not a service question.
+  const asksAboutAService = intents.has('price');
   const contextService = serviceSlug ? knowledge.bySlug.get(serviceSlug) : undefined;
   const services =
     matched.length > 0
@@ -96,7 +97,7 @@ export function compose({ message, serviceSlug }, knowledge) {
 
   const summary = !asksAboutAService;
   for (const service of services) {
-    parts.push(serviceAnswer(lang, service, { documents: intents.has('documents'), summary }));
+    parts.push(serviceAnswer(lang, service, { summary }));
   }
 
   let links = asLinks(services);

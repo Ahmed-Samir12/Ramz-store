@@ -3,7 +3,8 @@ import { forgetCsrfToken } from '../api/http.js';
 
 // A fake server for page tests. Give it the answers by "METHOD /path" (the path without /api/v1):
 //   const server = fakeApi({ 'GET /catalog': { categories: [] }, 'POST /admin/services': [201, { service: {} }] });
-// An answer is a body (status 200), a [status, body] pair, or a function (url, body) => either of those.
+// An answer is a body (status 200), a [status, body] pair, or a function (url, body) => either of those (or a Promise
+// of either, to hold the request open and test a busy state).
 // `server.calls` lists the requests made, as { method, path, body }. GET /csrf is answered automatically.
 export function fakeApi(routes = {}) {
   forgetCsrfToken();
@@ -18,7 +19,7 @@ export function fakeApi(routes = {}) {
       if (path !== '/csrf') calls.push({ method, path, body, headers: options.headers ?? {} });
 
       let answer = path === '/csrf' ? { csrfToken: 'test-token' } : routes[`${method} ${path}`];
-      if (typeof answer === 'function') answer = answer(path, body);
+      if (typeof answer === 'function') answer = await answer(path, body); // may be async (a pending server)
       if (answer === undefined) {
         answer = [404, { error: { code: 'NOT_FOUND', message: 'غير موجود' } }];
       }

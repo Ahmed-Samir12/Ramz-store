@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/database/prisma.js';
 import { generateTicketCode } from '../../src/modules/booking/ticket-code.js';
+import { generateRequestRef } from '../../src/modules/service-requests/service-requests.reference.js';
 import * as catalog from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { hashPassword } from '../../src/shared/password.js';
 import { WEEK_9_TO_5 } from './hours.js';
@@ -129,3 +130,20 @@ export const eventsOf = (ticketId) =>
 export const eventTypes = async (ticketId) => (await eventsOf(ticketId)).map((e) => e.type);
 export const auditRows = (action) =>
   prisma.auditLog.findMany({ where: { action }, orderBy: { id: 'asc' } });
+
+// ADR-066: a customer service request row in the group of ctx.service. Defaults: PENDING, a valid reference, the same
+// customer phone as createTicket. `daysAgo` moves created_at back (retention tests).
+export function createServiceRequest(ctx, { daysAgo = 0, ...over } = {}) {
+  return prisma.serviceRequest.create({
+    data: {
+      publicRef: generateRequestRef(),
+      serviceGroupId: ctx.service.serviceGroupId,
+      customerName: 'طالب خدمة سري',
+      customerPhone: '966501234567',
+      requestedName: 'خدمة جديدة',
+      description: 'وصف سري للخدمة المطلوبة من العميل.',
+      createdAt: new Date(Date.now() - daysAgo * 24 * HOUR),
+      ...over,
+    },
+  });
+}

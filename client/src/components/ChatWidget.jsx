@@ -19,8 +19,7 @@ import {
 //   sees nothing (no localStorage, no cookie). The server stores nothing either.
 // - Escape closes the panel and puts the focus back on the button.
 
-const WELCOME =
-  'أهلًا! اسألني عن أسعار الخدمات والمستندات المطلوبة، أو الفروع وأوقات الدوام. Ask in English too.';
+const WELCOME = 'أهلًا! اسألني عن الخدمات وأسعارها، أو الفروع وأوقات الدوام. Ask in English too.';
 
 let nextId = 1;
 const message = (from, fields) => ({ id: nextId++, from, ...fields });

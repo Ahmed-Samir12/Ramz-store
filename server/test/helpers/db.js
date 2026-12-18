@@ -40,7 +40,8 @@ export async function resetDb() {
       "categories",
       "branches",
       "job_runs",
-      "alert_state"
+      "alert_state",
+      "service_requests"
     RESTART IDENTITY CASCADE
   `;
 }

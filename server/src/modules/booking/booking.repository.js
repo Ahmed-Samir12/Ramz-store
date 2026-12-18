@@ -8,7 +8,6 @@ const serviceSelect = {
   pricingModel: true,
   priceHalalas: true,
   priceUnitLabel: true,
-  requiredDocsAr: true,
   formSchema: true,
 };
 
