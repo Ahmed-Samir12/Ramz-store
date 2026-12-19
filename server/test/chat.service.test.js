@@ -92,9 +92,20 @@ describe('chat: answers', () => {
     expect(slugs(answer)).toEqual(['individual-residency-renewal']);
   });
 
-  it('documents question lists the documents', () => {
+  // ADR-066: the platform does not collect documents. A documents question gets the fixed policy sentence, never a
+  // document list (even when an old catalog row still holds one), plus the service itself when one is named.
+  it('documents question gets the no-documents policy, never a list', () => {
     const answer = ask('وش المستندات المطلوبة للسجل التجاري');
-    expect(answer.text).toContain('صورة الهوية الوطنية، عقد التأسيس (للشركات)');
+    expect(answer.text).toContain('لا نطلب رفع أي مستندات عبر الموقع');
+    expect(answer.text).not.toContain('صورة الهوية الوطنية');
+    expect(answer.text).not.toContain('المستندات المطلوبة:');
+    expect(slugs(answer)).toEqual(['business-commercial-registration']);
+    const english = ask('what documents do I need');
+    expect(english.text).toContain('We do not collect any documents');
+  });
+
+  it('a question that only says "I need" is not a documents question', () => {
+    expect(ask('أحتاج تجديد الإقامة').meta.intents).not.toContain('documents');
   });
 
   it('per-unit and monthly prices keep their unit', () => {

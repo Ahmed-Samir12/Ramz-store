@@ -6,10 +6,12 @@ import {
   BATCH_SIZE,
   EMAIL_DATA_DAYS,
   MAX_BATCHES_PER_RUN,
+  SERVICE_REQUEST_DATA_MONTHS,
   TICKET_DATA_MONTHS,
   WEBHOOK_EVENT_DAYS,
 } from './retention.policy.js';
 import { anonymizeOldAgreements, deleteOldWebhookEvents } from './retention.repository.js';
+import { anonymizeOld as anonymizeOldServiceRequests } from '../service-requests/service-requests.repository.js';
 
 // Review S3 (ADR-042). Each step is a bounded statement that commits on its own; a crash halfway leaves every row
 // either done or untouched, and the next run carries on. Safe with several app instances (SKIP LOCKED).
@@ -37,9 +39,13 @@ export async function runRetention() {
     agreements: await drain(() =>
       anonymizeOldAgreements({ months: TICKET_DATA_MONTHS, limit: BATCH_SIZE }),
     ),
+    // ADR-066: customer service requests, 24 months after they were sent (SERVICE_REQUEST_DATA_MONTHS).
+    serviceRequests: await drain(() =>
+      anonymizeOldServiceRequests({ months: SERVICE_REQUEST_DATA_MONTHS, limit: BATCH_SIZE }),
+    ),
   };
   // Counts only: never an id list, never customer data.
-  if (counts.emails + counts.webhookEvents + counts.tickets + counts.agreements > 0) {
+  if (Object.values(counts).some((n) => n > 0)) {
     logger.info({ event: 'retention_run', ...counts }, 'old personal data removed');
   }
   return counts;

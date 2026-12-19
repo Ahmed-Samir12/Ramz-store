@@ -41,7 +41,6 @@ const EMPTY = {
   pricingModel: 'FIXED',
   price: '',
   priceUnitLabel: '',
-  requiredDocs: '',
   sortOrder: '0',
 };
 
@@ -54,7 +53,6 @@ function toValues(service) {
     pricingModel: service.pricingModel,
     price: halalasToRiyals(service.priceHalalas),
     priceUnitLabel: service.priceUnitLabel ?? '',
-    requiredDocs: service.requiredDocsAr.join('\n'),
     sortOrder: String(service.sortOrder),
   };
 }
@@ -78,10 +76,6 @@ export function buildBody(values, isNew, fields) {
     pricingModel: values.pricingModel,
     price: values.price.trim(),
     priceUnitLabel: values.pricingModel === 'FIXED' ? null : values.priceUnitLabel,
-    requiredDocsAr: values.requiredDocs
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean),
     sortOrder: Number(values.sortOrder === '' ? 0 : values.sortOrder),
   };
   if (fields) body.formSchema = toFormSchema(fields);
@@ -89,15 +83,27 @@ export function buildBody(values, isNew, fields) {
   return { body };
 }
 
-function ServiceForm({ service, groups }) {
+// `initial`: values to start a NEW service with (ADR-066: a customer's request pre-fills the name, description and
+// group). `createPath`: where a new service is posted (default the catalog; a request posts to its own route so the
+// service and the request are saved together). `backTo`: where Save and Cancel go back to.
+export function ServiceForm({
+  service,
+  groups,
+  initial,
+  createPath = '/admin/services',
+  backTo = '/admin/services',
+  submitLabel = 'حفظ',
+}) {
   const isNew = !service;
   const navigate = useNavigate();
-  const [values, setValues] = useState(() => (service ? toValues(service) : EMPTY));
+  const [values, setValues] = useState(() =>
+    service ? toValues(service) : { ...EMPTY, ...initial },
+  );
   const [form, setForm] = useState(() => toFormState(service));
   const [quantityNote, setQuantityNote] = useState('');
   const [clientErrors, setClientErrors] = useState({});
   const save = useSubmit(async (body) =>
-    isNew ? api.post('/admin/services', body) : api.patch(`/admin/services/${service.id}`, body),
+    isNew ? api.post(createPath, body) : api.patch(`/admin/services/${service.id}`, body),
   );
   const errors = fieldErrors(save.error);
   const formIssues = groupFormIssues(
@@ -131,7 +137,7 @@ function ServiceForm({ service, groups }) {
     setClientErrors(found);
     if (Object.keys(found).length > 0 || tooLarge) return; // no request: the form has problems the admin can fix
     const { body } = buildBody(values, isNew, form.legacy ? null : form.fields);
-    if (await save.run(body)) navigate('/admin/services');
+    if (await save.run(body)) navigate(backTo);
   }
 
   return (
@@ -219,16 +225,6 @@ function ServiceForm({ service, groups }) {
           />
         )}
         <Field
-          label="المستندات المطلوبة"
-          name="requiredDocs"
-          as="textarea"
-          rows={4}
-          hint="مستند واحد في كل سطر"
-          value={values.requiredDocs}
-          onChange={setValue}
-          error={errors.requiredDocsAr}
-        />
-        <Field
           label="الترتيب"
           name="sortOrder"
           type="number"
@@ -282,13 +278,9 @@ function ServiceForm({ service, groups }) {
         )}
         <div className="actions">
           <button className="btn" type="submit" disabled={save.busy}>
-            {save.busy ? 'جارٍ الحفظ…' : 'حفظ'}
+            {save.busy ? 'جارٍ الحفظ…' : submitLabel}
           </button>
-          <button
-            className="btn btn--ghost"
-            type="button"
-            onClick={() => navigate('/admin/services')}
-          >
+          <button className="btn btn--ghost" type="button" onClick={() => navigate(backTo)}>
             إلغاء
           </button>
         </div>

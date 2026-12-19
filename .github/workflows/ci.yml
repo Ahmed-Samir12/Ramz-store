@@ -61,6 +61,8 @@ jobs:
         with:
           context: .
           target: runtime
+          # Fresh Debian security updates on every run (see the Dockerfile).
+          build-args: OS_UPDATES=${{ github.run_id }}-${{ github.run_attempt }}
           tags: ramz:ci
           load: true
           provenance: false

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { prisma } from '../../src/database/prisma.js';
 import * as admin from '../../src/modules/catalog-admin/catalog-admin.service.js';
 import { resetDb } from '../helpers/db.js';
 
@@ -30,10 +31,11 @@ async function createTree() {
     pricingModel: 'FIXED',
     priceHalalas: 500,
     priceUnitLabel: null,
-    requiredDocsAr: ['الهوية'],
     formSchema: { fields: [{ name: 'copies', label: 'عدد', type: 'checkbox', required: false }] },
     sortOrder: 0,
   });
+  // ADR-066: an OLD row may still hold a document list (expand/contract). The public API must never show it.
+  await prisma.service.update({ where: { id: service.id }, data: { requiredDocsAr: ['الهوية'] } });
   return { category, group, service };
 }
 
@@ -51,7 +53,9 @@ integrationDescribe('public catalog over HTTP on a real database', () => {
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('public, max-age=60');
       const text = JSON.stringify(res.body);
-      expect(text).not.toMatch(/"(?:id|[a-zA-Z]+Id|formSchema|active|createdAt|updatedAt)":/);
+      expect(text).not.toMatch(
+        /"(?:id|[a-zA-Z]+Id|formSchema|active|createdAt|updatedAt|requiredDocsAr)":/,
+      );
     }
     expect(responses[2].body.service).toEqual({
       slug: 'copy',
@@ -60,7 +64,6 @@ integrationDescribe('public catalog over HTTP on a real database', () => {
       priceHalalas: 500,
       priceUnitLabel: null,
       descriptionAr: 'وصف',
-      requiredDocsAr: ['الهوية'],
       groupNameAr: 'اختبارات',
       category: { slug: 'student', nameAr: 'طلاب' },
     });

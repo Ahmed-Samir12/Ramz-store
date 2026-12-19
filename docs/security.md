@@ -170,3 +170,26 @@ test (recommended), PDPL items (T8.4).
 - Never calls Moyasar, never sends an email. Recorded three times: the refund row (who, when, note), the ticket event
   (`byHand: true`) and the audit log. A database CHECK refuses a MANUAL row without who, when and note.
 - Risk accepted: the system cannot verify that money really went back; it records whose statement it is.
+
+## Customer service requests (2026-12-18, ADR-066)
+
+- New public write `POST /api/v1/service-requests`: CSRF, global limit, 5 per IP per hour (every attempt counts),
+  `Idempotency-Key` UUID header (replay or 409 on a changed body), strict body (a status, source, price, service id,
+  admin id, email, branch or file field is refused), honeypot, server-side Saudi mobile normalization, at most 3 open
+  requests per phone in 24 h, open-duplicate check. Category named by its public slug and checked
+  active; one answer for every bad category. Answer: an opaque `SR-` reference (CSPRNG, 31^8), never the id.
+- No ticket, payment or payment intent is created. No upload of any kind. No customer field is logged.
+- Admin routes behind `requireStaff → requirePasswordChanged → requireAdmin` (and the `/admin` gate), CSRF,
+  per-admin read and write limits. The list has no name, phone or description; every detail view writes
+  `service_request.contact_viewed`. All seven routes are in `test/route-inventory.test.js`.
+- Create-service-from-request: one transaction (row lock, the catalog's own validation and insert, conditional link,
+  audit rows), so no orphan service and no double conversion; `UNIQUE(created_service_id)` and CHECK constraints
+  back it in the database. Proven with 5 rounds of 3 concurrent admins.
+- WhatsApp link built on the server by the existing helper: number rebuilt from digits, text percent-encoded and
+  cleaned of control/bidi characters, service link = `BASE_URL` + a slug matching the catalog pattern; the client
+  opens only `https://wa.me/` links. Never sent automatically; the "sent" confirmation is a separate, audited,
+  idempotent action.
+- Stored XSS: every customer text is rendered by React as text.
+- Privacy: covered by the 24-month retention job and the customer-data export/erase script (ADR-055).
+- Required documents: removed from the product; the `required_docs_ar` column is kept (expand/contract) and is
+  no longer read by any public, booking or chat query, nor accepted by the admin API.

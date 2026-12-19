@@ -65,22 +65,6 @@ function ServiceDetails({ service }) {
             <h2 id="about-title">تفاصيل الخدمة</h2>
             <p className="service__description">{service.descriptionAr}</p>
           </section>
-
-          {service.requiredDocsAr.length > 0 && (
-            <section className="card" aria-labelledby="docs-title">
-              <h2 id="docs-title">المستندات المطلوبة</h2>
-              <ul className="checklist">
-                {service.requiredDocsAr.map((doc) => (
-                  <li key={doc}>
-                    <span className="checklist__mark" aria-hidden="true">
-                      <Icon name="check" size={16} />
-                    </span>
-                    <span>{doc}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
 
         <PriceCard service={service} />

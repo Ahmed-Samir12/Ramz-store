@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Breadcrumbs } from '../components/Breadcrumbs.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { ServiceRequestForm } from '../components/ServiceRequestForm.jsx';
 import { QueryBoundary } from '../components/QueryBoundary.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
@@ -27,6 +28,36 @@ function ServiceCard({ service, tone }) {
         </span>
       </div>
     </li>
+  );
+}
+
+// The custom-request button, ONCE at the end of the category page (ADR-066). Always there, also when the search matches
+// nothing or the category is empty: that is when the customer needs it most.
+function RequestAnotherService({ category }) {
+  const [open, setOpen] = useState(false);
+  const panelId = 'service-request-panel';
+  return (
+    <div className="svc-request-block">
+      <button
+        type="button"
+        className="btn btn--ghost svc-request-cta"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="plus" size={18} />
+        <span>خدمة أخرى / لم تجد الخدمة المطلوبة؟</span>
+      </button>
+      <div id={panelId} hidden={!open}>
+        {open && (
+          <ServiceRequestForm
+            categorySlug={category.slug}
+            categoryName={category.nameAr}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -95,6 +126,8 @@ function CategoryServices({ category }) {
           </ul>
         </section>
       ))}
+
+      <RequestAnotherService key={category.slug} category={category} />
     </>
   );
 }

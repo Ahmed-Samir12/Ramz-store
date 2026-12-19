@@ -5,7 +5,7 @@ import { deleteOldWebhookEvents } from '../../src/modules/retention/retention.re
 import { runRetention } from '../../src/modules/retention/retention.service.js';
 import { anonymizeClosed } from '../../src/modules/tickets/tickets.repository.js';
 import { resetDb } from '../helpers/db.js';
-import { createCatalog, createTicket } from '../helpers/fixtures.js';
+import { createCatalog, createServiceRequest, createTicket } from '../helpers/fixtures.js';
 
 // Review S3 (ADR-042): the data retention job, on real Postgres. Ages are set with the database clock (now() - interval)
 // so the test and the SQL agree on "now".
@@ -233,18 +233,23 @@ integrationDescribe('data retention (review S3, ADR-042)', () => {
     await closedTicket(ctx, 'COMPLETED', 1);
     await outboxRow({ status: 'SENT', days: 31 });
     await webhookEvent(91);
+    // ADR-066: service requests older than 24 months lose their customer data; a recent one is untouched.
+    await createServiceRequest(ctx, { daysAgo: 25 * 31 });
+    await createServiceRequest(ctx, { daysAgo: 30 });
 
     expect(await runRetention()).toEqual({
       emails: 1,
       webhookEvents: 1,
       tickets: 1,
       agreements: 0,
+      serviceRequests: 1,
     });
     expect(await runRetention()).toEqual({
       emails: 0,
       webhookEvents: 0,
       tickets: 0,
       agreements: 0,
+      serviceRequests: 0,
     });
   });
 });

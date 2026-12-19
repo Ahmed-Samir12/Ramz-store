@@ -44,6 +44,18 @@ const NotificationsPage = lazyNamed(
 );
 const RefundsPage = lazyNamed(() => import('./pages/admin/RefundsPage.jsx'), 'RefundsPage');
 const ReviewsPage = lazyNamed(() => import('./pages/admin/ReviewsPage.jsx'), 'ReviewsPage');
+const ServiceRequestsPage = lazyNamed(
+  () => import('./pages/admin/ServiceRequestsPage.jsx'),
+  'ServiceRequestsPage',
+);
+const ServiceRequestDetailPage = lazyNamed(
+  () => import('./pages/admin/ServiceRequestDetailPage.jsx'),
+  'ServiceRequestDetailPage',
+);
+const ServiceRequestCreatePage = lazyNamed(
+  () => import('./pages/admin/ServiceRequestCreatePage.jsx'),
+  'ServiceRequestCreatePage',
+);
 const ServiceEditor = lazyNamed(() => import('./pages/admin/ServiceEditor.jsx'), 'ServiceEditor');
 const ServicesPage = lazyNamed(() => import('./pages/admin/ServicesPage.jsx'), 'ServicesPage');
 const EmployeesPage = lazyNamed(
@@ -117,6 +129,12 @@ export function App() {
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="reviews" element={<ReviewsPage />} />
+                <Route path="service-requests" element={<ServiceRequestsPage />} />
+                <Route path="service-requests/:id" element={<ServiceRequestDetailPage />} />
+                <Route
+                  path="service-requests/:id/create-service"
+                  element={<ServiceRequestCreatePage />}
+                />
               </Route>
             </Route>
 

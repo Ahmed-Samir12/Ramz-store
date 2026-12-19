@@ -56,6 +56,8 @@ export const INTENTS = {
     'much',
     'charge',
   ]),
+  // ADR-066: only words that clearly ask about documents (generic words like "need" or "مطلوب" were dropped: the answer
+  // is now a fixed policy sentence, and it must not be added to every question that says "I need ...").
   documents: words([
     'مستندات',
     'مستند',
@@ -63,17 +65,12 @@ export const INTENTS = {
     'ورق',
     'وثائق',
     'متطلبات',
-    'مطلوب',
-    'المطلوبة',
-    'أحتاج',
     'احضر',
     'أجيب',
     'documents',
     'document',
     'papers',
     'requirements',
-    'required',
-    'need',
     'bring',
   ]),
   track: words(['تتبع', 'أتتبع', 'طلبي', 'track', 'tracking', 'status']),
@@ -184,6 +181,7 @@ export const INTENTS = {
 
 // General topics, in the order they are answered. `hours` is left out when `branches` is answered (it has the hours).
 export const TOPIC_ORDER = [
+  'documents', // ADR-066: always answered with the 'we do not collect documents' sentence
   'track',
   'refund',
   'duration',

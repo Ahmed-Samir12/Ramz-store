@@ -49,7 +49,6 @@ export function findServiceBySlug(slug, db = prisma) {
     select: {
       ...serviceListSelect,
       descriptionAr: true,
-      requiredDocsAr: true,
       serviceGroup: {
         select: { nameAr: true, category: { select: { slug: true, nameAr: true } } },
       },

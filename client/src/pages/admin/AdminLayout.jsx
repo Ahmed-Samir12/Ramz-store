@@ -11,6 +11,7 @@ const ADMIN_NAV = [
   { to: '/admin', end: true, label: 'نظرة عامة', icon: 'grid' },
   { to: '/admin/tickets', label: 'الطلبات', icon: 'ticket' },
   { to: '/admin/services', label: 'الخدمات', icon: 'layers' },
+  { to: '/admin/service-requests', label: 'طلبات الخدمات الجديدة', icon: 'plus' },
   { to: '/admin/categories', label: 'التصنيفات والمجموعات', icon: 'tag' },
   { to: '/admin/branches', label: 'الفروع', icon: 'building' },
   { to: '/admin/employees', label: 'الموظفون', icon: 'users' },

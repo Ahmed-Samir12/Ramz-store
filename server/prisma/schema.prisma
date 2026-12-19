@@ -76,6 +76,19 @@ enum ServicePricingModel {
   MONTHLY
 }
 
+// ADR-066: a customer's request for a service that is not in the catalog yet.
+enum ServiceRequestStatus {
+  PENDING
+  IN_REVIEW
+  SERVICE_CREATED
+  REJECTED
+}
+
+// ADR-066: where a service request came from. Set by the server, never by the client.
+enum ServiceRequestSource {
+  WEBSITE
+}
+
 enum MonthlyPackageAgreementStatus {
   PENDING_PAYMENT
   ACTIVE
@@ -91,6 +104,8 @@ model Category {
   sortOrder     Int            @default(0) @map("sort_order")
   active        Boolean        @default(true)
   serviceGroups ServiceGroup[]
+  // Customer requests for a service this category does not have (ADR-066).
+  serviceRequests ServiceRequest[]
 
   @@map("categories")
 }
@@ -105,26 +120,29 @@ model Service {
   pricingModel             ServicePricingModel @default(FIXED) @map("pricing_model")
   priceHalalas             Int?                @map("price_halalas")
   priceUnitLabel           String?             @map("price_unit_label")
+  // ADR-066 (expand/contract, ADR-050): no longer read or written by the application; the platform does not collect
+  // documents. Kept so the previous release and old rows stay readable. Drop it in a later release.
   requiredDocsAr           String[]            @map("required_docs_ar")
   formSchema               Json                @map("form_schema")
   active                   Boolean             @default(true)
   sortOrder                Int                 @default(0) @map("sort_order")
   tickets                  Ticket[]
   monthlyPackageAgreements MonthlyAgreement[]
+  serviceRequest           ServiceRequest?
 
   @@index([serviceGroupId, active, sortOrder])
   @@map("services")
 }
 
 model ServiceGroup {
-  id         Int       @id @default(autoincrement())
-  categoryId Int       @map("category_id")
-  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  slug       String    @unique
-  nameAr     String    @map("name_ar")
-  sortOrder  Int       @default(0) @map("sort_order")
-  active     Boolean   @default(true)
-  services   Service[]
+  id              Int              @id @default(autoincrement())
+  categoryId      Int              @map("category_id")
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slug            String           @unique
+  nameAr          String           @map("name_ar")
+  sortOrder       Int              @default(0) @map("sort_order")
+  active          Boolean          @default(true)
+  services        Service[]
 
   @@index([categoryId, active, sortOrder])
   @@map("service_groups")
@@ -150,33 +168,36 @@ model Branch {
 }
 
 model Employee {
-  id                   Int              @id @default(autoincrement())
-  branchId             Int?             @map("branch_id")
-  branch               Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  email                String           @unique
-  fullName             String           @map("full_name")
-  passwordHash         String           @map("password_hash")
-  role                 EmployeeRole     @default(EMPLOYEE)
-  active               Boolean          @default(true)
-  mustChangePassword   Boolean          @default(true) @map("must_change_password")
-  passwordChangedAt    DateTime?        @map("password_changed_at") @db.Timestamptz(3)
+  id                      Int              @id @default(autoincrement())
+  branchId                Int?             @map("branch_id")
+  branch                  Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  email                   String           @unique
+  fullName                String           @map("full_name")
+  passwordHash            String           @map("password_hash")
+  role                    EmployeeRole     @default(EMPLOYEE)
+  active                  Boolean          @default(true)
+  mustChangePassword      Boolean          @default(true) @map("must_change_password")
+  passwordChangedAt       DateTime?        @map("password_changed_at") @db.Timestamptz(3)
   // ADR-047: an email change waiting for its confirmation link. All three set or all null (CHECK). Only the SHA-256
   // of the token is stored; the token itself exists only in the email sent to the new address.
-  pendingEmail         String?          @map("pending_email")
-  emailChangeTokenHash String?          @map("email_change_token_hash")
-  emailChangeExpiresAt DateTime?        @map("email_change_expires_at") @db.Timestamptz(3)
-  availabilityPref     AvailabilityPref @default(AVAILABLE) @map("availability_pref")
-  lastSeenAt           DateTime?        @map("last_seen_at") @db.Timestamptz(3)
-  maxOpenTickets       Int              @default(3) @map("max_open_tickets")
-  lastAssignedAt       DateTime?        @map("last_assigned_at") @db.Timestamptz(3)
-  failedLoginCount     Int              @default(0) @map("failed_login_count")
-  lockedUntil          DateTime?        @map("locked_until") @db.Timestamptz(3)
-  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tickets              Ticket[]         @relation("AssignedTickets")
-  notifiedTickets      Ticket[]         @relation("NotifiedBy")
-  reviewDecisions      Review[]         @relation("ReviewDecisions")
-  refundClosures       Refund[]         @relation("RefundClosures")
+  pendingEmail            String?          @map("pending_email")
+  emailChangeTokenHash    String?          @map("email_change_token_hash")
+  emailChangeExpiresAt    DateTime?        @map("email_change_expires_at") @db.Timestamptz(3)
+  availabilityPref        AvailabilityPref @default(AVAILABLE) @map("availability_pref")
+  lastSeenAt              DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  maxOpenTickets          Int              @default(3) @map("max_open_tickets")
+  lastAssignedAt          DateTime?        @map("last_assigned_at") @db.Timestamptz(3)
+  failedLoginCount        Int              @default(0) @map("failed_login_count")
+  lockedUntil             DateTime?        @map("locked_until") @db.Timestamptz(3)
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tickets                 Ticket[]         @relation("AssignedTickets")
+  notifiedTickets         Ticket[]         @relation("NotifiedBy")
+  reviewDecisions         Review[]         @relation("ReviewDecisions")
+  refundClosures          Refund[]         @relation("RefundClosures")
+  serviceRequestReviews   ServiceRequest[] @relation("ServiceRequestReviewer")
+  serviceRequestDecisions ServiceRequest[] @relation("ServiceRequestDecider")
+  serviceRequestNotices   ServiceRequest[] @relation("ServiceRequestNotifier")
 
   @@index([branchId, active])
   @@map("employees")
@@ -422,4 +443,59 @@ model Review {
 
   @@index([status, createdAt])
   @@map("reviews")
+}
+
+// ADR-066: a customer asks for a service that is not in the catalog. An admin reviews it, may publish a new service
+// in the catalog from it (created_service_id), and tells the customer on WhatsApp by hand (notified_*). Not a booking:
+// no ticket, no payment. Customer data (name, phone, description) is removed by retention after 24 months.
+// The CHECK constraints in the migration tie the status to the columns that must (not) be set.
+model ServiceRequest {
+  id        Int    @id @default(autoincrement())
+  // Opaque public reference shown to the customer, e.g. SR-7K3M9QAB. Never the database id.
+  publicRef String @unique @map("public_ref")
+
+  // The category page (service type) the customer was on. The admin picks the group when creating the service.
+  categoryId Int      @map("category_id")
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  customerName  String @map("customer_name")
+  // Normalized Saudi mobile, 9665XXXXXXXX (shared/phone.js). Blank once anonymized.
+  customerPhone String @map("customer_phone")
+  requestedName String @map("requested_name")
+  description   String
+
+  status ServiceRequestStatus @default(PENDING)
+  source ServiceRequestSource @default(WEBSITE)
+
+  // Public submission idempotency (as bookings, T2.3): one key per form, plus a hash of the normalized request.
+  idempotencyKey     String? @unique @map("idempotency_key") @db.Uuid
+  requestFingerprint String? @map("request_fingerprint")
+
+  // Set together when an admin marks the request IN_REVIEW (kept afterwards).
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  reviewedById Int?      @map("reviewed_by_id")
+  reviewedBy   Employee? @relation("ServiceRequestReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  // Set together when the request reaches SERVICE_CREATED or REJECTED.
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+  decidedById  Int?      @map("decided_by_id")
+  decidedBy    Employee? @relation("ServiceRequestDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  rejectReason String?   @map("reject_reason")
+
+  // UNIQUE: one service per request, and a service comes from at most one request.
+  createdServiceId Int?     @unique @map("created_service_id")
+  createdService   Service? @relation(fields: [createdServiceId], references: [id], onDelete: Restrict)
+
+  // The admin confirmed the WhatsApp message was sent (manual, ADR-012). Only for SERVICE_CREATED.
+  notifiedAt   DateTime? @map("notified_at") @db.Timestamptz(3)
+  notifiedById Int?      @map("notified_by_id")
+  notifiedBy   Employee? @relation("ServiceRequestNotifier", fields: [notifiedById], references: [id], onDelete: Restrict)
+
+  anonymizedAt DateTime? @map("anonymized_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // The admin queue and its status filters (newest or oldest first), and the retention scan.
+  @@index([status, createdAt])
+  @@map("service_requests")
 }

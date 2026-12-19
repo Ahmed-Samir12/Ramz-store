@@ -12,7 +12,6 @@ const serviceSelect = {
   pricingModel: true,
   priceHalalas: true,
   priceUnitLabel: true,
-  requiredDocsAr: true,
 };
 
 export async function loadCatalog(db = prisma) {

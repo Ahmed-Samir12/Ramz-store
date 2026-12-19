@@ -572,3 +572,25 @@
   `next_attempt_at` is `timestamptz(3)`, and rounding to the millisecond put the value up to 0.5 ms after the true time
   in about half of 2 000 measured samples, so a claimer starting at once saw the newest row as not yet due. Harmless in
   the worker (the next poll takes it); the test now enqueues rows due one second ago. 90 more rounds passed.
+- **2026-12-18 (customer service requests, ADR-066, branch `feat/customer-service-requests`):** a customer who does not
+  find a service asks for it from the category page: every service group ends with "خدمة أخرى / لم تجد الخدمة
+  المطلوبة؟" (also shown when the search hides every service), an in-place form (name, Saudi mobile, requested service,
+  description; the group comes from the section) and an `SR-XXXXXXXX` reference. It is not a booking: no ticket,
+  payment or intent. New module `service-requests`, additive migration `20261218100000_service_requests` (CHECKs for
+  every status/column pair, `UNIQUE(created_service_id)`, one `(status, created_at)` index). Admin page "طلبات الخدمات
+  الجديدة": queue without personal data, audited detail view, review, reject (internal reason), and create-service
+  with the same `ServiceForm` and the same server validation as the catalog; the service is created, published and
+  linked in one transaction (`createServiceInTransaction` extracted from catalog-admin, which still has one
+  implementation), cache bumped after commit; 5 rounds of 3 concurrent admins produced exactly one service each.
+  Manual WhatsApp message with name, service, price and link, plus a separate audited "تم إرسال الرسالة" confirmation.
+  Covered by the 24-month retention job and the customer-data script (an `SR-` reference + phone also verifies a
+  requester). Required documents removed from the product (editor, admin API, service page, homepage, chat widget,
+  assistant answers and eval set); the `required_docs_ar` column kept for expand/contract. Owner decisions left open:
+  retention period of request contact data, phone-only requester identity, privacy notice, contract-step release.
+- **2026-12-19 (one request button per category, CI image scan; ADR-066 and ADR-049 updates):** (1) at the client's request
+  "خدمة أخرى / لم تجد الخدمة المطلوبة؟" now shows once at the end of each category page instead of after every service
+  group. Requests therefore belong to a category (`category_id`, migration `20261219090000_service_request_category`,
+  backfilled; the table was never released), the API takes `categorySlug`, the admin filters by category and chooses the
+  group when creating the service. (2) The pull request's image job failed on CVE-2026-150246 in `login`/`passwd`: not
+  caused by the branch; CI reused a cached `apt-get upgrade` layer older than the Debian fix. That layer is now rebuilt
+  on every CI and release run (`OS_UPDATES` build argument).

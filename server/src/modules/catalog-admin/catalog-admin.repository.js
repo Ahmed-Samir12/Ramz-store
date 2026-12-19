@@ -53,7 +53,7 @@ const groupSelect = {
   sortOrder: true,
   active: true,
   categoryId: true,
-  category: { select: { nameAr: true } },
+  category: { select: { nameAr: true, active: true } },
   _count: { select: { services: true } },
 };
 
@@ -107,7 +107,6 @@ const serviceListSelect = {
 const serviceSelect = {
   ...serviceListSelect,
   descriptionAr: true,
-  requiredDocsAr: true,
   formSchema: true,
 };
 
@@ -132,7 +131,9 @@ export function createService(data, db = prisma) {
       pricingModel: data.pricingModel,
       priceHalalas: data.priceHalalas,
       priceUnitLabel: data.priceUnitLabel,
-      requiredDocsAr: data.requiredDocsAr,
+      // ADR-066: the platform no longer collects documents. The column stays for the previous release
+      // (expand/contract); new services store an empty list and nothing reads it.
+      requiredDocsAr: [],
       formSchema: data.formSchema,
       sortOrder: data.sortOrder,
     },
@@ -151,7 +152,6 @@ export function updateService(id, data, db = prisma) {
       pricingModel: data.pricingModel,
       priceHalalas: data.priceHalalas,
       priceUnitLabel: data.priceUnitLabel,
-      requiredDocsAr: data.requiredDocsAr,
       formSchema: data.formSchema,
       sortOrder: data.sortOrder,
       active: data.active,

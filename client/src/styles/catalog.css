@@ -162,32 +162,6 @@
   margin-block-start: var(--space-3);
 }
 
-.checklist {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.checklist li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.checklist__mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border-radius: 50%;
-  background: var(--success-soft);
-  color: var(--success-ink);
-}
-
 /* Booking form: numbered steps on one side, the order summary on the other */
 .booking-layout {
   display: grid;
@@ -447,4 +421,74 @@
   margin: var(--space-2) 0 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* ADR-066: the custom-request button, once at the end of a category page, and its form. */
+.svc-request-block {
+  margin-block-start: var(--space-6);
+}
+
+.svc-request-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-style: dashed;
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+.svc-request {
+  margin-block-start: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  max-inline-size: 40rem;
+}
+
+.svc-request h3 {
+  font-size: var(--text-lg);
+  margin-block-end: var(--space-2);
+}
+
+.svc-request h3:focus {
+  outline: none;
+}
+
+.svc-request h3:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+/* The panel is the card; the form inside it is flat. */
+.svc-request .form {
+  margin-block-start: var(--space-4);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.svc-request--done {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.svc-request__icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--success-ink);
+  margin-block-end: var(--space-2);
+}
+
+.svc-request__ref {
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  unicode-bidi: isolate;
 }

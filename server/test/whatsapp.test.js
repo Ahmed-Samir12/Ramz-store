@@ -3,6 +3,9 @@ import {
   buildWhatsAppLink,
   cleanText,
   completedMessage,
+  priceText,
+  serviceAddedMessage,
+  serviceUrl,
   whatsAppNumber,
 } from '../src/shared/whatsapp.js';
 
@@ -183,4 +186,82 @@ describe('buildWhatsAppLink', () => {
       expect(buildWhatsAppLink({ phone, message: 'x' })).toBeNull();
     },
   );
+});
+
+// ADR-066: telling a customer that the service they asked for now exists.
+describe('service-added message (ADR-066)', () => {
+  const base = 'https://ramz.example';
+
+  it('builds the public service URL from BASE_URL and a catalog slug only', () => {
+    expect(serviceUrl(base, 'driving-licence')).toBe('https://ramz.example/s/driving-licence');
+    for (const slug of [
+      '../admin',
+      'a/b',
+      'x?y=1',
+      'x#y',
+      '//evil.example',
+      'UPPER',
+      '',
+      'a--b',
+      'x'.repeat(61),
+      null,
+    ]) {
+      expect(serviceUrl(base, slug), String(slug)).toBeNull();
+    }
+  });
+
+  it('formats prices from integer halalas, with the unit label', () => {
+    expect(priceText({ priceHalalas: 7500, priceUnitLabel: null })).toBe('75.00 ريال');
+    expect(priceText({ priceHalalas: 15005, priceUnitLabel: 'للعقد' })).toBe('150.05 ريال للعقد');
+    expect(priceText({ priceHalalas: 0, priceUnitLabel: null })).toBe('');
+  });
+
+  it('contains the name, service, price and link; cleans control and bidi characters', () => {
+    const text = serviceAddedMessage({
+      customerName: 'سارة\u202E\nسطر',
+      serviceName: 'تجديد الرخصة',
+      priceText: '75.00 ريال',
+      serviceUrl: 'https://ramz.example/s/renew',
+    });
+    expect(text).toContain('مرحباً سارة سطر،');
+    expect(text).toContain('تجديد الرخصة');
+    expect(text).toContain('75.00 ريال');
+    expect(text).toContain('https://ramz.example/s/renew');
+    expect(text).toContain('شكراً لاختيارك شركة الرمز الرقمية.');
+    expect(text).not.toMatch(/[\u202A-\u202E\n]/u);
+  });
+
+  it('keeps the link whole even with the longest allowed name and service', () => {
+    const url = `https://ramz.example/s/${'a'.repeat(60)}`;
+    const text = serviceAddedMessage({
+      customerName: 'ا'.repeat(80),
+      serviceName: 'خ'.repeat(120),
+      priceText: '999999.99 ريال للعقد الواحد',
+      serviceUrl: url,
+    });
+    expect(text).toContain(url);
+    expect(text.length).toBeLessThanOrEqual(500);
+  });
+
+  it('a customer-typed phone cannot change the WhatsApp host or path', () => {
+    const message = serviceAddedMessage({
+      customerName: 'x',
+      serviceName: 'y',
+      priceText: '1',
+      serviceUrl: 'https://ramz.example/s/y',
+    });
+    for (const phone of [
+      '0501234567@evil.example',
+      '0501234567/../x',
+      '0501234567?a=1',
+      'https://evil.example',
+    ]) {
+      expect(buildWhatsAppLink({ phone, message })).toBeNull();
+    }
+    const url = new URL(buildWhatsAppLink({ phone: '0501234567', message: 'a&b=c#d' }));
+    expect(url.host).toBe('wa.me');
+    expect([...url.searchParams.keys()]).toEqual(['text']);
+    expect(url.searchParams.get('text')).toBe('a&b=c#d');
+    expect(url.hash).toBe('');
+  });
 });

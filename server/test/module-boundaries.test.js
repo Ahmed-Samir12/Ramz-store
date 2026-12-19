@@ -10,6 +10,7 @@ const PUBLIC = path.join(SRC, 'modules', 'catalog');
 const ADMIN = path.join(SRC, 'modules', 'catalog-admin');
 const SHARED = path.join(SRC, 'shared');
 const CHAT = path.join(SRC, 'modules', 'chat');
+const REQUESTS = path.join(SRC, 'modules', 'service-requests');
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
@@ -55,6 +56,13 @@ describe('module boundaries', () => {
 
   it('chat does not import catalog or catalog-admin', () => {
     expect(violations(CHAT, [PUBLIC, ADMIN])).toEqual([]);
+  });
+
+  // ADR-066: service-requests calls catalog-admin's service rules inside its own transaction. The arrow goes one way
+  // only (no cycle), and requests never read the public catalog or the chat module.
+  it('catalog-admin does not import service-requests; service-requests does not import catalog or chat', () => {
+    expect(violations(ADMIN, [REQUESTS])).toEqual([]);
+    expect(violations(REQUESTS, [PUBLIC, CHAT])).toEqual([]);
   });
 
   it('shared code does not import from any module', () => {

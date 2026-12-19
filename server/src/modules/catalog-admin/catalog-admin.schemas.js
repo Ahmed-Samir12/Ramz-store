@@ -6,6 +6,7 @@ import { weeklyHoursSchema } from '../../shared/branch-hours.js';
 
 // Input rules for /api/admin/{categories,service-groups,services,branches}.
 // `.strict()` everywhere: a body with an unexpected field is rejected, not ignored.
+// ADR-066: requiredDocsAr is no longer accepted (the platform does not collect documents); .strict() refuses it.
 // Slugs are accepted only when CREATING. They are part of public URLs (/s/:slug), so they never change.
 
 export const idParams = z.object({ id: pgIdParam });
@@ -92,8 +93,6 @@ function toStoredPricing({ price: halalas, ...rest }) {
   return out;
 }
 
-const docs = z.array(plainText(1, 120)).max(15);
-
 export const createServiceBody = z
   .object({
     serviceGroupId: pgId,
@@ -103,7 +102,6 @@ export const createServiceBody = z
     pricingModel,
     price,
     priceUnitLabel: priceUnitLabel.optional(),
-    requiredDocsAr: docs.default([]),
     formSchema,
     sortOrder: sortOrder.default(0),
   })
@@ -121,7 +119,6 @@ export const updateServiceBody = z
     pricingModel: pricingModel.optional(),
     price: price.optional(),
     priceUnitLabel: priceUnitLabel.optional(),
-    requiredDocsAr: docs.optional(),
     formSchema: formSchema.optional(),
     sortOrder: sortOrder.optional(),
     active: z.boolean().optional(),
