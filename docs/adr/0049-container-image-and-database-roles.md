@@ -38,6 +38,20 @@ production.
    CRITICAL with a fix available, fails on any secret in a layer, writes CycloneDX SBOMs (Trivy for the image,
    `npm sbom` for the server's production dependencies). Accepted findings go into `.trivyignore` with a reason.
 
+7. **OS updates are never served from the build cache (update 2026-12-19).** The image job failed on CVE-2026-150246
+   (`login`, `passwd`; fixed in 1:4.13.1+dfsg1-0+deb12u1) on a pull request that changed no dependency. The runtime
+   stage does run `apt-get upgrade`, but its text never changes, so CI reused the cached layer built before Debian
+   published the fix. The Dockerfile now takes `ARG OS_UPDATES` before that step, and CI and the release pass the run id
+   and attempt: the layer is rebuilt on every run. In the release both runtime builds get the same value, so the pushed
+   image reuses the layer that was tested and scanned.
+   - **Pros:** fixes arrive without anyone noticing a red build first; re-running a failed job is enough; the scan keeps
+     its strict rule. **Cons:** the upgrade and the copies after it run on every build, and the cache grows
+     faster (GitHub evicts old entries). The build depends on the Debian mirror being up.
+   - **Rejected:** adding the CVE to `.trivyignore` (a fix exists, so it would only hide it); a newer base digest alone
+     (right until the next fix); `no-cache` for the whole build (also repeats `npm ci` and the React build).
+   - **What can still go wrong:** a fix that Debian has not published yet, or one inside an npm package, still needs a
+     person. Local builds use the cache as before: pass `--build-arg OS_UPDATES=$(date +%s)` to refresh.
+
 ## Evidence
 
 `deploy/ci/boot-test.sh` (runs in CI on every pull request and before every release push) builds nothing itself; it

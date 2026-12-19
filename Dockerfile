@@ -49,7 +49,10 @@ CMD ["migrate", "deploy"]
 # ---------- 4. runtime ----------
 FROM ${NODE_IMAGE} AS runtime
 # Debian security updates published after the base image was built (the scan found fixed libpam and libzstd).
-RUN apt-get update && apt-get -y upgrade && apt-get clean && rm -rf /var/lib/apt/lists/*
+# OS_UPDATES is only a cache key: CI passes a value per run, so this layer is rebuilt instead of reusing an old cached
+# one without the newest fixes (found on 2026-12-19: login/passwd, CVE-2026-150246; ADR-049 update).
+ARG OS_UPDATES=local
+RUN echo "os updates: ${OS_UPDATES}" && apt-get update && apt-get -y upgrade && apt-get clean && rm -rf /var/lib/apt/lists/*
 # npm, npx and corepack are not needed to run the app; removing them removes their bundled dependencies (and CVEs).
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
