@@ -33,9 +33,9 @@
     "e2e": "npm run build && playwright test -c e2e/playwright.config.js"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "concurrently": "10.0.7",
-    "prettier": "3.9.10"
+    "@playwright/test": "1.66.0",
+    "concurrently": "10.1.0",
+    "prettier": "3.10.3"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
