@@ -42,7 +42,7 @@ const closed = () => new ConflictError('The request is already closed', 'SERVICE
 // Same normalized request -> same fingerprint (a hash: nothing readable is stored in it).
 export function fingerprintOf(input, customerPhone) {
   const body = [
-    input.groupSlug,
+    input.categorySlug,
     input.fullName,
     customerPhone,
     input.requestedName,
@@ -69,14 +69,14 @@ export async function submitRequest(input, idempotencyKey) {
   if (!customerPhone) throw new ValidationError([issue('phone', 'invalid_saudi_mobile')]);
   const fingerprint = fingerprintOf(input, customerPhone);
 
-  // A retry of a request that already worked gets the same reference, even if the group was switched off since.
+  // A retry of a request that already worked gets the same reference, even if the category was switched off since.
   const earlier = await repo.findByIdempotencyKey(idempotencyKey);
   if (earlier) return replay(earlier, fingerprint);
 
-  // The group comes from the page the customer was on, and must be publicly visible NOW. A made-up or hidden slug gets
+  // The category comes from the page the customer was on, and must be publicly visible NOW. A made-up or hidden slug gets
   // the same answer as an unknown one.
-  const group = await repo.findActiveGroupBySlug(input.groupSlug);
-  if (!group) throw new ValidationError([issue('groupSlug', 'invalid_group')]);
+  const category = await repo.findActiveCategoryBySlug(input.categorySlug);
+  if (!category) throw new ValidationError([issue('categorySlug', 'invalid_category')]);
 
   const statuses = [...OPEN_STATUSES];
   const open = await repo.countOpenByPhone(customerPhone, OPEN_PER_PHONE_WINDOW_HOURS, statuses);
@@ -89,7 +89,7 @@ export async function submitRequest(input, idempotencyKey) {
   }
   const duplicate = await repo.hasOpenDuplicate({
     customerPhone,
-    serviceGroupId: group.id,
+    categoryId: category.id,
     requestedName: input.requestedName,
     statuses,
   });
@@ -100,7 +100,7 @@ export async function submitRequest(input, idempotencyKey) {
   for (let attempt = 1; attempt <= MAX_REF_ATTEMPTS; attempt += 1) {
     const row = await repo.insertRequest({
       publicRef: generateRequestRef(),
-      serviceGroupId: group.id,
+      categoryId: category.id,
       customerName: input.fullName,
       customerPhone,
       requestedName: input.requestedName,
@@ -123,9 +123,9 @@ export async function submitRequest(input, idempotencyKey) {
 
 const iso = (date) => (date ? date.toISOString() : null);
 
-export async function listRequests({ status, groupId }) {
+export async function listRequests({ status, categoryId }) {
   const [rows, counts] = await Promise.all([
-    repo.listRequests({ status, groupId, take: ADMIN_LIST_SIZE }),
+    repo.listRequests({ status, categoryId, take: ADMIN_LIST_SIZE }),
     repo.countByStatus(),
   ]);
   const byStatus = { PENDING: 0, IN_REVIEW: 0, SERVICE_CREATED: 0, REJECTED: 0 };
@@ -137,9 +137,8 @@ export async function listRequests({ status, groupId }) {
       reference: r.publicRef,
       requestedName: r.requestedName,
       status: r.status,
-      groupId: r.serviceGroupId,
-      groupName: r.serviceGroup.nameAr,
-      categoryName: r.serviceGroup.category.nameAr,
+      categoryId: r.categoryId,
+      categoryName: r.category.nameAr,
       createdAt: iso(r.createdAt),
       notifiedAt: iso(r.notifiedAt),
       createdService: r.createdService
@@ -184,10 +183,9 @@ function detailView(row) {
     requestedName: row.requestedName,
     description: row.description,
     rejectReason: row.rejectReason,
-    groupId: row.serviceGroupId,
-    groupName: row.serviceGroup.nameAr,
-    categoryName: row.serviceGroup.category.nameAr,
-    groupActive: row.serviceGroup.active && row.serviceGroup.category.active,
+    categoryId: row.categoryId,
+    categoryName: row.category.nameAr,
+    categoryActive: row.category.active,
     createdAt: iso(row.createdAt),
     reviewedAt: iso(row.reviewedAt),
     reviewedBy: row.reviewedBy?.fullName ?? null,

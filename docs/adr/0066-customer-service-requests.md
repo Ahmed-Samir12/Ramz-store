@@ -14,6 +14,22 @@
    admin editor and repeated by the assistant ("المستندات المطلوبة"), which told customers to prepare papers the
    platform never receives.
 
+## Update 2026-12-19: one button per category, requests belong to a category
+
+The client asked for the button **once at the end of each service type** (category page: خدمات الأفراد, المنشآت…), not
+after every service group as first built. The text below describes the result.
+
+- **Why the data changed too, not only the button:** with one button per page there is no group to inherit. Guessing one
+  would store wrong data, and asking the customer to pick one is a question they cannot answer (they did not find the
+  service). So the request now points to the category, and the **admin** picks the group when creating the service.
+- **Migration `20261219090000_service_request_category`:** adds `category_id` (backfilled from the group), drops
+  `service_group_id`. A drop normally waits for a later release (ADR-050); here the table has never been released, and
+  both migrations ship together. A second migration was written instead of editing the first, which is already applied
+  to development databases (an edited migration fails the Prisma checksum).
+- **Pros:** a shorter, cleaner page; an honest record; a simpler admin filter. **Cons:** the admin has one more choice
+  (pre-selected when the category has a single visible group), and the request no longer hints at the group.
+- **What can go wrong:** once this is released, going back to groups would need a real expand/contract change.
+
 ## Decision
 
 ### 1. A dedicated module, not a booking
@@ -30,7 +46,7 @@ Table `service_requests`; enums `ServiceRequestStatus` (`PENDING`, `IN_REVIEW`, 
 | Column                                             | Why                                                                             |
 | -------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `public_ref` UNIQUE, CHECK `^SR-[…]{8}$`           | Opaque, random (CSPRNG, 31^8), not sequential; the only thing the customer sees |
-| `service_group_id` FK RESTRICT                     | The group of the page the customer was on                                       |
+| `category_id` FK RESTRICT                          | The category page (service type) the customer was on                            |
 | `customer_name`, `customer_phone`, `description`   | Personal data; blanked by retention / erase (`anonymized_at`)                   |
 | `requested_name`                                   | What the customer asked for; kept after anonymization (catalog data)            |
 | `idempotency_key` UNIQUE, `request_fingerprint`    | Same scheme as bookings (T2.3)                                                  |
@@ -43,22 +59,22 @@ CHECK constraints make illegal rows impossible, whatever the code does: `SERVICE
 `SERVICE_CREATED`, all who/when pairs, the phone format (or blank once anonymized) and every length.
 
 **One index**, `(status, created_at)`: the admin queue and every status filter (oldest first for open requests, newest
-first for closed), the per-status counts, and the retention scan. Not added, on purpose: a group index (the group
+first for closed), the per-status counts, and the retention scan. Not added, on purpose: a category index (the category
 filter is combined with a status and the table is small; revisit at ~100k rows), a phone index (the per-phone checks
 run on one submission at a time and the privacy script is rare; revisit with EXPLAIN when the table grows).
 `created_service_id` and the two other UNIQUEs already have their own index.
 
 ### 3. Public submission `POST /api/v1/service-requests`
 
-- Body `.strict()`: `groupSlug`, `fullName` (2–80), `phone` (≤32, normalized on the server with
+- Body `.strict()`: `categorySlug`, `fullName` (2–80), `phone` (≤32, normalized on the server with
   `shared/phone.js`), `requestedName` (2–120), `description` (10–1000, line breaks kept), honeypot `website`. A status,
   source, price, service id, admin id, email, branch or file field is a 400 `unrecognized_keys`.
-- The group is named by its **public slug** (the public catalog exposes no ids) and must be active in an active
-  category; anything else is the same 400 `invalid_group`.
+- The category is named by its **public slug** (the public catalog exposes no ids) and must be active; anything else is
+  the same 400 `invalid_category`.
 - Abuse: CSRF and the global limit (app.js), a per-IP limit of 5 per hour (every attempt counts), the
   `Idempotency-Key` header (booking's `requireIdempotencyKey`; a retry replays the same reference, a changed body with
   the same key is 409), at most 3 open requests per phone in 24 h (429 `TOO_MANY_SERVICE_REQUESTS`), and the same open
-  request (phone + group + name, case-insensitive) is a 409 `DUPLICATE_SERVICE_REQUEST`.
+  request (phone + category + name, case-insensitive) is a 409 `DUPLICATE_SERVICE_REQUEST`.
 - The insert is one statement with `ON CONFLICT DO NOTHING`, so a reference collision or a parallel retry never aborts
   anything; the service retries with a new reference or replays.
 - Answer: `{ request: { reference } }` only. Never the id or the phone. Nothing about the customer is logged.
@@ -69,10 +85,10 @@ run on one submission at a time and the privacy script is rare; revisit with EXP
 
 | Route                                                   | What                                                                                                                                                |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/service-requests?status=&groupId=`          | Queue and filters, plus counts per status. **No name, phone or description**                                                                        |
+| `GET /admin/service-requests?status=&categoryId=`       | Queue and filters, plus counts per status. **No name, phone or description**                                                                        |
 | `GET /admin/service-requests/:requestId`                | Detail with name, phone, WhatsApp link. **Every view audited** (`service_request.contact_viewed`, ADR-039 practice); none for an anonymized request |
 | `POST …/:requestId/review`                              | `PENDING → IN_REVIEW` (repeat: no change)                                                                                                           |
-| `POST …/:requestId/reject` `{ reason? }`                | `PENDING                                                                                                                                            | IN_REVIEW → REJECTED`, internal reason ≤ 500 (repeat: no change) |
+| `POST …/:requestId/reject` `{ reason? }`                | `PENDING` or `IN_REVIEW` → `REJECTED`, internal reason ≤ 500 (repeat: no change)                                                                    |
 | `POST …/:requestId/create-service` (admin service body) | Create, publish and link the service (below)                                                                                                        |
 | `POST …/:requestId/notified`                            | The admin confirms the WhatsApp message was sent (idempotent)                                                                                       |
 
@@ -125,7 +141,7 @@ then posts `…/notified`: one conditional UPDATE (`SERVICE_CREATED`, not notifi
 
 - **Retention:** the hourly retention job anonymizes requests **24 months after they were sent, whatever their
   status** (`SERVICE_REQUEST_DATA_MONTHS`, reusing the ticket period of ADR-042). Blanked: name, phone, description,
-  the internal reject reason (it may quote the customer), the idempotency data. Kept: reference, group, requested
+  the internal reject reason (it may quote the customer), the idempotency data. Kept: reference, category, requested
   name, status, dates, the created service, the audit log.
 - **Customer requests (ADR-055 script):** export and erase by ticket code + phone now also cover the service requests
   with that phone; a customer who never booked is verified with their request reference (`SR-…`) + phone, which
@@ -148,15 +164,15 @@ Services whose names contain "مستندات" (e.g. "تجهيز مستندات �
 
 ### 9. Client
 
-- `/c/:slug`: every service group is now always rendered (a group whose services the search hides says so) and ends
-  with the button "خدمة أخرى / لم تجد الخدمة المطلوبة؟". It toggles an in-place panel (disclosure: `aria-expanded`,
+- `/c/:slug`: the page ends with one button "خدمة أخرى / لم تجد الخدمة المطلوبة؟", after the last group; it stays when the
+  search matches nothing or the category is empty. It toggles an in-place panel (disclosure: `aria-expanded`,
   `aria-controls`, focus moved to the form heading, then to the result) instead of a modal: no focus trap to get wrong
-  on phones and screen readers. The form sends the group's slug, the four fields, the honeypot and an
+  on phones and screen readers. The form sends the category's slug, the four fields, the honeypot and an
   `Idempotency-Key`; Arabic client-side checks mirror the server limits; the success panel shows the reference.
-- Admin: menu item "طلبات الخدمات الجديدة", `/admin/service-requests` (status tabs with counts, group filter),
+- Admin: menu item "طلبات الخدمات الجديدة", `/admin/service-requests` (status tabs with counts, category filter),
   `/admin/service-requests/:id` (customer, actions, published service, WhatsApp and confirmation),
   `/admin/service-requests/:id/create-service` (the **same** `ServiceForm` as the catalog editor, pre-filled, only
-  visible groups, posting to the request route).
+  visible groups, the request's category first, posting to the request route).
 
 ## Pros
 
@@ -164,7 +180,7 @@ Services whose names contain "مستندات" (e.g. "تجهيز مستندات �
 - Database-enforced integrity: a double conversion or a status without its columns is impossible, not just unlikely.
 - Proven concurrency: 5 rounds × 3 admins converting the same request at once → exactly one service each round.
 - No new dependency, no new configuration, no automatic WhatsApp, no customer account, no file upload.
-- The public endpoint reveals nothing: an opaque reference, no ids, no phone, one answer for every bad group.
+- The public endpoint reveals nothing: an opaque reference, no ids, no phone, one answer for every bad category.
 
 ## Cons
 
@@ -200,8 +216,10 @@ Services whose names contain "مستندات" (e.g. "تجهيز مستندات �
   Rejected in favour of exporting the transaction-scoped function.
 - **A modal dialog** for the form: more focus-management code and worse on small screens; the disclosure panel is
   simpler and equally accessible.
-- **Group id in the public body:** the public catalog has no ids; exposing them only for this form would leak internal
+- **Category id in the public body:** the public catalog has no ids; exposing them only for this form would leak internal
   ids for nothing. The slug is already public and unique.
+- **A button after every service group** (first version, 2026-12-18): repeated up to seven times on one page; the client
+  asked for one. **A group select in the form:** asks the customer something they cannot know. Both rejected.
 - **Drop `required_docs_ar` now:** breaks the previous release during a rollback (ADR-050). Deferred to the contract
   step.
 

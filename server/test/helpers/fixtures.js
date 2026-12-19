@@ -43,7 +43,7 @@ export async function createCatalog() {
     addressAr: 'عنوان',
     weeklyHours: WEEK_9_TO_5,
   });
-  return { service, branch };
+  return { category, service, branch };
 }
 
 export function createBranch(slug, over = {}) {
@@ -131,13 +131,13 @@ export const eventTypes = async (ticketId) => (await eventsOf(ticketId)).map((e)
 export const auditRows = (action) =>
   prisma.auditLog.findMany({ where: { action }, orderBy: { id: 'asc' } });
 
-// ADR-066: a customer service request row in the group of ctx.service. Defaults: PENDING, a valid reference, the same
+// ADR-066: a customer service request row in the category of ctx.service. Defaults: PENDING, a valid reference, the same
 // customer phone as createTicket. `daysAgo` moves created_at back (retention tests).
 export function createServiceRequest(ctx, { daysAgo = 0, ...over } = {}) {
   return prisma.serviceRequest.create({
     data: {
       publicRef: generateRequestRef(),
-      serviceGroupId: ctx.service.serviceGroupId,
+      categoryId: ctx.category.id,
       customerName: 'طالب خدمة سري',
       customerPhone: '966501234567',
       requestedName: 'خدمة جديدة',

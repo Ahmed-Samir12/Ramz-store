@@ -211,7 +211,7 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       chart resize throttle, chart chunk preload, `usePolling` replaced-loop fix, tests. **Follow-ups (open):**
 - [x] Customer service requests and removal of required documents (ADR-066), 2026-12-18, branch
       `feat/customer-service-requests`. Additive migration `20261218100000_service_requests`, module
-      `service-requests`, public form on every service group, admin queue/detail/create-from-request reusing the
+      `service-requests`, public form at the end of each category page (2026-12-19; first built per group), admin queue/detail/create-from-request reusing the
       service editor, manual WhatsApp with an audited "sent" confirmation, retention and privacy script coverage,
       documents removed from editor, admin API, service page, homepage, chat widget and assistant. **Still open:**
       owner decisions in ADR-066 (retention period, phone-only identity, privacy notice); contract step (drop

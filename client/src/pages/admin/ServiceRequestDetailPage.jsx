@@ -192,9 +192,9 @@ function RequestDetail({ request, reload }) {
               {request.anonymized ? '—' : request.description}
             </span>
           </Row>
-          <Row label="المجموعة">
-            {request.categoryName} / {request.groupName}
-            {!request.groupActive && ' (موقوفة)'}
+          <Row label="التصنيف">
+            {request.categoryName}
+            {!request.categoryActive && ' (موقوفة)'}
           </Row>
           <Row label="تاريخ الإرسال">{formatDateTime(request.createdAt)}</Row>
           {request.reviewedAt && (

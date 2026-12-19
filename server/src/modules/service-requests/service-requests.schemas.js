@@ -12,12 +12,12 @@ import {
 
 // POST /api/v1/service-requests (public, ADR-066).
 // `.strict()`: a body that carries a status, a source, a price, a service id, an admin id, an email, a branch or a file
-// is refused with 400, never silently ignored. The group is named by its public slug (the public catalog has no ids)
+// is refused with 400, never silently ignored. The category is named by its public slug (the public catalog has no ids)
 // and checked against the ACTIVE catalog on the server. The phone is normalized on the server (shared/phone.js); here
 // it is only bounded. `website` is the honeypot, as on the booking and review forms.
 export const submitBody = z
   .object({
-    groupSlug: slugParam,
+    categorySlug: slugParam,
     fullName: plainText(NAME_MIN, NAME_MAX),
     phone: z.string().trim().min(1).max(32),
     requestedName: plainText(REQUESTED_NAME_MIN, REQUESTED_NAME_MAX),
@@ -30,11 +30,11 @@ export const requestIdParams = z.object({ requestId: pgIdParam }).strict();
 
 const STATUSES = ['PENDING', 'IN_REVIEW', 'SERVICE_CREATED', 'REJECTED'];
 
-// GET /api/v1/admin/service-requests?status=PENDING&groupId=3. No status = every status.
+// GET /api/v1/admin/service-requests?status=PENDING&categoryId=3. No status = every status.
 export const adminListQuery = z
   .object({
     status: z.enum(STATUSES).optional(),
-    groupId: pgIdParam.optional(),
+    categoryId: pgIdParam.optional(),
   })
   .strict();
 

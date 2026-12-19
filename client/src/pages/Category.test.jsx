@@ -96,7 +96,7 @@ describe('Category page', () => {
     expect(screen.queryByLabelText('ابحث عن خدمة')).not.toBeInTheDocument();
   });
 
-  it('filters a long list as the visitor types, ignoring Arabic letter forms; a group without matches keeps its request button', async () => {
+  it('filters a long list as the visitor types, ignoring Arabic letter forms, and hides empty groups', async () => {
     const user = userEvent.setup();
     renderCategory(LARGE);
     const search = await screen.findByLabelText('ابحث عن خدمة');
@@ -107,12 +107,7 @@ describe('Category page', () => {
     expect(screen.getByRole('link', { name: 'ترجمة شهادة' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'طباعة بحث' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'الشهادات' })).toBeInTheDocument();
-    // ADR-066: the group stays, says it has no match, and still offers the custom request.
-    const printing = screen.getByRole('region', { name: 'الطباعة' });
-    expect(
-      within(printing).getByText('لا توجد خدمات تطابق بحثك في هذه المجموعة.'),
-    ).toBeInTheDocument();
-    expect(within(printing).getByRole('button', { name: CTA })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'الطباعة' })).not.toBeInTheDocument();
   });
 
   it('tells the visitor when nothing matches, and brings the list back when cleared', async () => {
@@ -138,16 +133,14 @@ describe('Category page', () => {
 
 // ADR-066: "خدمة أخرى / لم تجد الخدمة المطلوبة؟" after every service group.
 describe('custom service request', () => {
-  const groupRegion = (name) => screen.getByRole('region', { name });
-
-  async function openForm(user, group = 'الطباعة', routes = {}) {
+  async function openForm(user, routes = {}) {
     const server = renderCategory(LARGE, routes);
     await screen.findByRole('heading', { level: 1 });
-    const button = within(groupRegion(group)).getByRole('button', { name: CTA });
+    const button = screen.getByRole('button', { name: CTA });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    return { server, form: within(groupRegion(group)).getByRole('form') };
+    return { server, form: screen.getByRole('form') };
   }
 
   async function fill(user, form, over = {}) {
@@ -163,14 +156,19 @@ describe('custom service request', () => {
     }
   }
 
-  it('every group has its own button, even when the search matches nothing', async () => {
+  it('shows ONE button after the last group of the category, even when the search matches nothing', async () => {
     const user = userEvent.setup();
     renderCategory(LARGE);
     const search = await screen.findByLabelText('ابحث عن خدمة');
-    expect(screen.getAllByRole('button', { name: CTA })).toHaveLength(2);
+    const button = screen.getByRole('button', { name: CTA }); // throws when there is more than one
+    const regions = screen.getAllByRole('region');
+    expect(regions).toHaveLength(2);
+    for (const region of regions) {
+      expect(region).not.toContainElement(button);
+      expect(region.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
     await user.type(search, 'zzz');
-    expect(screen.getAllByRole('button', { name: CTA })).toHaveLength(2);
-    expect(within(groupRegion('الشهادات')).getByRole('button', { name: CTA })).toBeVisible();
+    expect(screen.getByRole('button', { name: CTA })).toBeVisible();
   });
 
   it('asks only for name, mobile, service and description: no email, branch or file fields', async () => {
@@ -197,9 +195,9 @@ describe('custom service request', () => {
     expect(server.calls.filter((c) => c.method === 'POST')).toEqual([]);
   });
 
-  it('sends the group of the clicked button with an Idempotency-Key, and shows the reference', async () => {
+  it('sends the category of the page with an Idempotency-Key, and shows the reference', async () => {
     const user = userEvent.setup();
-    const { server, form } = await openForm(user, 'الطباعة', {
+    const { server, form } = await openForm(user, {
       'POST /service-requests': [201, { request: { reference: 'SR-ABCD2345' } }],
     });
     await fill(user, form);
@@ -211,7 +209,7 @@ describe('custom service request', () => {
     const post = server.calls.find((c) => c.method === 'POST');
     expect(post.path).toBe('/service-requests');
     expect(post.body).toEqual({
-      groupSlug: 'print',
+      categorySlug: 'student',
       fullName: 'سارة',
       phone: '0501234567',
       requestedName: 'تجليد حراري',
@@ -226,7 +224,7 @@ describe('custom service request', () => {
   it('shows the busy state, then the server error, and keeps the typed values', async () => {
     const user = userEvent.setup();
     let release;
-    const { form } = await openForm(user, 'الشهادات', {
+    const { form } = await openForm(user, {
       'POST /service-requests': () =>
         new Promise((resolve) => {
           release = () =>
@@ -243,7 +241,7 @@ describe('custom service request', () => {
 
   it('shows the server field error for a refused phone', async () => {
     const user = userEvent.setup();
-    const { form } = await openForm(user, 'الطباعة', {
+    const { form } = await openForm(user, {
       'POST /service-requests': [
         400,
         {

@@ -176,8 +176,8 @@ test (recommended), PDPL items (T8.4).
 - New public write `POST /api/v1/service-requests`: CSRF, global limit, 5 per IP per hour (every attempt counts),
   `Idempotency-Key` UUID header (replay or 409 on a changed body), strict body (a status, source, price, service id,
   admin id, email, branch or file field is refused), honeypot, server-side Saudi mobile normalization, at most 3 open
-  requests per phone in 24 h, open-duplicate check. Group named by its public slug, checked active with its
-  category; one answer for every bad group. Answer: an opaque `SR-` reference (CSPRNG, 31^8), never the id.
+  requests per phone in 24 h, open-duplicate check. Category named by its public slug and checked
+  active; one answer for every bad category. Answer: an opaque `SR-` reference (CSPRNG, 31^8), never the id.
 - No ticket, payment or payment intent is created. No upload of any kind. No customer field is logged.
 - Admin routes behind `requireStaff → requirePasswordChanged → requireAdmin` (and the `/admin` gate), CSRF,
   per-admin read and write limits. The list has no name, phone or description; every detail view writes

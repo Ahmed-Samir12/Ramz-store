@@ -13,13 +13,13 @@ import { prisma } from '../../database/prisma.js';
 
 // ---- public side ---------------------------------------------------------------------------------
 
-// The group a customer clicked, only if it is publicly visible right now (group AND its category active, the same rule
-// as the public catalog). Answers { id, nameAr } or null.
+// The category page the customer was on, only if it is publicly visible right now (the same rule as the public catalog).
+// Answers { id } or null.
 /** @param {string} slug @param {Db} [db] */
-export function findActiveGroupBySlug(slug, db = prisma) {
-  return db.serviceGroup.findFirst({
-    where: { slug, active: true, category: { active: true } },
-    select: { id: true, nameAr: true },
+export function findActiveCategoryBySlug(slug, db = prisma) {
+  return db.category.findFirst({
+    where: { slug, active: true },
+    select: { id: true },
   });
 }
 
@@ -42,16 +42,16 @@ export async function countOpenByPhone(customerPhone, hours, statuses, db = pris
   return /** @type {{ n: number }[]} */ (rows)[0].n;
 }
 
-// The same customer, the same group and the same requested name (case-insensitive), still waiting.
-/** @param {{ customerPhone: string, serviceGroupId: number, requestedName: string, statuses: readonly string[] }} q @param {Db} [db] */
+// The same customer, the same category and the same requested name (case-insensitive), still waiting.
+/** @param {{ customerPhone: string, categoryId: number, requestedName: string, statuses: readonly string[] }} q @param {Db} [db] */
 export async function hasOpenDuplicate(
-  { customerPhone, serviceGroupId, requestedName, statuses },
+  { customerPhone, categoryId, requestedName, statuses },
   db = prisma,
 ) {
   const rows = await db.$queryRaw`
     SELECT 1 FROM service_requests
     WHERE customer_phone = ${customerPhone}
-      AND service_group_id = ${serviceGroupId}
+      AND category_id = ${categoryId}
       AND lower(requested_name) = lower(${requestedName})
       AND status::text = ANY(${statuses})
     LIMIT 1`;
@@ -61,7 +61,7 @@ export async function hasOpenDuplicate(
 // One statement, no transaction: ON CONFLICT DO NOTHING covers both unique columns (public_ref, idempotency_key), so a
 // collision answers null instead of an error, and the caller decides (another reference, or a replay).
 /**
- * @param {{ publicRef: string, serviceGroupId: number, customerName: string, customerPhone: string,
+ * @param {{ publicRef: string, categoryId: number, customerName: string, customerPhone: string,
  *   requestedName: string, description: string, idempotencyKey: string, fingerprint: string }} data
  * @param {Db} [db]
  * @returns {Promise<{ publicRef: string, createdAt: Date } | null>}
@@ -69,10 +69,10 @@ export async function hasOpenDuplicate(
 export async function insertRequest(data, db = prisma) {
   const rows = await db.$queryRaw`
     INSERT INTO service_requests (
-      public_ref, service_group_id, customer_name, customer_phone, requested_name, description,
+      public_ref, category_id, customer_name, customer_phone, requested_name, description,
       status, source, idempotency_key, request_fingerprint, updated_at
     ) VALUES (
-      ${data.publicRef}, ${data.serviceGroupId}, ${data.customerName}, ${data.customerPhone},
+      ${data.publicRef}, ${data.categoryId}, ${data.customerName}, ${data.customerPhone},
       ${data.requestedName}, ${data.description}, 'PENDING', 'WEBSITE', ${data.idempotencyKey}::uuid,
       ${data.fingerprint}, now()
     )
@@ -90,22 +90,22 @@ const listSelect = {
   status: true,
   createdAt: true,
   notifiedAt: true,
-  serviceGroupId: true,
-  serviceGroup: { select: { nameAr: true, category: { select: { nameAr: true } } } },
+  categoryId: true,
+  category: { select: { nameAr: true } },
   createdService: { select: { slug: true, nameAr: true } },
 };
 
 /**
- * @param {{ status?: string, groupId?: number, take: number }} filter
+ * @param {{ status?: string, categoryId?: number, take: number }} filter
  * @param {Db} [db]
  */
-export function listRequests({ status, groupId, take }, db = prisma) {
+export function listRequests({ status, categoryId, take }, db = prisma) {
   // Open requests are a queue: oldest first. Closed ones are history: newest first.
   const open = status === 'PENDING' || status === 'IN_REVIEW';
   return db.serviceRequest.findMany({
     where: {
       ...(status ? { status: /** @type {any} */ (status) } : {}),
-      ...(groupId ? { serviceGroupId: groupId } : {}),
+      ...(categoryId ? { categoryId } : {}),
     },
     select: listSelect,
     orderBy: [{ createdAt: open ? 'asc' : 'desc' }, { id: open ? 'asc' : 'desc' }],
@@ -139,14 +139,8 @@ export function findDetail(id, db = prisma) {
       decidedAt: true,
       notifiedAt: true,
       anonymizedAt: true,
-      serviceGroupId: true,
-      serviceGroup: {
-        select: {
-          nameAr: true,
-          active: true,
-          category: { select: { nameAr: true, active: true } },
-        },
-      },
+      categoryId: true,
+      category: { select: { nameAr: true, active: true } },
       createdService: {
         select: {
           id: true,
@@ -232,7 +226,7 @@ export function markNotified(id, actorId, db) {
 // ---- privacy (ADR-055 + ADR-066) -----------------------------------------------------------------
 
 // What "remove the customer's data" means for a request: name, phone, description, the internal reject reason (it may
-// quote the customer) and the idempotency data. Kept: the reference, group, requested service name (it is catalog
+// quote the customer) and the idempotency data. Kept: the reference, category, requested service name (it is catalog
 // data: the service that was published from it), status, dates, the created service and who did what.
 
 // Retention: requests created more than `months` months ago, whatever their status (a request nobody answered in two
@@ -268,7 +262,7 @@ export function findByPhone(customerPhone, db = prisma) {
       requestedName: true,
       description: true,
       createdAt: true,
-      serviceGroup: { select: { nameAr: true } },
+      category: { select: { nameAr: true } },
     },
     orderBy: { createdAt: 'asc' },
   });

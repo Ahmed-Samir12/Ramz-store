@@ -222,7 +222,7 @@ export async function exportCustomerData({ code, phone, staffEmail }, db = prism
     serviceRequests: requests.map((r) => ({
       reference: r.publicRef,
       status: r.status,
-      group: r.serviceGroup.nameAr,
+      category: r.category.nameAr,
       name: r.customerName,
       phone: r.customerPhone,
       requestedService: r.requestedName,

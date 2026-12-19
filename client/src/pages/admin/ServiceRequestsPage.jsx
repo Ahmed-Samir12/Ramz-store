@@ -16,10 +16,10 @@ const TABS = [
   { key: 'ALL', label: 'الكل' },
 ];
 
-function listPath(status, groupId) {
+function listPath(status, categoryId) {
   const params = new URLSearchParams();
   if (status !== 'ALL') params.set('status', status);
-  if (groupId) params.set('groupId', groupId);
+  if (categoryId) params.set('categoryId', categoryId);
   const query = params.toString();
   return `/admin/service-requests${query ? `?${query}` : ''}`;
 }
@@ -29,9 +29,9 @@ function listPath(status, groupId) {
 export function ServiceRequestsPage() {
   usePageTitle('طلبات الخدمات الجديدة');
   const [status, setStatus] = useState('PENDING');
-  const [groupId, setGroupId] = useState('');
-  const { data, error, loading } = useApi(listPath(status, groupId));
-  const groupsQuery = useApi('/admin/service-groups');
+  const [categoryId, setCategoryId] = useState('');
+  const { data, error, loading } = useApi(listPath(status, categoryId));
+  const categoriesQuery = useApi('/admin/categories');
 
   const counts = data?.counts;
   const tabs = TABS.map((tab) =>
@@ -49,16 +49,16 @@ export function ServiceRequestsPage() {
       </DashboardHeader>
 
       <div className="field dash-filter">
-        <label htmlFor="request-group-filter">المجموعة</label>
+        <label htmlFor="request-category-filter">التصنيف</label>
         <select
-          id="request-group-filter"
-          value={groupId}
-          onChange={(event) => setGroupId(event.target.value)}
+          id="request-category-filter"
+          value={categoryId}
+          onChange={(event) => setCategoryId(event.target.value)}
         >
-          <option value="">كل المجموعات</option>
-          {(groupsQuery.data?.groups ?? []).map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.category.nameAr} / {group.nameAr}
+          <option value="">كل التصنيفات</option>
+          {(categoriesQuery.data?.categories ?? []).map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.nameAr}
             </option>
           ))}
         </select>
@@ -89,7 +89,7 @@ export function ServiceRequestsPage() {
               <tr>
                 <th scope="col">رقم الطلب</th>
                 <th scope="col">الخدمة المطلوبة</th>
-                <th scope="col">المجموعة</th>
+                <th scope="col">التصنيف</th>
                 <th scope="col">تاريخ الإرسال</th>
                 <th scope="col">الحالة</th>
               </tr>
@@ -103,9 +103,7 @@ export function ServiceRequestsPage() {
                     </Link>
                   </td>
                   <td>{r.requestedName}</td>
-                  <td>
-                    {r.categoryName} / {r.groupName}
-                  </td>
+                  <td>{r.categoryName}</td>
                   <td>{formatDateTime(r.createdAt)}</td>
                   <td>
                     {REQUEST_STATUS[r.status] ?? r.status}

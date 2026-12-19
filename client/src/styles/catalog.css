@@ -423,17 +423,9 @@
   font-size: var(--text-sm);
 }
 
-/* ADR-066: the custom-request button after every service group, and its form. */
-.svc-group + .svc-group {
+/* ADR-066: the custom-request button, once at the end of a category page, and its form. */
+.svc-request-block {
   margin-block-start: var(--space-6);
-}
-
-.svc-group__empty {
-  margin-block: var(--space-3);
-}
-
-.svc-group__request {
-  margin-block-start: var(--space-4);
 }
 
 .svc-request-cta {

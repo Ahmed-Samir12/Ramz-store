@@ -19,7 +19,7 @@ export async function submit(req, res) {
   res.status(created ? 201 : 200).json({ request: { reference } });
 }
 
-// GET /api/v1/admin/service-requests?status=&groupId=
+// GET /api/v1/admin/service-requests?status=&categoryId=
 export async function adminList(req, res) {
   res.json(await service.listRequests(req.validated.query));
 }

@@ -11,18 +11,37 @@ afterEach(() => vi.unstubAllGlobals());
 const ME = { staff: { id: 1, fullName: 'مدير', role: 'ADMIN', mustChangePassword: false } };
 const GROUPS = {
   groups: [
-    { id: 7, nameAr: 'الطباعة', active: true, category: { nameAr: 'الطلابية', active: true } },
-    { id: 8, nameAr: 'قديمة', active: false, category: { nameAr: 'الطلابية', active: true } },
+    {
+      id: 9,
+      categoryId: 4,
+      nameAr: 'عقود',
+      active: true,
+      category: { nameAr: 'المنشآت', active: true },
+    },
+    {
+      id: 7,
+      categoryId: 3,
+      nameAr: 'الطباعة',
+      active: true,
+      category: { nameAr: 'الطلابية', active: true },
+    },
+    {
+      id: 8,
+      categoryId: 3,
+      nameAr: 'قديمة',
+      active: false,
+      category: { nameAr: 'الطلابية', active: true },
+    },
   ],
 };
+const CATEGORIES = { categories: [{ id: 3, nameAr: 'الطلابية', active: true }] };
 const COUNTS = { PENDING: 1, IN_REVIEW: 0, SERVICE_CREATED: 1, REJECTED: 0 };
 const ROW = {
   id: 5,
   reference: 'SR-ABCD2345',
   requestedName: 'تجليد حراري',
   status: 'PENDING',
-  groupId: 7,
-  groupName: 'الطباعة',
+  categoryId: 3,
   categoryName: 'الطلابية',
   createdAt: '2026-12-18T09:00:00.000Z',
   notifiedAt: null,
@@ -35,7 +54,7 @@ const DETAIL = {
   customerPhone: '966501234567',
   description: 'تجليد حراري للبحث الجامعي.',
   rejectReason: null,
-  groupActive: true,
+  categoryActive: true,
   reviewedAt: null,
   reviewedBy: null,
   decidedAt: null,
@@ -64,7 +83,12 @@ const CONVERTED = {
 };
 
 function renderAt(path, routes) {
-  const server = fakeApi({ 'GET /staff/me': ME, 'GET /admin/service-groups': GROUPS, ...routes });
+  const server = fakeApi({
+    'GET /staff/me': ME,
+    'GET /admin/service-groups': GROUPS,
+    'GET /admin/categories': CATEGORIES,
+    ...routes,
+  });
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -74,7 +98,7 @@ function renderAt(path, routes) {
 }
 
 describe('admin: service requests queue', () => {
-  it('is in the admin menu and lists requests with reference, service, group, date and status (no phone)', async () => {
+  it('is in the admin menu and lists requests with reference, service, category, date and status (no phone)', async () => {
     renderAt('/admin/service-requests', {
       'GET /admin/service-requests?status=PENDING': { requests: [ROW], counts: COUNTS },
     });
@@ -92,7 +116,7 @@ describe('admin: service requests queue', () => {
       '/admin/service-requests/5',
     );
     expect(within(table).getByText('تجليد حراري')).toBeInTheDocument();
-    expect(within(table).getByText('الطلابية / الطباعة')).toBeInTheDocument();
+    expect(within(table).getByText('الطلابية')).toBeInTheDocument();
     expect(within(table).getByText('جديد')).toBeInTheDocument();
     expect(table).not.toHaveTextContent('966501234567');
     expect(screen.getByRole('button', { name: 'جديدة (1)' })).toHaveAttribute(
@@ -101,12 +125,12 @@ describe('admin: service requests queue', () => {
     );
   });
 
-  it('filters by status and by group', async () => {
+  it('filters by status and by category', async () => {
     const user = userEvent.setup();
     const server = renderAt('/admin/service-requests', {
       'GET /admin/service-requests?status=PENDING': { requests: [ROW], counts: COUNTS },
       'GET /admin/service-requests?status=SERVICE_CREATED': { requests: [], counts: COUNTS },
-      'GET /admin/service-requests?status=SERVICE_CREATED&groupId=7': {
+      'GET /admin/service-requests?status=SERVICE_CREATED&categoryId=3': {
         requests: [],
         counts: COUNTS,
       },
@@ -115,7 +139,7 @@ describe('admin: service requests queue', () => {
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: /أُنشئت الخدمة/ }));
     expect(await screen.findByText('لا توجد طلبات في هذه القائمة.')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('المجموعة'), '7');
+    await user.selectOptions(screen.getByLabelText('التصنيف'), '3');
     await user.click(screen.getByRole('button', { name: 'الكل' }));
     const paths = server.calls
       .map((c) => c.path)
@@ -124,8 +148,8 @@ describe('admin: service requests queue', () => {
       expect.arrayContaining([
         '/admin/service-requests?status=PENDING',
         '/admin/service-requests?status=SERVICE_CREATED',
-        '/admin/service-requests?status=SERVICE_CREATED&groupId=7',
-        '/admin/service-requests?groupId=7',
+        '/admin/service-requests?status=SERVICE_CREATED&categoryId=3',
+        '/admin/service-requests?categoryId=3',
       ]),
     );
   });
@@ -219,7 +243,12 @@ describe('admin: create a service from a request', () => {
     expect(await screen.findByLabelText('اسم الخدمة')).toHaveValue('تجليد حراري');
     expect(screen.getByLabelText('الوصف')).toHaveValue('تجليد حراري للبحث الجامعي.');
     const group = screen.getByLabelText('التصنيف / المجموعة');
-    expect(group).toHaveValue('7');
+    expect(group).toHaveValue('7'); // the only visible group of the request's category
+    const order = within(group)
+      .getAllByRole('option')
+      .map((option) => option.value)
+      .filter(Boolean);
+    expect(order).toEqual(['7', '9']); // the request's category first
     expect(within(group).queryByRole('option', { name: /قديمة/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('المستندات المطلوبة')).not.toBeInTheDocument();
     // The visual booking-form builder is there (same editor as the catalog).

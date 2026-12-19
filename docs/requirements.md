@@ -38,8 +38,8 @@ Out of scope for v1: performing government services online, collecting governmen
 - FR-13 The admin dashboard shows overall stats, employee performance and live availability.
 - FR-14 Admins manage categories, services, branches and employees, and can reassign tickets.
 - FR-15 Clients can track a ticket with its code and phone number.
-- FR-16 (ADR-066) Under every service group of a category page, a client who did not find a service can request one:
-  full name, Saudi mobile, requested service name and a description; the group comes from the page. No email, branch,
+- FR-16 (ADR-066) At the end of each category page (once), a client who did not find a service can request one:
+  full name, Saudi mobile, requested service name and a description; the category comes from the page. No email, branch,
   documents or files. The client gets an opaque reference (SR-XXXXXXXX). It is not a booking and nothing is paid.
 - FR-17 (ADR-066) Admins see the requests (طلبات الخدمات الجديدة), mark one under review, reject it with an optional
   reason, or create the service from it with the normal service editor (price, pricing model, booking form). The new

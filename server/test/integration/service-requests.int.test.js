@@ -31,7 +31,7 @@ const PHONE_TYPED = '05 0123 4567';
 const PHONE_STORED = '966501234567';
 
 const body = (over = {}) => ({
-  groupSlug: 'g', // createCatalog's group
+  categorySlug: 'c', // createCatalog's category
   fullName: 'سارة العميلة',
   phone: PHONE_TYPED,
   requestedName: 'تجديد رخصة القيادة',
@@ -115,7 +115,7 @@ integrationDescribe('customer service requests (ADR-066)', () => {
         status: 'PENDING',
         source: 'WEBSITE',
         customerPhone: PHONE_STORED,
-        serviceGroupId: ctx.service.serviceGroupId,
+        categoryId: ctx.category.id,
         createdServiceId: null,
       });
       // Not a booking: no ticket, payment or payment intent anywhere.
@@ -137,32 +137,22 @@ integrationDescribe('customer service requests (ADR-066)', () => {
       }
     });
 
-    it('refuses an unknown, inactive or hidden-category group with one answer', async () => {
+    it('refuses an unknown or hidden category with one answer', async () => {
       const v = await visitor();
-      const unknown = await v.submit(body({ groupSlug: 'nope' }));
+      const unknown = await v.submit(body({ categorySlug: 'nope' }));
       expect(unknown.status).toBe(400);
       expect(unknown.body.error.details[0]).toMatchObject({
-        path: 'groupSlug',
-        message: 'invalid_group',
+        path: 'categorySlug',
+        message: 'invalid_category',
       });
 
-      await prisma.serviceGroup.update({
-        where: { id: ctx.service.serviceGroupId },
-        data: { active: false },
-      });
-      expect((await v.submit(body())).body.error.details[0].message).toBe('invalid_group');
-
-      await prisma.serviceGroup.update({
-        where: { id: ctx.service.serviceGroupId },
-        data: { active: true },
-      });
       await prisma.category.updateMany({ data: { active: false } });
-      expect((await v.submit(body())).body.error.details[0].message).toBe('invalid_group');
+      expect((await v.submit(body())).body.error.details[0].message).toBe('invalid_category');
       expect(await prisma.serviceRequest.count()).toBe(0);
     });
 
     it('refuses missing, too long and unexpected fields (status, source, price, ids, email, branch, files)', async () => {
-      for (const field of ['fullName', 'phone', 'requestedName', 'description', 'groupSlug']) {
+      for (const field of ['fullName', 'phone', 'requestedName', 'description', 'categorySlug']) {
         const { [field]: _gone, ...rest } = body();
         expect((await attempt(rest)).status, field).toBe(400);
       }
@@ -176,6 +166,7 @@ integrationDescribe('customer service requests (ADR-066)', () => {
         { price: '1' },
         { serviceId: 1 },
         { serviceGroupId: 1 },
+        { categoryId: 1 },
         { adminId: 1 },
         { email: 'a@b.co' },
         { branchId: 1 },
@@ -319,7 +310,7 @@ integrationDescribe('customer service requests (ADR-066)', () => {
       expect((await admin.get('/service-requests/999999')).status).toBe(404);
     });
 
-    it('filters by status and group; unknown query keys are refused', async () => {
+    it('filters by status and category; unknown query keys are refused', async () => {
       await createServiceRequest(ctx);
       await createServiceRequest(ctx, {
         status: 'REJECTED',
@@ -330,9 +321,9 @@ integrationDescribe('customer service requests (ADR-066)', () => {
       expect((await admin.get('/service-requests')).body.requests).toHaveLength(2);
       expect((await admin.get('/service-requests?status=REJECTED')).body.requests).toHaveLength(1);
       expect(
-        (await admin.get(`/service-requests?groupId=${ctx.service.serviceGroupId}`)).body.requests,
+        (await admin.get(`/service-requests?categoryId=${ctx.category.id}`)).body.requests,
       ).toHaveLength(2);
-      expect((await admin.get('/service-requests?groupId=99999')).body.requests).toHaveLength(0);
+      expect((await admin.get('/service-requests?categoryId=99999')).body.requests).toHaveLength(0);
       expect((await admin.get('/service-requests?status=NOPE')).status).toBe(400);
       expect((await admin.get('/service-requests?phone=1')).status).toBe(400);
     });

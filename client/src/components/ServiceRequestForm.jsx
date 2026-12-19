@@ -41,10 +41,10 @@ export function checkRequest(values) {
 
 const EMPTY = { fullName: '', phone: '', requestedName: '', description: '' };
 
-// "خدمة أخرى / لم تجد الخدمة المطلوبة؟" (ADR-066): a customer asks the office to add a service to THIS group. The group
-// is fixed by the page (its public slug); the server checks it is an active group. No email, branch, documents or
+// "خدمة أخرى / لم تجد الخدمة المطلوبة؟" (ADR-066): a customer asks the office to add a service to THIS category. The
+// category is fixed by the page (its public slug); the server checks it is an active one. No email, branch, documents or
 // files: the office only needs a name and a mobile number to reply on WhatsApp. Not a booking: nothing is paid.
-export function ServiceRequestForm({ groupSlug, groupName, onClose }) {
+export function ServiceRequestForm({ categorySlug, categoryName, onClose }) {
   const [values, setValues] = useState(EMPTY);
   const [website, setWebsite] = useState(''); // honeypot
   const [clientErrors, setClientErrors] = useState({});
@@ -73,7 +73,7 @@ export function ServiceRequestForm({ groupSlug, groupName, onClose }) {
 
   const serverErrors = fieldErrors(submit.error);
   const errors = { ...serverErrors, ...clientErrors };
-  const headingId = `request-title-${groupSlug}`;
+  const headingId = `request-title-${categorySlug}`;
 
   function update(name, value) {
     setValues((current) => ({
@@ -89,7 +89,7 @@ export function ServiceRequestForm({ groupSlug, groupName, onClose }) {
     setClientErrors(found);
     if (Object.keys(found).length > 0) return;
     await submit.run({
-      groupSlug,
+      categorySlug,
       fullName: values.fullName.trim(),
       phone: values.phone.trim(),
       requestedName: values.requestedName.trim(),
@@ -139,7 +139,7 @@ export function ServiceRequestForm({ groupSlug, groupName, onClose }) {
   return (
     <section className="svc-request" aria-labelledby={headingId}>
       <h3 id={headingId} ref={headingRef} tabIndex={-1}>
-        اطلب خدمة غير موجودة في «{groupName}»
+        اطلب خدمة غير موجودة في «{categoryName}»
       </h3>
       <p className="muted">
         أخبرنا بالخدمة التي تحتاجها، وسيراجع المكتب طلبك ويتواصل معك. لا نطلب أي مستندات أو كلمات
@@ -195,9 +195,9 @@ export function ServiceRequestForm({ groupSlug, groupName, onClose }) {
 
         {/* Honeypot: hidden from people, but available to basic bots. */}
         <div className="booking-honeypot" aria-hidden="true">
-          <label htmlFor={`request-website-${groupSlug}`}>Website</label>
+          <label htmlFor={`request-website-${categorySlug}`}>Website</label>
           <input
-            id={`request-website-${groupSlug}`}
+            id={`request-website-${categorySlug}`}
             name="website"
             type="text"
             value={website}

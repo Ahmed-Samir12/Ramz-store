@@ -587,3 +587,10 @@
   requester). Required documents removed from the product (editor, admin API, service page, homepage, chat widget,
   assistant answers and eval set); the `required_docs_ar` column kept for expand/contract. Owner decisions left open:
   retention period of request contact data, phone-only requester identity, privacy notice, contract-step release.
+- **2026-12-19 (one request button per category, CI image scan; ADR-066 and ADR-049 updates):** (1) at the client's request
+  "خدمة أخرى / لم تجد الخدمة المطلوبة؟" now shows once at the end of each category page instead of after every service
+  group. Requests therefore belong to a category (`category_id`, migration `20261219090000_service_request_category`,
+  backfilled; the table was never released), the API takes `categorySlug`, the admin filters by category and chooses the
+  group when creating the service. (2) The pull request's image job failed on CVE-2026-150246 in `login`/`passwd`: not
+  caused by the branch; CI reused a cached `apt-get upgrade` layer older than the Debian fix. That layer is now rebuilt
+  on every CI and release run (`OS_UPDATES` build argument).

@@ -18,7 +18,7 @@ export const SUBMIT_WINDOW_MS = 60 * 60 * 1000;
 export const MAX_OPEN_PER_PHONE = 3;
 export const OPEN_PER_PHONE_WINDOW_HOURS = 24;
 
-// The same customer asking for the same service in the same group while the first request is still waiting is a
+// The same customer asking for the same service in the same category while the first request is still waiting is a
 // duplicate (a double submit from two tabs, or an impatient resend). Answered 409, nothing new is stored.
 export const OPEN_STATUSES = Object.freeze(['PENDING', 'IN_REVIEW']);
 
