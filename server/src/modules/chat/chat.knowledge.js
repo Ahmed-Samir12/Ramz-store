@@ -48,6 +48,7 @@ export function buildKnowledge(rows) {
           slug: service.slug,
           name: cleanText(service.nameAr),
           description: cleanText(service.descriptionAr),
+          documents: (service.requiredDocsAr ?? []).map(cleanText).filter(Boolean),
           price: formatPrices(service),
           categoryName: cleanText(category.nameAr),
           words: serviceWords(service),

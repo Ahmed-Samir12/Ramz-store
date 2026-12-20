@@ -48,15 +48,16 @@ describe('buildBody', () => {
     pricingModel: 'FIXED',
     price: ' 25.50 ',
     priceUnitLabel: 'ignored',
+    requiredDocs: 'الهوية\n\n  الإقامة  \n',
     sortOrder: '',
   };
   const fields = [{ ...createField('date', []), label: 'تاريخ' }];
 
-  it('keeps the price as text, drops the unit of a fixed price, and never sends documents (ADR-066)', () => {
+  it('keeps the price as text, drops the unit of a fixed price, and cleans the documents', () => {
     const { body } = buildBody(values, true, fields);
     expect(body.price).toBe('25.50');
     expect(body.priceUnitLabel).toBeNull();
-    expect(body).not.toHaveProperty('requiredDocsAr');
+    expect(body.requiredDocsAr).toEqual(['الهوية', 'الإقامة']);
     expect(body.formSchema).toEqual({
       fields: [{ name: fields[0].name, label: 'تاريخ', type: 'date', required: false }],
     });

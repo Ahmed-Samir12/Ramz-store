@@ -151,6 +151,9 @@ then posts `…/notified`: one conditional UPDATE (`SERVICE_CREATED`, not notifi
 
 ### 8. Required documents removed from the product (expand step)
 
+> **Superseded by [ADR-067](0067-required-documents-as-information.md) on 2026-12-20:** the lists are shown again, as
+> information only. The column stays and the contract step is cancelled. The text below is kept for history.
+
 Removed: the editor input and its state, the `requiredDocsAr` key of the admin create/update schemas (`.strict()` now
 refuses it), the service-page section and its CSS, the homepage and chat-widget wording, the field in the public
 catalog, booking-options and chat repositories, and the assistant's document lists. The assistant now answers a

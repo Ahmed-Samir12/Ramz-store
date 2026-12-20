@@ -8,8 +8,10 @@
 // - Matching is by slug only. A slug in the file and the database is UPDATED (only the fields that differ, so a
 //   second run plans nothing); a slug only in the file is CREATED.
 // - Rows only in the database are never changed or hidden: they are listed as "not in the file" for a human.
-// - An existing service keeps its booking form and required documents (an admin may have edited them). Only name,
-//   description, pricing, group, order and "active" follow the file.
+// - An existing service keeps its booking form (an admin may have edited it). Only name, description, pricing,
+//   group, order and "active" follow the file.
+// - Required documents (ADR-067) are written to an existing service only while its stored list is EMPTY, so a list an
+//   admin edited is never overwritten. A stored list that differs from the file is reported in `keptDocuments`.
 // - A group never moves to another category (the admin API forbids it too): that is an error, not a step.
 import {
   createCategoryBody,
@@ -35,11 +37,14 @@ function parseOrThrow(schema, value, what) {
 const changed = (desired, current, fields) =>
   fields.filter((field) => desired[field] !== current[field]);
 
+const sameList = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
+
 // data = { categories, categoryOrder, groups, services, notesForm }
 // current = { categories, groups, services } with ids, as the repository lists them
 export function planCatalog(data, current) {
   const steps = [];
   const errors = [];
+  const keptDocuments = [];
   const bySlug = (rows) => new Map(rows.map((row) => [row.slug, row]));
   const curCategories = bySlug(current.categories);
   const curGroups = bySlug(current.groups);
@@ -168,6 +173,14 @@ export function planCatalog(data, current) {
       (body.priceUnitLabel ?? null) !== (existing.priceUnitLabel ?? null);
     const moves = groupIdToSlug.get(existing.serviceGroupId) !== groupSlug;
     const update = Object.fromEntries(fields.map((f) => [f, body[f]]));
+    if (!sameList(body.requiredDocsAr, existing.requiredDocsAr)) {
+      if (existing.requiredDocsAr.length === 0) {
+        fields.push('requiredDocsAr');
+        update.requiredDocsAr = body.requiredDocsAr;
+      } else {
+        keptDocuments.push(service.slug);
+      }
+    }
     if (pricingDiffers) {
       fields.push('pricing');
       // The admin update schema takes the three pricing fields together, price as riyal text.
@@ -217,5 +230,5 @@ export function planCatalog(data, current) {
       .map((r) => `${r.slug}${r.active ? '' : ' (already hidden)'}`),
   };
 
-  return { steps, errors, notInFile };
+  return { steps, errors, notInFile, keptDocuments };
 }

@@ -231,7 +231,7 @@ describe('admin: one service request', () => {
 });
 
 describe('admin: create a service from a request', () => {
-  it('pre-fills the editor, offers only visible groups, has no documents field, and posts to the request route', async () => {
+  it('pre-fills the editor, offers only visible groups, and posts to the request route', async () => {
     const user = userEvent.setup();
     const server = renderAt('/admin/service-requests/5/create-service', {
       'GET /admin/service-requests/5': { request: DETAIL },
@@ -250,7 +250,7 @@ describe('admin: create a service from a request', () => {
       .filter(Boolean);
     expect(order).toEqual(['7', '9']); // the request's category first
     expect(within(group).queryByRole('option', { name: /قديمة/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('المستندات المطلوبة')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('المستندات المطلوبة'), 'نسخة البحث');
     // The visual booking-form builder is there (same editor as the catalog).
     expect(screen.getByRole('region', { name: 'حقول نموذج بيانات العميل' })).toBeInTheDocument();
 
@@ -271,7 +271,7 @@ describe('admin: create a service from a request', () => {
       price: '25',
       formSchema: { fields: [] },
     });
-    expect(post.body).not.toHaveProperty('requiredDocsAr');
+    expect(post.body.requiredDocsAr).toEqual(['نسخة البحث']);
     expect(post.body).not.toHaveProperty('active');
   });
 

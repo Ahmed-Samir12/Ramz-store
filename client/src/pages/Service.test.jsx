@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App.jsx';
@@ -15,6 +15,7 @@ const SERVICE = {
   pricingModel: 'PER_UNIT',
   priceHalalas: 150,
   priceUnitLabel: 'للنسخة',
+  requiredDocsAr: ['الهوية', 'عقد <b>الإيجار</b>'],
 };
 
 function renderAt(path) {
@@ -52,13 +53,23 @@ describe('Service page', () => {
     expect(price).toHaveTextContent('للنسخة');
   });
 
-  // ADR-066: the platform does not collect documents. Even an old API answer that still carried a list shows nothing.
-  it('never shows a required-documents section', async () => {
-    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, requiredDocsAr: ['الهوية'] } } });
+  // ADR-067: what to prepare, as plain text, with a note that nothing is uploaded on the site.
+  it('lists the required documents and says nothing is uploaded here', async () => {
+    fakeApi({ 'GET /services/printing': { service: SERVICE } });
+    const { container } = renderAt('/s/printing');
+    const docs = await screen.findByRole('region', { name: 'المستندات المطلوبة' });
+    const items = within(docs).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual(['الهوية', 'عقد <b>الإيجار</b>']);
+    expect(docs).toHaveTextContent('لا نطلب رفع أي مستندات أو كلمات مرور أو رموز تحقق عبر الموقع');
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  // [] = nothing listed; undefined = a cached page talking to the previous release's API during a deploy.
+  it.each([[[]], [undefined]])('hides the section when the list is %j', async (requiredDocsAr) => {
+    fakeApi({ 'GET /services/printing': { service: { ...SERVICE, requiredDocsAr } } });
     renderAt('/s/printing');
     await screen.findByRole('heading', { level: 1, name: 'طباعة' });
     expect(screen.queryByRole('heading', { name: 'المستندات المطلوبة' })).not.toBeInTheDocument();
-    expect(screen.queryByText('الهوية')).not.toBeInTheDocument();
   });
 
   it('offers no booking button for a service without a price', async () => {

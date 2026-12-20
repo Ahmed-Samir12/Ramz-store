@@ -56,8 +56,8 @@ export const INTENTS = {
     'much',
     'charge',
   ]),
-  // ADR-066: only words that clearly ask about documents (generic words like "need" or "مطلوب" were dropped: the answer
-  // is now a fixed policy sentence, and it must not be added to every question that says "I need ...").
+  // Only words that clearly ask about documents. Generic words like "need" or "مطلوب" were dropped in ADR-066 and stay
+  // out (ADR-067): "I need to renew my residency" must not be answered with a list of papers.
   documents: words([
     'مستندات',
     'مستند',
@@ -181,7 +181,6 @@ export const INTENTS = {
 
 // General topics, in the order they are answered. `hours` is left out when `branches` is answered (it has the hours).
 export const TOPIC_ORDER = [
-  'documents', // ADR-066: always answered with the 'we do not collect documents' sentence
   'track',
   'refund',
   'duration',

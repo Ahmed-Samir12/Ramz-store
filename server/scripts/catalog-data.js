@@ -10,6 +10,9 @@
 // - Order in each list = display order (sortOrder 1, 2, 3...).
 // - Never describe a service as needing a password, OTP or Absher/Nafath login: the platform never asks (ADR-013).
 
+// - What the customer should prepare for each service is in catalog-documents.js (ADR-067), joined by slug below.
+import { catalogDocuments } from './catalog-documents.js';
+
 export const catalogCategories = [
   { slug: 'individual', nameAr: 'خدمات الأفراد' },
   { slug: 'business', nameAr: 'خدمات المؤسسات' },
@@ -113,7 +116,7 @@ const G = {
   packages: 'monthly-packages',
 };
 
-export const catalogServices = [
+const services = [
   // ======== أولاً: خدمات الأفراد ========
   fixed(
     'social-security-registration',
@@ -767,6 +770,11 @@ export const catalogServices = [
     'إدارة متكاملة وشاملة لجميع الخدمات الحكومية والإدارية للشركة.',
   ),
 ];
+
+export const catalogServices = services.map((service) => ({
+  ...service,
+  requiredDocsAr: catalogDocuments[service.slug]?.docs ?? [],
+}));
 
 // Every FIXED and MONTHLY service gets this optional field, so the customer can say what exactly they need.
 export const NOTES_FORM = {

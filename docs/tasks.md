@@ -214,8 +214,13 @@ Arabic or English, free of charge, and stores nothing. Plan: [plans/m6-ai-assist
       `service-requests`, public form at the end of each category page (2026-12-19; first built per group), admin queue/detail/create-from-request reusing the
       service editor, manual WhatsApp with an audited "sent" confirmation, retention and privacy script coverage,
       documents removed from editor, admin API, service page, homepage, chat widget and assistant. **Still open:**
-      owner decisions in ADR-066 (retention period, phone-only identity, privacy notice); contract step (drop
-      `required_docs_ar`) in a later release; seed data still has sample documents (unused).
+      owner decisions in ADR-066 (retention period, phone-only identity, privacy notice); the contract step (drop
+      `required_docs_ar`) is cancelled by ADR-067.
+- [x] Required documents for the 91 services, shown as information (ADR-067), 2026-12-20, branch
+      `feat/required-documents`. Lists and sources in `server/scripts/catalog-documents.js`; field back in the admin
+      API and editor, public API, service page and assistant; the import fills empty lists only. **Still open:** the
+      client approves the lists (48 partly official, 22 our own suggestion); an owner and a date for the regular
+      review; run the import on the VPS after the release (`sudo ./ramz.sh import-catalog <admin email> --apply`).
 - [ ] PERF-1 Rewrite `succeededRefundsIn` (statistics) to reach payments by primary key and add a partial index on
       `refunds (created_at)` for SUCCEEDED/MANUAL, proven with `EXPLAIN (ANALYZE, BUFFERS)` on `ramz_perf` and the
       statistics integration tests (audit M1). Then measure pool wait on the first dashboard load (M3).
