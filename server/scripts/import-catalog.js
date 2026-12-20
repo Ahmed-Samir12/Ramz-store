@@ -79,6 +79,7 @@ try {
         pricingModel: true,
         priceHalalas: true,
         priceUnitLabel: true,
+        requiredDocsAr: true,
         formSchema: true,
         sortOrder: true,
         active: true,
@@ -86,7 +87,7 @@ try {
     }),
   };
 
-  const { steps, errors, notInFile } = planCatalog(
+  const { steps, errors, notInFile, keptDocuments } = planCatalog(
     {
       categories: catalogCategories,
       categoryOrder: CATEGORY_ORDER,
@@ -113,6 +114,11 @@ try {
     for (const [kind, slugs] of Object.entries(notInFile)) {
       if (slugs.length > 0)
         console.log(`Not in the file (left as they are) ${kind}: ${slugs.join(', ')}`);
+    }
+    if (keptDocuments.length > 0) {
+      console.log(
+        `Documents differ from the file, kept as stored (edit them in the admin screen): ${keptDocuments.join(', ')}`,
+      );
     }
 
     if (!apply) {

@@ -6,6 +6,7 @@ import {
   catalogGroups,
   catalogServices,
 } from '../scripts/catalog-data.js';
+import { catalogDocuments } from '../scripts/catalog-documents.js';
 import { planCatalog } from '../scripts/catalog-import.plan.js';
 
 // ADR-065: the client's catalog file and the import plan. No database: the plan is a pure function.
@@ -90,6 +91,21 @@ describe('the client catalog file (2026-12-13)', () => {
     expect(svc('official-letter').formSchema).toEqual(NOTES_FORM);
   });
 
+  // ADR-067. The credential rule and the length limits are checked by the admin schema when the plan is built.
+  it('has documents for every service and for nothing else', () => {
+    expect(Object.keys(catalogDocuments).sort()).toEqual(catalogServices.map((s) => s.slug).sort());
+    for (const [slug, { basis, source, docs }] of Object.entries(catalogDocuments)) {
+      expect(docs.length, slug).toBeGreaterThan(0);
+      expect(new Set(docs).size, slug).toBe(docs.length);
+      expect(['OFFICIAL', 'PARTIAL', 'OFFICE'], slug).toContain(basis);
+      // A list that claims an authority names where to check it; our own suggestion never claims one.
+      if (basis === 'OFFICE') expect(source, slug).toBeNull();
+      else expect(source, slug).toMatch(/^https:\/\//);
+    }
+    const created = plan.steps.filter((s) => s.kind === 'service');
+    expect(created.every((s) => s.body.requiredDocsAr.length > 0)).toBe(true);
+  });
+
   it('orders categories, groups and services as written', () => {
     const cats = plan.steps.filter((s) => s.kind === 'category');
     expect(cats.map((s) => [s.slug, s.body.sortOrder])).toEqual([
@@ -124,6 +140,19 @@ describe('planning against an existing database', () => {
     expect(steps[0]).toMatchObject({ action: 'update', fields: ['descriptionAr', 'pricing'] });
     expect(steps[0].body).toMatchObject({ pricingModel: 'FIXED', priceHalalas: 7500 });
     expect(steps[0].body).not.toHaveProperty('formSchema'); // the stored booking form is kept
+  });
+
+  it('fills an empty document list, and never overwrites one an admin wrote', () => {
+    const current = base();
+    const row = (slug) => current.services.find((s) => s.slug === slug);
+    row('official-letter').requiredDocsAr = [];
+    row('professional-cv').requiredDocsAr = ['قائمة كتبها المدير'];
+    const { steps, errors, keptDocuments } = planCatalog(data, current);
+    expect(errors).toEqual([]);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({ slug: 'official-letter', fields: ['requiredDocsAr'] });
+    expect(steps[0].body).toEqual({ requiredDocsAr: catalogDocuments['official-letter'].docs });
+    expect(keptDocuments).toEqual(['professional-cv']);
   });
 
   it('shows a hidden listed service again, and moves a service to its group', () => {

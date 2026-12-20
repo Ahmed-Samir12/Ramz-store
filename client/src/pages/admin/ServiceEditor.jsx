@@ -41,6 +41,7 @@ const EMPTY = {
   pricingModel: 'FIXED',
   price: '',
   priceUnitLabel: '',
+  requiredDocs: '',
   sortOrder: '0',
 };
 
@@ -53,6 +54,7 @@ function toValues(service) {
     pricingModel: service.pricingModel,
     price: halalasToRiyals(service.priceHalalas),
     priceUnitLabel: service.priceUnitLabel ?? '',
+    requiredDocs: (service.requiredDocsAr ?? []).join('\n'),
     sortOrder: String(service.sortOrder),
   };
 }
@@ -76,6 +78,10 @@ export function buildBody(values, isNew, fields) {
     pricingModel: values.pricingModel,
     price: values.price.trim(),
     priceUnitLabel: values.pricingModel === 'FIXED' ? null : values.priceUnitLabel,
+    requiredDocsAr: values.requiredDocs
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
     sortOrder: Number(values.sortOrder === '' ? 0 : values.sortOrder),
   };
   if (fields) body.formSchema = toFormSchema(fields);
@@ -224,6 +230,16 @@ export function ServiceForm({
             error={errors.priceUnitLabel}
           />
         )}
+        <Field
+          label="المستندات المطلوبة"
+          name="requiredDocs"
+          as="textarea"
+          rows={6}
+          hint="مستند واحد في كل سطر (15 كحد أقصى، 120 حرفًا للسطر). للعرض فقط: لا تطلب كلمات مرور أو رموز تحقق"
+          value={values.requiredDocs}
+          onChange={setValue}
+          error={errors.requiredDocsAr}
+        />
         <Field
           label="الترتيب"
           name="sortOrder"

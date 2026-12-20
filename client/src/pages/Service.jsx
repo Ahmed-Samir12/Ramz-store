@@ -32,6 +32,29 @@ function PriceCard({ service }) {
   );
 }
 
+// What to prepare (ADR-067). Information only: there is no upload here, and the note says so.
+function RequiredDocuments({ docs }) {
+  return (
+    <section className="card" aria-labelledby="docs-title">
+      <h2 id="docs-title">المستندات المطلوبة</h2>
+      <ul className="checklist">
+        {docs.map((doc) => (
+          <li key={doc}>
+            <span className="checklist__mark" aria-hidden="true">
+              <Icon name="check" size={16} />
+            </span>
+            <span>{doc}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        القائمة إرشادية وقد تختلف حسب حالتك ومتطلبات الجهة الرسمية. لا نطلب رفع أي مستندات أو كلمات
+        مرور أو رموز تحقق عبر الموقع.
+      </p>
+    </section>
+  );
+}
+
 // Every text below comes from the database and is shown as plain text: React escapes it, and we never use
 // dangerouslySetInnerHTML (ESLint forbids it).
 function ServiceDetails({ service }) {
@@ -65,6 +88,10 @@ function ServiceDetails({ service }) {
             <h2 id="about-title">تفاصيل الخدمة</h2>
             <p className="service__description">{service.descriptionAr}</p>
           </section>
+
+          {service.requiredDocsAr?.length > 0 && (
+            <RequiredDocuments docs={service.requiredDocsAr} />
+          )}
         </div>
 
         <PriceCard service={service} />

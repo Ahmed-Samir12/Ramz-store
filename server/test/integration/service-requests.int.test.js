@@ -388,14 +388,21 @@ integrationDescribe('customer service requests (ADR-066)', () => {
       const admin = await staff('ADMIN');
       const before = catalogVersion();
 
-      const res = await admin.post(`/service-requests/${req.id}/create-service`, serviceBody());
+      const res = await admin.post(`/service-requests/${req.id}/create-service`, {
+        ...serviceBody(),
+        requiredDocsAr: ['رخصة القيادة الحالية'],
+      });
       expect(res.status).toBe(201);
       expect(res.body.request).toEqual({ id: req.id, status: 'SERVICE_CREATED' });
 
       const service = await prisma.service.findUniqueOrThrow({
         where: { slug: 'driving-licence-renewal' },
       });
-      expect(service).toMatchObject({ active: true, priceHalalas: 7500, requiredDocsAr: [] });
+      expect(service).toMatchObject({
+        active: true,
+        priceHalalas: 7500,
+        requiredDocsAr: ['رخصة القيادة الحالية'],
+      });
       const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: req.id } });
       expect(row).toMatchObject({
         status: 'SERVICE_CREATED',
@@ -505,7 +512,7 @@ integrationDescribe('customer service requests (ADR-066)', () => {
             ],
           },
         }),
-        serviceBody({ requiredDocsAr: ['الهوية'] }),
+        serviceBody({ requiredDocsAr: ['كلمة مرور الحساب'] }), // same rules as the catalog editor (ADR-013)
         serviceBody({ active: false }),
       ];
       const { slug: _s, ...noSlug } = serviceBody();

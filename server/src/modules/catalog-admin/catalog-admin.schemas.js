@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { riyalsToHalalas } from '../../shared/money.js';
 import { multilineText, newSlug, pgId, pgIdParam, plainText } from '../../shared/schemas.js';
-import { formSchema } from '../../shared/form-schema.js';
+import { formSchema, looksLikeCredentialRequest } from '../../shared/form-schema.js';
 import { weeklyHoursSchema } from '../../shared/branch-hours.js';
 
 // Input rules for /api/admin/{categories,service-groups,services,branches}.
 // `.strict()` everywhere: a body with an unexpected field is rejected, not ignored.
-// ADR-066: requiredDocsAr is no longer accepted (the platform does not collect documents); .strict() refuses it.
+// ADR-067: requiredDocsAr is information for the customer (what to prepare). Nothing is ever uploaded or collected.
 // Slugs are accepted only when CREATING. They are part of public URLs (/s/:slug), so they never change.
 
 export const idParams = z.object({ id: pgIdParam });
@@ -93,6 +93,15 @@ function toStoredPricing({ price: halalas, ...rest }) {
   return out;
 }
 
+// The list tells customers what to prepare, so it follows the booking form's no-credentials rule (ADR-013).
+const docs = z
+  .array(
+    plainText(1, 120).refine((text) => !looksLikeCredentialRequest(text), {
+      message: 'credential_field_not_allowed',
+    }),
+  )
+  .max(15);
+
 export const createServiceBody = z
   .object({
     serviceGroupId: pgId,
@@ -102,6 +111,7 @@ export const createServiceBody = z
     pricingModel,
     price,
     priceUnitLabel: priceUnitLabel.optional(),
+    requiredDocsAr: docs.default([]),
     formSchema,
     sortOrder: sortOrder.default(0),
   })
@@ -119,6 +129,7 @@ export const updateServiceBody = z
     pricingModel: pricingModel.optional(),
     price: price.optional(),
     priceUnitLabel: priceUnitLabel.optional(),
+    requiredDocsAr: docs.optional(),
     formSchema: formSchema.optional(),
     sortOrder: sortOrder.optional(),
     active: z.boolean().optional(),

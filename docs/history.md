@@ -594,3 +594,17 @@
   group when creating the service. (2) The pull request's image job failed on CVE-2026-150246 in `login`/`passwd`: not
   caused by the branch; CI reused a cached `apt-get upgrade` layer older than the Debian fix. That layer is now rebuilt
   on every CI and release run (`OS_UPDATES` build argument).
+- **2026-12-20 (required documents for every service, ADR-067, branch `feat/required-documents`):** the client asked for
+  المستندات المطلوبة to be researched online and shown in each service, two days after ADR-066 removed them. They are
+  back as information only: no upload, nothing collected, no migration (the column had been kept). The 91 lists are in
+  `server/scripts/catalog-documents.js` with a source and a trust level each: 21 follow the authority's own page
+  (Ministry of Commerce, Human Resources, Balady, Education), 48 are partly official, 22 are our own suggestion because no
+  authority publishes one. Several authorities state that a service is automated and needs no documents; those lists
+  hold the data the office needs. The admin API now refuses an item that asks for a password, a code or a platform
+  login (the booking form's check). The import fills empty lists and never overwrites an edited one. The assistant lists
+  the documents only when asked. Not approved by the client yet.
+- **2026-12-21 (slugs stay manual, owner decision):** asked why the admin must type a slug for every service, category,
+  group and branch. Option offered: the server makes one from the Arabic name (transliterated, a number added when taken)
+  and the field becomes optional. The owner chose to keep typing them: readable English addresses, and English slug words
+  let the assistant match English questions. Branch slugs are not shown to customers, so they could be generated later
+  with no visible effect if typing them becomes a burden.

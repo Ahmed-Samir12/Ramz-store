@@ -65,6 +65,7 @@ describe('public repository', () => {
         'priceHalalas',
         'priceUnitLabel',
         'descriptionAr',
+        'requiredDocsAr',
         'serviceGroup.nameAr',
         'serviceGroup.category.slug',
         'serviceGroup.category.nameAr',

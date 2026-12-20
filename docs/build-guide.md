@@ -720,7 +720,7 @@ It records who did what to which record. Never put personal data in it.
 2. Service: throws `NotFoundError` for unknown or inactive slugs. Inactive and unknown must look identical.
 3. API routes: `GET /api/catalog` (categories with their active services), `GET /api/categories/:slug`, `GET /api/services/:slug`. Client routes: `/`, `/c/:slug`, `/s/:slug`. Validate `slug` with `z.string().regex(/^[a-z0-9-]{1,60}$/)`.
 4. Price formatting in `client/src/lib/format.js`: `formatSar(halalas)` using `new Intl.NumberFormat('ar-SA-u-nu-latn', { style: 'currency', currency: 'SAR' })` on `halalas / 100`. Division is only for display; never store or compute money with it. Ask the client whether he wants Arabic-Indic or Latin digits.
-5. The service page shows name, description, price, required documents list (removed 2026-12-18, ADR-066), a "احجز الخدمة" button linking to `/s/:slug/book`, and a placeholder container for the chat widget (T6.4).
+5. The service page shows name, description, price, required documents list (information only, ADR-067), a "احجز الخدمة" button linking to `/s/:slug/book`, and a placeholder container for the chat widget (T6.4).
 6. Public pages may be cached for a short time. Opt in per route: `res.set('Cache-Control', 'public, max-age=60')`. The default stays `no-store`.
 7. Extend `Layout.jsx` (header, nav, footer) and add `client/src/styles/site.css`. Use logical properties, the colour tokens from `base.css`, and visible `:focus-visible` styles. Each page shows loading, error and not-found states (a `NOT_FOUND` from the API renders the `NotFound` page).
 
@@ -1478,7 +1478,7 @@ Then insert a `client_notified` event. A second click does nothing and shows the
 
 **Steps**
 
-1. Build a compact text snapshot of all active categories, services (name, short description, price in riyals, required documents (removed 2026-12-18, ADR-066), the service page path `/s/<slug>`) and branches (name, address, hours, phone). For a catalog of this size (dozens to a few hundred services) **put the whole snapshot in the system prompt**. It is simpler and more accurate than search or embeddings. Only if the snapshot grows beyond roughly 30,000 tokens add keyword filtering. (This refines ADR-010; add a note there.)
+1. Build a compact text snapshot of all active categories, services (name, short description, price in riyals, required documents (information only, ADR-067), the service page path `/s/<slug>`) and branches (name, address, hours, phone). For a catalog of this size (dozens to a few hundred services) **put the whole snapshot in the system prompt**. It is simpler and more accurate than search or embeddings. Only if the snapshot grows beyond roughly 30,000 tokens add keyword filtering. (This refines ADR-010; add a note there.)
 2. Add a short fixed section of office policies: the 24-hour rule and the automatic refund (and that the bank may take several days), that payment is online, that the client collects the service at the chosen branch, that the office never asks for government passwords or verification codes.
 3. Cache the snapshot in memory for 60 seconds. Clear the cache when an admin saves a service, category or branch.
 4. Format prices from the database; the model must never be the source of a price.
@@ -1796,7 +1796,7 @@ Run migrations as a **separate release step** using an image that still has the 
 - [ ] Resend domain verified; a refund and a timeout email reached a real inbox.
 - [ ] Backup restore tested (T8.2). Alerts tested (T8.3).
 - [ ] Privacy notice live (T8.4). Terms and refund policy text approved by the client.
-- [ ] Catalog complete: all services, prices, required documents (removed 2026-12-18, ADR-066), 3 branches with correct hours.
+- [ ] Catalog complete: all services, prices, required documents (information only, ADR-067), 3 branches with correct hours.
 - [ ] Employees trained; each has a unique account and has changed the temporary password.
 - [ ] The first admin created with the script, not seeded; no default passwords anywhere.
 - [ ] `TRUST_PROXY`, HTTPS redirect, secure cookies verified on the real domain.

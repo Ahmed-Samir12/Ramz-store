@@ -77,6 +77,7 @@ const newService = {
   descriptionAr: 'وصف الخدمة',
   pricingModel: 'FIXED',
   price: '25.50',
+  requiredDocsAr: ['الهوية'],
   formSchema: form,
 };
 
@@ -215,17 +216,23 @@ describe('creating a service', () => {
       (await asAdmin('post', '/api/v1/admin/services').send({ ...newService, active: false }))
         .status,
     ).toBe(400);
-    // ADR-066: the platform does not collect documents; the field is no longer accepted on create or update.
-    const docs = await asAdmin('post', '/api/v1/admin/services').send({
-      ...newService,
-      requiredDocsAr: ['الهوية'],
-    });
-    expect(docs.status).toBe(400);
-    expect(docs.body.error.details[0].code).toBe('unrecognized_keys');
-    const docsUpdate = await asAdmin('patch', '/api/v1/admin/services/1').send({
-      requiredDocsAr: [],
-    });
-    expect(docsUpdate.status).toBe(400);
+    // ADR-067: the document list is bounded text, and never asks for a password or a code (ADR-013).
+    for (const requiredDocsAr of [
+      'الهوية',
+      [''],
+      ['س'.repeat(121)],
+      Array.from({ length: 16 }, (_, i) => `مستند ${i}`),
+      ['صورة الهوية', 'كلمة مرور حسابك'],
+      ['رمز التحقق'],
+    ]) {
+      const create = await asAdmin('post', '/api/v1/admin/services').send({
+        ...newService,
+        requiredDocsAr,
+      });
+      expect(create.status).toBe(400);
+      const update = await asAdmin('patch', '/api/v1/admin/services/1').send({ requiredDocsAr });
+      expect(update.status).toBe(400);
+    }
     mocks.repo.findGroup.mockResolvedValue(null);
     const noGroup = await asAdmin('post', '/api/v1/admin/services').send(newService);
     expect(noGroup.status).toBe(400);

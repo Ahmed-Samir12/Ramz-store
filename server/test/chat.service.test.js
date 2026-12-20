@@ -92,16 +92,26 @@ describe('chat: answers', () => {
     expect(slugs(answer)).toEqual(['individual-residency-renewal']);
   });
 
-  // ADR-066: the platform does not collect documents. A documents question gets the fixed policy sentence, never a
-  // document list (even when an old catalog row still holds one), plus the service itself when one is named.
-  it('documents question gets the no-documents policy, never a list', () => {
+  // ADR-067: the list comes from the catalog, with one note: it is a guide and nothing is uploaded on the site.
+  it('documents question lists the documents of the service, and the note', () => {
     const answer = ask('وش المستندات المطلوبة للسجل التجاري');
+    expect(answer.text).toContain(
+      'المستندات المطلوبة:\n- صورة الهوية الوطنية\n- عقد التأسيس (للشركات)',
+    );
     expect(answer.text).toContain('لا نطلب رفع أي مستندات عبر الموقع');
-    expect(answer.text).not.toContain('صورة الهوية الوطنية');
-    expect(answer.text).not.toContain('المستندات المطلوبة:');
     expect(slugs(answer)).toEqual(['business-commercial-registration']);
-    const english = ask('what documents do I need');
-    expect(english.text).toContain('We do not collect any documents');
+  });
+
+  it('a documents question without a service asks which one', () => {
+    const answer = ask('what documents do I need');
+    expect(answer.text).toContain('Which service do you mean?');
+    expect(answer.text).toContain('We do not collect any documents');
+    expect(slugs(answer)).toEqual([]);
+  });
+
+  it('a price or a general question does not add the long document list', () => {
+    expect(ask('كم سعر السجل التجاري').text).not.toContain('المستندات المطلوبة');
+    expect(ask('السجل التجاري').text).not.toContain('المستندات المطلوبة');
   });
 
   it('a question that only says "I need" is not a documents question', () => {

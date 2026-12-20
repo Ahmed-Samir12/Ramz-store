@@ -22,10 +22,11 @@ Out of scope for v1: performing government services online, collecting governmen
 ## Functional requirements
 
 - FR-01 The home page shows the 4 categories; each lists its sub-services.
-- FR-02 Each service page shows description, price and the AI chat widget. (Required documents removed 2026-12-18,
-  ADR-066: the platform does not collect documents.)
-- FR-03 The AI answers questions about services, prices and branches; asked about documents, it says the site does not
-  collect any (ADR-066). It cannot create, change or pay for anything.
+- FR-02 Each service page shows description, price, required documents and the AI chat widget. The documents are
+  information only: what to prepare, with a note that nothing is uploaded on the site (removed 2026-12-18 by ADR-066,
+  back 2026-12-20 by ADR-067).
+- FR-03 The AI answers questions about services, prices, required documents and branches; it says the site does not
+  collect documents (ADR-067). It cannot create, change or pay for anything.
 - FR-04 Choosing a service opens a booking form generated from that service's form definition.
 - FR-05 The client picks one of the 3 branches.
 - FR-06 Submitting the form creates an unpaid ticket with a public code and the service name, then redirects to payment.

@@ -134,3 +134,4 @@ One file per decision. Never delete an ADR: when a decision changes, add a new o
 | [061](0061-structured-branch-hours.md)                        | Branch hours per weekday (Riyadh time), Arabic 12-hour display, expand-only     | Accepted              |
 | [062](0062-attendance-board-and-notification-filters.md)      | Attendance board redesign, styled report filters, notifications from/to range   | Accepted              |
 | [063](0063-chart-resize-throttle-and-performance-baseline.md) | Chart resize throttle, early chart download, measured performance baseline      | Accepted              |
+| [067](0067-required-documents-as-information.md)              | Required documents shown as information, never collected                        | Accepted              |

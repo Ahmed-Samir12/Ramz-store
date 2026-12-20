@@ -1,14 +1,15 @@
-// Every sentence the chat assistant can say, in Arabic and English (ADR-043). Facts (names, prices, addresses,
-// hours) always come from the knowledge built from the database; the fixed sentences below only state
+// Every sentence the chat assistant can say, in Arabic and English (ADR-043). Facts (names, prices, documents,
+// addresses, hours) always come from the knowledge built from the database; the fixed sentences below only state
 // the office's policies (ADR-007 24-hour rule, ADR-008 automatic refund, ADR-013 no credentials).
 // The catalog exists only in Arabic, so English answers contain Arabic names and addresses.
 
 const AR = {
   price: 'السعر',
   noPrice: 'غير محدد حاليًا، يرجى التواصل مع الفرع',
-  // ADR-066: the platform does not collect documents; the assistant says so instead of listing any.
-  documents:
-    'لا نطلب رفع أي مستندات عبر الموقع. تفاصيل كل خدمة في صفحتها، ولأي استفسار عن متطلبات خدمة معيّنة يسعدنا استقبالك في أحد فروعنا.',
+  documents: 'المستندات المطلوبة',
+  noDocuments: 'لم تُحدَّد مستندات لهذه الخدمة',
+  documentsNote:
+    'القائمة إرشادية وقد تختلف حسب حالتك ومتطلبات الجهة الرسمية. لا نطلب رفع أي مستندات عبر الموقع.',
   bookHint: 'للحجز افتح صفحة الخدمة واضغط «احجز الخدمة».',
   branchesTitle: 'فروعنا:',
   hoursLabel: 'الدوام',
@@ -32,12 +33,12 @@ const AR = {
   personalData:
     'تنبيه: لا تكتب أرقامك الشخصية (الجوال أو الهوية أو البطاقة) أو بريدك هنا، فلا حاجة لها للإجابة.',
   greeting:
-    'أهلًا بك! أنا مساعد شركة الرمز الرقمية للخدمات العامة والتعقيب. اسألني عن الخدمات وأسعارها، أو الفروع وأوقات الدوام.',
+    'أهلًا بك! أنا مساعد شركة الرمز الرقمية للخدمات العامة والتعقيب. اسألني عن أسعار الخدمات والمستندات المطلوبة، أو الفروع وأوقات الدوام.',
   thanks: 'العفو! هل تريد معرفة شيء آخر؟',
   whichService: 'عن أي خدمة تسأل؟ اكتب اسم الخدمة.',
   candidates: 'هل تقصد إحدى هذه الخدمات؟',
   notUnderstood:
-    'عذرًا، لم أفهم سؤالك. أستطيع الإجابة عن الخدمات وأسعارها، والفروع وأوقات الدوام، والدفع والاسترجاع وتتبع الطلب. ولأي سؤال آخر يسعدنا استقبالك في أحد فروعنا.',
+    'عذرًا، لم أفهم سؤالك. أستطيع الإجابة عن أسعار الخدمات ومستنداتها، والفروع وأوقات الدوام، والدفع والاسترجاع وتتبع الطلب. ولأي سؤال آخر يسعدنا استقبالك في أحد فروعنا.',
   suggestions: (example) => [
     example ? `كم سعر ${example}؟` : 'ما هي خدماتكم؟',
     'أين فروعكم؟',
@@ -49,8 +50,10 @@ const AR = {
 const EN = {
   price: 'Price',
   noPrice: 'not set at the moment, please contact a branch',
-  documents:
-    'We do not collect any documents through the website. Each service page has its details; for the requirements of a specific service, you are welcome at any of our branches.',
+  documents: 'Required documents',
+  noDocuments: 'no documents are listed for this service',
+  documentsNote:
+    'The list is a guide and may differ with your case and the authority. We do not collect any documents through the website.',
   bookHint: 'To book, open the service page and press the booking button.',
   branchesTitle: 'Our branches:',
   hoursLabel: 'hours',
@@ -74,12 +77,12 @@ const EN = {
   personalData:
     'Warning: do not type your personal numbers (mobile, ID or card) or your email here; they are not needed to answer.',
   greeting:
-    'Hello! I am the Al-Ramz assistant. Ask me about our services and prices, our branches or working hours.',
+    'Hello! I am the Al-Ramz assistant. Ask me about service prices, required documents, our branches or working hours.',
   thanks: 'You are welcome! Anything else?',
   whichService: 'Which service do you mean? Please type its name.',
   candidates: 'Do you mean one of these services?',
   notUnderstood:
-    'Sorry, I did not understand. I can answer questions about services and prices, our branches and working hours, payment, refunds and tracking a request. For anything else, you are welcome at any of our branches.',
+    'Sorry, I did not understand. I can answer questions about service prices and documents, our branches and working hours, payment, refunds and tracking a request. For anything else, you are welcome at any of our branches.',
   suggestions: (example) => [
     example ? `How much is ${example}?` : 'What services do you offer?',
     'Where are your branches?',
@@ -92,12 +95,17 @@ const TEXT = { ar: AR, en: EN };
 
 export const phrase = (lang, key) => TEXT[lang][key];
 
-// One service: always the name and the price; the description only when nothing specific was asked. Documents are
-// never listed (ADR-066): a documents question gets the fixed 'documents' sentence (chat.service.js).
-export function serviceAnswer(lang, service, { summary }) {
+// One service: always the name and the price; the documents only when asked (the lists are long, ADR-067); the
+// description only when nothing specific was asked.
+export function serviceAnswer(lang, service, { documents, summary }) {
   const t = TEXT[lang];
   const price = service.price ? service.price[lang] : t.noPrice;
   const lines = [service.name, `${t.price}: ${price}`];
+  if (documents && service.documents.length > 0) {
+    lines.push(`${t.documents}:`, ...service.documents.map((doc) => `- ${doc}`));
+  } else if (documents) {
+    lines.push(t.noDocuments);
+  }
   if (summary && service.description) lines.push(service.description);
   lines.push(t.bookHint);
   return lines.join('\n');

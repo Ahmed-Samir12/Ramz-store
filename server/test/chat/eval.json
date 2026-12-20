@@ -1,5 +1,5 @@
 {
-  "about": "Evaluation set of the rule-based chat assistant (T6.5, ADR-043). Run by test/chat.eval.test.js against the SEED catalog (prisma/seed-data.js, sample data until OD-13). Questions are written by the developer, not collected from customers: replace and extend them with the office's real questions. Fields: question, serviceSlug (the page the widget is on), lang (expected answer language), mustInclude / mustNotInclude (substrings of the answer text, mustNotInclude case-insensitive), once (substrings that must appear exactly once), services (exact slugs of the answer's buttons, in order). ADR-066 (2026-12-18): the platform does not collect documents; the docs-* cases now check the no-documents policy sentence and that no document list is ever shown.",
+  "about": "Evaluation set of the rule-based chat assistant (T6.5, ADR-043). Run by test/chat.eval.test.js against the SEED catalog (prisma/seed-data.js, sample data until OD-13). Questions are written by the developer, not collected from customers: replace and extend them with the office's real questions. Fields: question, serviceSlug (the page the widget is on), lang (expected answer language), mustInclude / mustNotInclude (substrings of the answer text, mustNotInclude case-insensitive), once (substrings that must appear exactly once), services (exact slugs of the answer's buttons, in order). ADR-067 (2026-12-20): documents questions list the documents of the service again, with the note that nothing is uploaded on the site (ADR-066 had replaced the list with a fixed sentence).",
   "cases": [
     {
       "id": "price-residency",
@@ -54,25 +54,22 @@
       "id": "docs-residency",
       "question": "وش المستندات المطلوبة لتجديد الإقامة",
       "lang": "ar",
-      "mustInclude": ["لا نطلب رفع أي مستندات عبر الموقع"],
-      "services": ["individual-residency-renewal"],
-      "mustNotInclude": ["صورة الإقامة", "صورة جواز السفر", "المستندات المطلوبة:"]
+      "mustInclude": ["صورة الإقامة", "صورة جواز السفر", "لا نطلب رفع أي مستندات عبر الموقع"],
+      "services": ["individual-residency-renewal"]
     },
     {
       "id": "docs-cr",
       "question": "ايش الأوراق المطلوبة للسجل التجاري",
       "lang": "ar",
-      "mustInclude": ["لا نطلب رفع أي مستندات عبر الموقع"],
-      "services": ["business-commercial-registration"],
-      "mustNotInclude": ["صورة الهوية الوطنية", "عقد التأسيس"]
+      "mustInclude": ["صورة الهوية الوطنية", "عقد التأسيس", "لا نطلب رفع أي مستندات عبر الموقع"],
+      "services": ["business-commercial-registration"]
     },
     {
       "id": "docs-none-listed",
       "question": "هل أحتاج مستندات لطباعة الشهادات؟",
       "lang": "ar",
-      "mustInclude": ["لا نطلب رفع أي مستندات عبر الموقع"],
-      "services": ["student-academic-certificates"],
-      "mustNotInclude": ["لم تُحدَّد مستندات"]
+      "mustInclude": ["لم تُحدَّد مستندات", "لا نطلب رفع أي مستندات عبر الموقع"],
+      "services": ["student-academic-certificates"]
     },
     {
       "id": "branches",
@@ -180,9 +177,8 @@
       "question": "What documents do I need?",
       "serviceSlug": "individual-residency-renewal",
       "lang": "en",
-      "mustInclude": ["We do not collect any documents"],
-      "services": [],
-      "mustNotInclude": ["Required documents", "صورة الإقامة"]
+      "mustInclude": ["Required documents", "صورة الإقامة"],
+      "services": ["individual-residency-renewal"]
     },
     {
       "id": "en-price",
@@ -196,8 +192,12 @@
       "id": "en-docs",
       "question": "What documents do I need for the commercial registration?",
       "lang": "en",
-      "mustInclude": ["We do not collect any documents"],
-      "mustNotInclude": ["connect you", "Required documents", "صورة الهوية الوطنية"],
+      "mustInclude": [
+        "Required documents",
+        "صورة الهوية الوطنية",
+        "We do not collect any documents"
+      ],
+      "mustNotInclude": ["connect you"],
       "services": ["business-commercial-registration"]
     },
     {

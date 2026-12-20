@@ -191,5 +191,6 @@ test (recommended), PDPL items (T8.4).
   idempotent action.
 - Stored XSS: every customer text is rendered by React as text.
 - Privacy: covered by the 24-month retention job and the customer-data export/erase script (ADR-055).
-- Required documents: removed from the product; the `required_docs_ar` column is kept (expand/contract) and is
-  no longer read by any public, booking or chat query, nor accepted by the admin API.
+- Required documents (ADR-067, 2026-12-20; removed for two days by ADR-066): public text an admin writes, at most 15
+  items of 120 characters, rendered as text. Items that ask for a password, a code or an Absher/Nafath/Qiwa login are
+  refused by the server with the booking form's check (ADR-013). Nothing is uploaded or stored about the customer.
