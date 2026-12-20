@@ -62,7 +62,7 @@ services:
     mem_limit: 128m
 
   certbot:
-    image: certbot/certbot:v5.11.0@sha256:4f127fb6dd85678252f90895a50ff724508d0623f159c8c846fb4203a012b430
+    image: certbot/certbot:v5.12.0@sha256:dcbbd3a80e18b7f36b2c901ccacf48902a6403feab191f8cc9807a106bd0b52c
     <<: *hardening
     read_only: false # certbot writes its state under /etc/letsencrypt and /var/lib/letsencrypt
     cap_drop: [ALL]
